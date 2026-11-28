@@ -19,7 +19,6 @@ type TrendMetric =
   | 'supplierPayments'
   | 'expenses'
   | 'netCashflow';
-type TrendComparison = 'SALES_COLLECTIONS' | 'PURCHASES_SUPPLIER_PAYMENTS' | 'REFUNDS_EXPENSES';
 type ReportTab = 'overview' | 'inventory' | 'customers' | 'suppliers' | 'targets' | 'quality' | 'reconciliation' | 'scenario';
 @Component({ selector: 'app-reports-page', standalone: true, imports: [CommonModule, FormsModule, CurrencyPipe, DatePipe, DecimalPipe], templateUrl: './reports-page.component.html', styleUrl: './reports-page.component.scss', changeDetection: ChangeDetectionStrategy.OnPush })
 export class ReportsPageComponent {
@@ -34,15 +33,8 @@ export class ReportsPageComponent {
   readonly trendLoading = signal(false);
   readonly trendError = signal<string | null>(null);
   private trendRequestSequence = 0;
-  private reportRequestSequence = 0;
   readonly trendGroupBy = signal<'DAY'|'WEEK'|'MONTH'|'YEAR'>('DAY');
   readonly trendMetric = signal<TrendMetric>('salesRevenue');
-  readonly trendComparison = signal<TrendComparison>('SALES_COLLECTIONS');
-  readonly trendComparisons: {key:TrendComparison;label:string;left:string;right:string}[] = [
-    {key:'SALES_COLLECTIONS',label:'Sales vs collections',left:'salesRevenue',right:'collections'},
-    {key:'PURCHASES_SUPPLIER_PAYMENTS',label:'Purchases vs supplier payments',left:'purchaseValue',right:'supplierPayments'},
-    {key:'REFUNDS_EXPENSES',label:'Refunds vs expenses',left:'refunds',right:'expenses'}
-  ];
   readonly trends = signal<any>(null);
   readonly trendMetrics: {key:TrendMetric;label:string}[] = [
     {key:'salesRevenue',label:'Sales value'},
@@ -70,21 +62,9 @@ export class ReportsPageComponent {
   setTab(tab:ReportTab):void { this.activeTab.set(tab); this.load(); }
   setFrom(v:string):void { this.fromDate.set(v); }
   setTo(v:string):void { this.toDate.set(v); }
-  setDatePreset(preset:'TODAY'|'7D'|'30D'|'MONTH'|'YEAR'):void {
-    const end=new Date(`${this.today()}T00:00:00`);
-    const start=new Date(end);
-    if(preset==='7D') start.setDate(start.getDate()-6);
-    if(preset==='30D') start.setDate(start.getDate()-29);
-    if(preset==='MONTH') start.setDate(1);
-    if(preset==='YEAR') { start.setMonth(0,1); }
-    this.fromDate.set(this.localDate(start));
-    this.toDate.set(this.localDate(end));
-    this.applyDates();
-  }
   applyDates():void { if(this.fromDate()>this.toDate()){this.toast.warning('From date must be before or equal to To date.');return;} this.load(); }
   private params():HttpParams { return new HttpParams().set('fromDate',this.fromDate()).set('toDate',this.toDate()); }
   load():void {
-    const requestSequence=++this.reportRequestSequence;
     const tab=this.activeTab(); this.loading.set(true); let request;
     switch(tab){
       case 'overview':
@@ -101,22 +81,10 @@ export class ReportsPageComponent {
       case 'reconciliation': request=this.http.get<any>(`${API_BASE_URL}/api/v1/reports/reconciliation`,{params:this.params()}); break;
       case 'scenario': request=this.http.post<any>(`${API_BASE_URL}/api/v1/reports/scenarios`,{fromDate:this.fromDate(),toDate:this.toDate(),...this.scenarioForm()}); break;
     }
-    request.pipe(finalize(()=>{if(requestSequence===this.reportRequestSequence)this.loading.set(false);})).subscribe({next:data=>{if(requestSequence!==this.reportRequestSequence)return;switch(tab){case'overview':this.overview.set(data);break;case'inventory':this.inventory.set(data);break;case'customers':this.customers.set(data);break;case'suppliers':this.suppliers.set(data);break;case'targets':this.targets.set(data);break;case'quality':this.quality.set(data);break;case'reconciliation':this.reconciliation.set(data);break;case'scenario':this.scenario.set(data);break;}},error:e=>{if(requestSequence!==this.reportRequestSequence)return;this.toast.error(e?.error?.message||`Unable to load ${tab} report. Check your report permissions and API response.`);}});
+    request.pipe(finalize(()=>this.loading.set(false))).subscribe({next:data=>{switch(tab){case'overview':this.overview.set(data);break;case'inventory':this.inventory.set(data);break;case'customers':this.customers.set(data);break;case'suppliers':this.suppliers.set(data);break;case'targets':this.targets.set(data);break;case'quality':this.quality.set(data);break;case'reconciliation':this.reconciliation.set(data);break;case'scenario':this.scenario.set(data);break;}},error:e=>this.toast.error(e?.error?.message||`Unable to load ${tab} report. Check your report permissions and API response.`)});
   }
   setTrendGroupBy(value:'DAY'|'WEEK'|'MONTH'|'YEAR'):void { this.trendGroupBy.set(value); this.loadTrends(); }
   setTrendMetric(value:TrendMetric):void { this.trendMetric.set(value); }
-  setTrendComparison(value:TrendComparison):void { this.trendComparison.set(value); }
-  comparisonSeries():{left:string;right:string;leftLabel:string;rightLabel:string} {
-    const selected=this.trendComparisons.find(x=>x.key===this.trendComparison())||this.trendComparisons[0];
-    return {left:selected.left,right:selected.right,leftLabel:selected.label.split(' vs ')[0],rightLabel:selected.label.split(' vs ')[1]};
-  }
-  comparisonValue(point:any,key:string):number { return Number(point?.[key]??0); }
-  comparisonMax():number {
-    const series=this.comparisonSeries();
-    return Math.max(0,...(this.trends()?.points||[]).flatMap((p:any)=>[this.comparisonValue(p,series.left),this.comparisonValue(p,series.right)]));
-  }
-  comparisonHeight(point:any,key:string):number { const max=this.comparisonMax(); return max>0?Math.max(0,this.comparisonValue(point,key))/max*100:0; }
-  comparisonFormat(value:number):string { return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value); }
   loadTrends():void {
     if (this.fromDate() > this.toDate()) return;
     const requestSequence = ++this.trendRequestSequence;
@@ -239,7 +207,6 @@ export class ReportsPageComponent {
     if (tab === 'overview') {
       const r=data;
       add('Sales', [r.sales ?? {}]); add('Purchases', [r.purchases ?? {}]); add('Expenses', [r.expenses ?? {}]);
-      if (this.trends()?.points?.length) add('Business trends', this.trends().points);
     } else {
       const rows = data.products ?? data.customers ?? data.suppliers ?? data.targets ?? data.issues ?? data.discrepancies;
       if (Array.isArray(rows)) add(tab, rows);
@@ -254,7 +221,7 @@ export class ReportsPageComponent {
     const data:any=({overview:this.overview(),inventory:this.inventory(),customers:this.customers(),suppliers:this.suppliers(),targets:this.targets(),quality:this.quality(),reconciliation:this.reconciliation(),scenario:this.scenario()} as any)[tab];
     if(!data){this.toast.warning('Load a report before exporting.');return;}
     let rows:any[]=[];
-    if(tab==='overview') { rows=[{section:'Sales',...(data.sales??{})},{section:'Purchases',...(data.purchases??{})},{section:'Expenses',...(data.expenses??{})}]; if(this.trends()?.points?.length) { const trendCsv=XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(this.trends().points)); const trendBlob=new Blob(['\ufeff',trendCsv],{type:'text/csv;charset=utf-8;'}); const trendUrl=URL.createObjectURL(trendBlob); const trendLink=document.createElement('a'); trendLink.href=trendUrl; trendLink.download=`autoparts-business-trends-${this.fromDate()}-to-${this.toDate()}.csv`; trendLink.click(); URL.revokeObjectURL(trendUrl); } }
+    if(tab==='overview') rows=[{section:'Sales',...(data.sales??{})},{section:'Purchases',...(data.purchases??{})},{section:'Expenses',...(data.expenses??{})}];
     else rows=data.products??data.customers??data.suppliers??data.targets??data.issues??data.discrepancies??[data];
     const csv=XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows));
     const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'});

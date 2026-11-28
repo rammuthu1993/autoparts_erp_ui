@@ -14,9 +14,22 @@
       </div>
       <button class="refresh-button" type="button" (click)="loadDashboard()" [disabled]="loading()">
         <app-icon name="refresh" [size]="16" />
-        <span>{{ loading() ? 'Loading' : 'Refresh' }}</span>
+        <span>{{ loading() ? 'Loading' : 'Apply / Refresh' }}</span>
       </button>
     </div>
+  </div>
+
+  <div class="dashboard-toolbar">
+    <div class="preset-list" aria-label="Dashboard date presets">
+      <button type="button" (click)="setPreset('TODAY')">Today</button>
+      <button type="button" (click)="setPreset('7D')">7 days</button>
+      <button type="button" (click)="setPreset('30D')">30 days</button>
+      <button type="button" (click)="setPreset('90D')">90 days</button>
+      <button type="button" (click)="setPreset('WEEK')">This week</button>
+      <button type="button" (click)="setPreset('MONTH')">This month</button>
+      <button type="button" (click)="setPreset('YEAR')">This year</button>
+    </div>
+    <label class="compare-toggle"><input type="checkbox" [checked]="compareEnabled()" (change)="compareEnabled.set($any($event.target).checked); loadDashboard()" /> Compare previous period</label>
   </div>
 
   @if (errorMessage()) {
@@ -51,18 +64,19 @@
         <div class="kpi-bottom">
           <span class="kpi-context">Invoice value</span>
           <strong>{{ sales()?.invoiceTotal ?? 0 | currency:'INR':'symbol':'1.0-0' }}</strong>
+          <span class="comparison-caption">{{ invoiceComparisonText() }}</span>
         </div>
       </article>
 
       <article class="kpi-card">
         <div class="kpi-top">
           <span class="kpi-icon collection-icon"><app-icon name="wallet" [size]="19" /></span>
-          <span class="kpi-label">Net collections</span>
+          <span class="kpi-label">Net actual collections</span>
         </div>
         <div class="kpi-value">{{ sales()?.netCollectionTotal ?? sales()?.collectionTotal ?? 0 | currency:'INR':'symbol':'1.0-0' }}</div>
         <div class="kpi-bottom">
           <span class="kpi-context">Gross {{ sales()?.collectionTotal ?? 0 | currency:'INR':'symbol':'1.0-0' }} · Refunds {{ sales()?.refundTotal ?? 0 | currency:'INR':'symbol':'1.0-0' }}</span>
-          <strong>Net after refunds</strong>
+          <strong>{{ collectionComparisonText() }}</strong>
         </div>
       </article>
 
@@ -74,7 +88,7 @@
         <div class="kpi-value">{{ sales()?.invoiceOutstandingAmount ?? 0 | currency:'INR':'symbol':'1.0-0' }}</div>
         <div class="kpi-bottom">
           <span class="kpi-context">Open invoice balance</span>
-          <strong>{{ sales()?.invoiceCount ?? 0 }} invoices</strong>
+          <strong>{{ sales()?.outstandingInvoiceCount ?? 0 }} open invoices</strong>
         </div>
       </article>
 
@@ -115,18 +129,67 @@
       </article>
     </div>
 
+    <section class="panel trend-panel">
+      <div class="panel-heading trend-heading">
+        <div>
+          <h2>Business performance</h2>
+          <p>Track sales, collections, purchases and expenses over time</p>
+        </div>
+        <div class="trend-controls">
+          <div class="segmented-control" aria-label="Trend interval">
+            <button type="button" [class.active]="trendGroup() === 'DAY'" (click)="setTrendGroup('DAY')">Daily</button>
+            <button type="button" [class.active]="trendGroup() === 'WEEK'" (click)="setTrendGroup('WEEK')">Weekly</button>
+            <button type="button" [class.active]="trendGroup() === 'MONTH'" (click)="setTrendGroup('MONTH')">Monthly</button>
+            <button type="button" [class.active]="trendGroup() === 'YEAR'" (click)="setTrendGroup('YEAR')">Yearly</button>
+          </div>
+          <select aria-label="Trend metric" [value]="trendMetric()" (change)="setTrendMetric($any($event.target).value)">
+            <option value="salesRevenue">Sales revenue</option>
+            <option value="collections">Actual collections</option>
+            <option value="purchaseValue">Purchase value</option>
+            <option value="expenses">Expenses</option>
+            <option value="refunds">Refunds</option>
+          </select>
+        </div>
+      </div>
+      @if (trendsError()) {
+        <div class="inline-error">{{ trendsError() }} <button type="button" (click)="setTrendGroup(trendGroup())">Retry</button></div>
+      } @else if (trendsLoading()) {
+        <div class="trend-empty">Loading business trends…</div>
+      } @else if (trendBars().length) {
+        <div class="trend-summary">
+          <strong>{{ trendMetricLabel() }}</strong>
+          <span>{{ trendBars().length }} periods · {{ trendGroup() === 'DAY' ? 'Calendar-day buckets' : trendGroup() === 'WEEK' ? 'Week buckets' : trendGroup() === 'MONTH' ? 'Month buckets' : 'Year buckets' }}</span>
+        </div>
+        <div class="trend-chart" role="img" [attr.aria-label]="trendMetricLabel() + ' by selected period'">
+          @for (bar of trendBars(); track bar.label; let i = $index) {
+            <div class="trend-column" [title]="bar.label + ': ' + (bar.value | currency:'INR':'symbol':'1.0-0')">
+              <div class="trend-bar-track"><div class="trend-bar" [style.height.%]="bar.height"></div></div>
+              <span>{{ (i === 0 || i === trendBars().length - 1 || i % (trendBars().length > 18 ? 4 : trendBars().length > 10 ? 2 : 1) === 0) ? bar.label : '' }}</span>
+            </div>
+          }
+        </div>
+        <div class="trend-footer">
+          <span>Selected metric: {{ trendMetricLabel() }}</span>
+          <strong>{{ trendTotal() | currency:'INR':'symbol':'1.0-0' }}</strong>
+        </div>
+        <p class="trend-note">Daily currently means one bucket per calendar day. Hourly analysis requires a separate timestamp aggregation and is not represented as daily data.</p>
+      } @else {
+        <div class="trend-empty">No business trend data is available for this date range.</div>
+      }
+    </section>
+
     <div class="content-grid">
       <section class="panel payment-panel">
         <div class="panel-heading">
           <div>
             <h2>Sales collection mix</h2>
-            <p>Gross collections grouped by payment method (before refunds)</p>
+            <p>Actual receipts by payment method · CREDIT excluded</p>
           </div>
           <span class="panel-icon"><app-icon name="chart" [size]="18" /></span>
         </div>
-        @if (collectionChannels().length) {
+        @if (actualCollectionChannels().length) {
           <div class="channel-list">
-            @for (channel of collectionChannels(); track channel.label) {
+            @for (channel of actualCollectionChannels(); track channel.label) {
               <div class="channel-row">
                 <div class="channel-meta">
                   <span>{{ channel.label }}</span>

@@ -1,8 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { DashboardService } from '../../services/dashboard.service';
-import { DashboardSummary, InventoryStock } from '../../models/dashboard.model';
+import {
+  DashboardSummary, DashboardTrendGroup, DashboardTrends,
+  InventoryStock
+} from '../../models/dashboard.model';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+
+type TrendMetric = 'salesRevenue' | 'collections' | 'purchaseValue' | 'expenses' | 'refunds';
 
 @Component({
   selector: 'app-dashboard',
@@ -14,40 +19,44 @@ import { AppIconComponent } from '../../../../shared/components/app-icon/app-ico
 })
 export class DashboardComponent {
   private readonly dashboardService = inject(DashboardService);
+  private requestSequence = 0;
+  private trendSequence = 0;
+  private lowStockSequence = 0;
 
   private readonly today = new Date();
   readonly fromDate = signal(this.toDateInput(new Date(this.today.getFullYear(), this.today.getMonth(), 1)));
   readonly toDate = signal(this.toDateInput(this.today));
-
   readonly summary = signal<DashboardSummary | null>(null);
+  readonly comparison = signal<DashboardSummary | null>(null);
   readonly lowStockItems = signal<InventoryStock[]>([]);
   readonly lowStockTotal = signal(0);
   readonly loading = signal(false);
+  readonly trendsLoading = signal(false);
+  readonly lowStockLoading = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly lowStockError = signal<string | null>(null);
+  readonly trendsError = signal<string | null>(null);
   readonly lastUpdated = signal<Date | null>(null);
+  readonly trends = signal<DashboardTrends | null>(null);
+  readonly trendGroup = signal<DashboardTrendGroup>('DAY');
+  readonly trendMetric = signal<TrendMetric>('salesRevenue');
+  readonly compareEnabled = signal(true);
 
   readonly sales = computed(() => this.summary()?.sales ?? null);
   readonly purchases = computed(() => this.summary()?.purchases ?? null);
   readonly expenses = computed(() => this.summary()?.expenses ?? null);
-
-  readonly collectionChannels = computed(() => {
+  readonly actualCollectionChannels = computed(() => {
     const sales = this.sales();
     if (!sales) return [];
     const entries = [
       { label: 'Cash', value: sales.cashCollections },
       { label: 'UPI', value: sales.upiCollections },
       { label: 'Card', value: sales.cardCollections },
-      { label: 'Bank', value: sales.bankCollections },
-      { label: 'Credit', value: sales.creditCollections }
+      { label: 'Bank', value: sales.bankCollections }
     ];
     const total = entries.reduce((sum, item) => sum + (item.value || 0), 0);
-    return entries.map(item => ({
-      ...item,
-      percent: total > 0 ? Math.round((item.value / total) * 100) : 0
-    }));
+    return entries.map(item => ({ ...item, percent: total > 0 ? Math.round(item.value / total * 100) : 0 }));
   });
-
   readonly purchaseChannels = computed(() => {
     const purchases = this.purchases();
     if (!purchases) return [];
@@ -58,65 +67,156 @@ export class DashboardComponent {
       { label: 'Bank', value: purchases.bankPayments }
     ];
     const total = entries.reduce((sum, item) => sum + (item.value || 0), 0);
-    return entries.map(item => ({
-      ...item,
-      percent: total > 0 ? Math.round((item.value / total) * 100) : 0
+    return entries.map(item => ({ ...item, percent: total > 0 ? Math.round(item.value / total * 100) : 0 }));
+  });
+  readonly invoiceComparisonText = computed(() => this.comparisonText(
+    this.sales()?.invoiceTotal, this.comparison()?.sales?.invoiceTotal
+  ));
+  readonly collectionComparisonText = computed(() => this.comparisonText(
+    this.sales()?.netCollectionTotal, this.comparison()?.sales?.netCollectionTotal
+  ));
+
+  private comparisonText(current?: number, previous?: number): string {
+    if (current == null || previous == null) return 'Comparison unavailable';
+    if (previous === 0) return current === 0 ? 'No change' : 'New activity vs previous period';
+    const change = ((current - previous) / Math.abs(previous)) * 100;
+    const sign = change > 0 ? '+' : '';
+    return `${sign}${change.toFixed(1)}% vs previous period`;
+  }
+
+  readonly trendMetricLabel = computed(() => ({
+    salesRevenue: 'Sales revenue',
+    collections: 'Actual collections',
+    purchaseValue: 'Purchase value',
+    expenses: 'Expenses',
+    refunds: 'Refunds'
+  }[this.trendMetric()]));
+  readonly trendBars = computed(() => {
+    const points = this.trends()?.points ?? [];
+    const key = this.trendMetric();
+    const max = Math.max(1, ...points.map(point => Number(point[key] ?? 0)));
+    return points.map(point => ({
+      label: this.periodLabel(point.periodStart),
+      value: Number(point[key] ?? 0),
+      height: Math.max(2, Number(point[key] ?? 0) / max * 100),
+      sales: Number(point.salesRevenue ?? 0),
+      collections: Number(point.collections ?? 0)
     }));
   });
+  readonly trendTotal = computed(() => this.trendBars().reduce((sum, point) => sum + point.value, 0));
 
-  constructor() {
+  constructor() { this.loadDashboard(); }
+
+  onFromDateChange(event: Event): void { this.fromDate.set((event.target as HTMLInputElement).value); }
+  onToDateChange(event: Event): void { this.toDate.set((event.target as HTMLInputElement).value); }
+
+  setPreset(preset: string): void {
+    const end = new Date();
+    const start = new Date(end);
+    if (preset === 'TODAY') {
+      // same date
+    } else if (preset === '7D') start.setDate(end.getDate() - 6);
+    else if (preset === '30D') start.setDate(end.getDate() - 29);
+    else if (preset === '90D') start.setDate(end.getDate() - 89);
+    else if (preset === 'WEEK') {
+      start.setDate(end.getDate() - ((end.getDay() + 6) % 7));
+    } else if (preset === 'MONTH') start.setDate(1);
+    else if (preset === 'YEAR') { start.setMonth(0, 1); }
+    this.fromDate.set(this.toDateInput(start));
+    this.toDate.set(this.toDateInput(end));
     this.loadDashboard();
   }
 
-  onFromDateChange(event: Event): void {
-    this.fromDate.set((event.target as HTMLInputElement).value);
+  setTrendGroup(group: DashboardTrendGroup): void {
+    this.trendGroup.set(group);
+    this.loadTrends();
   }
 
-  onToDateChange(event: Event): void {
-    this.toDate.set((event.target as HTMLInputElement).value);
-  }
+  setTrendMetric(metric: TrendMetric): void { this.trendMetric.set(metric); }
 
   loadDashboard(): void {
-    if (!this.fromDate() || !this.toDate() || this.fromDate() > this.toDate()) {
-      this.errorMessage.set('Choose a valid date range. Start date must be before end date.');
+    const from = this.fromDate();
+    const to = this.toDate();
+    if (!from || !to || from > to) {
+      this.errorMessage.set('Choose a valid date range. Start date must be before or equal to end date.');
       return;
     }
-
+    const sequence = ++this.requestSequence;
     this.loading.set(true);
     this.errorMessage.set(null);
-    this.lowStockError.set(null);
-
-    this.dashboardService.getSummary(this.fromDate(), this.toDate()).subscribe({
-      next: summary => {
-        this.summary.set(summary);
+    this.dashboardService.getSummary(from, to).subscribe({
+      next: value => {
+        if (sequence !== this.requestSequence) return;
+        this.summary.set(value);
         this.lastUpdated.set(new Date());
         this.loading.set(false);
       },
       error: error => {
+        if (sequence !== this.requestSequence) return;
         this.loading.set(false);
-        this.errorMessage.set(
-          error?.error?.message ??
-          'Dashboard summary could not be loaded. Check the backend connection and your access permissions.'
-        );
+        this.errorMessage.set(error?.error?.message ?? 'Dashboard summary could not be loaded. Check backend connection and permissions.');
       }
     });
+    this.loadComparison(from, to, sequence);
+    this.loadTrends();
+    this.loadLowStock();
+  }
 
-    // Inventory is a separate endpoint. Its failure must not hide the
-    // sales, purchase and expense summary.
-    this.dashboardService.getLowStock().subscribe({
-      next: response => {
-        this.lowStockItems.set(response.content ?? []);
-        this.lowStockTotal.set(response.totalElements ?? 0);
-        this.lowStockError.set(null);
+  private loadComparison(from: string, to: string, sequence: number): void {
+    if (!this.compareEnabled()) { this.comparison.set(null); return; }
+    const start = new Date(`${from}T00:00:00`);
+    const end = new Date(`${to}T00:00:00`);
+    const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+    const previousEnd = new Date(start); previousEnd.setDate(previousEnd.getDate() - 1);
+    const previousStart = new Date(previousEnd); previousStart.setDate(previousStart.getDate() - days + 1);
+    this.dashboardService.getSummary(this.toDateInput(previousStart), this.toDateInput(previousEnd)).subscribe({
+      next: value => { if (sequence === this.requestSequence) this.comparison.set(value); },
+      error: () => { if (sequence === this.requestSequence) this.comparison.set(null); }
+    });
+  }
+
+  private loadTrends(): void {
+    const sequence = ++this.trendSequence;
+    this.trendsLoading.set(true);
+    this.trendsError.set(null);
+    this.dashboardService.getTrends(this.fromDate(), this.toDate(), this.trendGroup()).subscribe({
+      next: value => {
+        if (sequence !== this.trendSequence) return;
+        this.trends.set(value);
+        this.trendsLoading.set(false);
       },
       error: error => {
-        this.lowStockItems.set([]);
-        this.lowStockTotal.set(0);
-        this.lowStockError.set(
-          error?.error?.message ?? 'Low-stock information is temporarily unavailable.'
-        );
+        if (sequence !== this.trendSequence) return;
+        this.trendsLoading.set(false);
+        this.trendsError.set(error?.error?.message ?? 'Business trends are temporarily unavailable.');
       }
     });
+  }
+
+  private loadLowStock(): void {
+    const sequence = ++this.lowStockSequence;
+    this.lowStockLoading.set(true);
+    this.lowStockError.set(null);
+    this.dashboardService.getLowStock().subscribe({
+      next: response => {
+        if (sequence !== this.lowStockSequence) return;
+        this.lowStockItems.set(response.content ?? []);
+        this.lowStockTotal.set(response.totalElements ?? 0);
+        this.lowStockLoading.set(false);
+      },
+      error: error => {
+        if (sequence !== this.lowStockSequence) return;
+        this.lowStockLoading.set(false);
+        this.lowStockError.set(error?.error?.message ?? 'Low-stock information is temporarily unavailable.');
+      }
+    });
+  }
+
+  private periodLabel(value: string): string {
+    const date = new Date(`${value}T00:00:00`);
+    if (this.trendGroup() === 'YEAR') return date.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+    if (this.trendGroup() === 'MONTH') return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+    return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
   }
 
   private toDateInput(date: Date): string {

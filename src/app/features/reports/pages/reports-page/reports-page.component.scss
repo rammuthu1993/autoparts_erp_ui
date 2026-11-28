@@ -86,23 +86,3 @@
   font-size: 10px;
 }
 .credit-note b { color: #77551c; }
-
-/* Quick date controls and paired business comparison chart. */
-.date-presets{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-.date-presets button{height:30px;padding:0 8px;border:1px solid #e1e8f1;border-radius:6px;background:#f8fafd;color:#61738d;font-size:10px;font-weight:650;cursor:pointer}
-.date-presets button:hover{border-color:#a9c5e8;color:#285f9f;background:#f0f6ff}
-.comparison-panel{margin:8px 0 14px;padding:13px;border:1px solid #e8eef6;border-radius:9px;background:#fcfdff}
-.comparison-title{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
-.comparison-title h3{margin:0 0 4px;color:#30445f;font-size:12px}
-.comparison-title p{margin:0;color:#8996a8;font-size:10px}
-.comparison-legend{display:flex;gap:12px;flex-wrap:wrap;color:#75849a;font-size:10px}
-.comparison-legend span{display:flex;align-items:center;gap:5px}
-.comparison-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
-.legend-sales{background:#397bc6}.legend-collections{background:#8fb2df}
-.comparison-chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(26px,1fr);gap:8px;min-width:max(100%,calc(var(--comparison-count,1)*34px));height:150px;overflow-x:auto;align-items:stretch}
-.comparison-period{display:grid;grid-template-rows:1fr auto;gap:6px;min-width:24px;text-align:center;color:#8190a4;font-size:9px;white-space:nowrap}
-.comparison-bars{display:flex;justify-content:center;align-items:flex-end;gap:3px;min-height:0;border-bottom:1px solid #e1e8f1;background:linear-gradient(to bottom,transparent 49.5%,#f1f4f8 50%,transparent 50.5%)}
-.comparison-bar-wrap{display:flex;align-items:flex-end;width:40%;height:100%;max-width:15px}
-.comparison-bar{display:block;width:100%;min-height:2px;border-radius:3px 3px 0 0;background:#397bc6}
-.comparison-bar.right{background:#8fb2df}
-@media(max-width:700px){.date-presets{width:100%;order:3}.comparison-title{flex-direction:column}.comparison-chart{height:125px}}

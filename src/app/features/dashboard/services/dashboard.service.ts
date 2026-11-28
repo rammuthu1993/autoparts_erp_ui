@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api/api-config';
-import { DashboardSummary, InventoryStock, PageResponse } from '../models/dashboard.model';
+import { DashboardSummary, DashboardTrendGroup, DashboardTrends, InventoryStock, PageResponse } from '../models/dashboard.model';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
@@ -17,6 +17,14 @@ export class DashboardService {
       `${API_BASE_URL}/api/v1/reports/dashboard`,
       { params }
     );
+  }
+
+  getTrends(fromDate: string, toDate: string, groupBy: DashboardTrendGroup): Observable<DashboardTrends> {
+    const params = new HttpParams()
+      .set('fromDate', fromDate)
+      .set('toDate', toDate)
+      .set('groupBy', groupBy);
+    return this.http.get<DashboardTrends>(`${API_BASE_URL}/api/v1/reports/trends`, { params });
   }
 
   getLowStock(): Observable<PageResponse<InventoryStock>> {

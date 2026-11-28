@@ -8,6 +8,7 @@ export interface DashboardSummary {
 
 export interface SalesSummary {
   invoiceCount: number;
+  outstandingInvoiceCount: number;
   invoiceTotal: number;
   invoicePaidAmount: number;
   invoiceOutstandingAmount: number;
@@ -59,4 +60,26 @@ export interface PageResponse<T> {
   totalPages: number;
   first: boolean;
   last: boolean;
+}
+
+
+export type DashboardTrendGroup = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
+
+export interface DashboardTrendPoint {
+  periodStart: string;
+  invoiceCount: number;
+  salesRevenue: number;
+  collections: number;
+  refunds: number;
+  purchaseCount: number;
+  purchaseValue: number;
+  supplierPayments: number;
+  expenses: number;
+}
+
+export interface DashboardTrends {
+  fromDate: string;
+  toDate: string;
+  groupBy: DashboardTrendGroup;
+  points: DashboardTrendPoint[];
 }

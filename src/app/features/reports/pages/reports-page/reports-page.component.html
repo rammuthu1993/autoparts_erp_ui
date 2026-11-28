@@ -1,5 +1,5 @@
 <section class="reports-page">
-  <div class="page-heading"><div><span class="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports &amp; Analytics</h1><p>Review operational performance, monitor data quality and understand business trends.</p></div><div class="date-filter"><label>From <input type="date" [ngModel]="fromDate()" (ngModelChange)="setFrom($event)"></label><label>To <input type="date" [ngModel]="toDate()" (ngModelChange)="setTo($event)"></label><div class="date-presets" aria-label="Quick date ranges"><button type="button" (click)="setDatePreset('TODAY')">Today</button><button type="button" (click)="setDatePreset('7D')">7 days</button><button type="button" (click)="setDatePreset('30D')">30 days</button><button type="button" (click)="setDatePreset('MONTH')">This month</button><button type="button" (click)="setDatePreset('YEAR')">This year</button></div><button class="primary-btn" (click)="applyDates()">Apply</button><button class="secondary-btn" (click)="exportExcel()" [disabled]="loading()">Export Excel</button><button class="secondary-btn" (click)="exportCsv()" [disabled]="loading()">CSV</button></div></div>
+  <div class="page-heading"><div><span class="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports &amp; Analytics</h1><p>Review operational performance, monitor data quality and understand business trends.</p></div><div class="date-filter"><label>From <input type="date" [ngModel]="fromDate()" (ngModelChange)="setFrom($event)"></label><label>To <input type="date" [ngModel]="toDate()" (ngModelChange)="setTo($event)"></label><button class="primary-btn" (click)="applyDates()">Apply</button><button class="secondary-btn" (click)="exportExcel()" [disabled]="loading()">Export Excel</button><button class="secondary-btn" (click)="exportCsv()" [disabled]="loading()">CSV</button></div></div>
   <nav class="report-tabs" aria-label="Report sections"><button *ngFor="let tab of visibleTabs()" [class.active]="activeTab()===tab.key" (click)="setTab(tab.key)">{{tab.label}}</button></nav>
   <div class="loading-line" *ngIf="loading()"><span></span>Loading report data…</div>
   <ng-container [ngSwitch]="activeTab()">
@@ -9,7 +9,7 @@
           <div><h2>Business performance trends</h2><p>Compare day, week, month or year buckets across the selected reporting period.</p></div>
           <div class="trend-controls">
             <label>Interval<select [ngModel]="trendGroupBy()" (ngModelChange)="setTrendGroupBy($event)"><option value="DAY">Daily</option><option value="WEEK">Weekly</option><option value="MONTH">Monthly</option><option value="YEAR">Yearly</option></select></label>
-            <label>Metric<select [ngModel]="trendMetric()" (ngModelChange)="setTrendMetric($event)"><option *ngFor="let metric of trendMetrics" [value]="metric.key">{{metric.label}}</option></select></label><label>Compare<select [ngModel]="trendComparison()" (ngModelChange)="setTrendComparison($event)"><option *ngFor="let item of trendComparisons" [value]="item.key">{{item.label}}</option></select></label>
+            <label>Metric<select [ngModel]="trendMetric()" (ngModelChange)="setTrendMetric($event)"><option *ngFor="let metric of trendMetrics" [value]="metric.key">{{metric.label}}</option></select></label>
             <button type="button" class="trend-range-btn" (click)="applyRecommendedTrendWindow()" [disabled]="trendLoading()">Set recommended range</button>
           </div>
         </div>
@@ -23,15 +23,6 @@
             <div *ngIf="trendPeakPoint() as peak"><span>Peak {{trendGroupBy().toLowerCase()}} period</span><strong>{{trendDisplayValue(trendValue(peak))}}</strong><small>{{trendLabel(peak.periodStart)}}</small></div>
             <div><span>Periods</span><strong>{{trends().points.length}}</strong><small>{{trendGroupBy().toLowerCase()}} buckets</small></div>
           </div>
-          <section class="comparison-panel" aria-label="Business metric comparison">
-            <div class="comparison-title"><div><h3>{{trendComparisons.find(x => x.key === trendComparison())?.label}}</h3><p>Compare related financial flows using the same reporting buckets.</p></div><div class="comparison-legend"><span><i class="legend-sales"></i>{{comparisonSeries().leftLabel}}</span><span><i class="legend-collections"></i>{{comparisonSeries().rightLabel}}</span></div></div>
-            <div class="comparison-chart" [style.--comparison-count]="trends().points.length">
-              <div class="comparison-period" *ngFor="let point of trends().points;trackBy:trackByPeriod" [title]="trendLabel(point.periodStart)">
-                <div class="comparison-bars"><div class="comparison-bar-wrap"><i class="comparison-bar left" [style.height.%]="comparisonHeight(point,comparisonSeries().left)" [title]="comparisonFormat(comparisonValue(point,comparisonSeries().left))"></i></div><div class="comparison-bar-wrap"><i class="comparison-bar right" [style.height.%]="comparisonHeight(point,comparisonSeries().right)" [title]="comparisonFormat(comparisonValue(point,comparisonSeries().right))"></i></div></div>
-                <span>{{trendLabel(point.periodStart)}}</span>
-              </div>
-            </div>
-          </section>
           <div class="trend-chart" role="img" [attr.aria-label]="trendMetric() + ' by ' + trendGroupBy().toLowerCase()">
             <div class="trend-columns" [style.--trend-count]="trends().points.length">
               <div class="trend-column" *ngFor="let point of trends().points;trackBy:trackByPeriod" [title]="trendTooltip(point)" [attr.aria-label]="trendTooltip(point)">

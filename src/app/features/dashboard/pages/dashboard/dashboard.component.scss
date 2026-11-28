@@ -98,3 +98,43 @@ td { padding: 11px 12px; border-top: 1px solid #f0f2f6; color: #66758a; font-siz
   .dashboard-footnote { flex-direction: column; }
   .stock-panel { padding-right: 12px; padding-left: 12px; }
 }
+
+
+.dashboard-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:-12px 0 22px; flex-wrap:wrap; }
+.preset-list { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.preset-list button, .segmented-control button { border:1px solid #e6ebf2; border-radius:7px; padding:7px 10px; color:#718096; background:#fff; font-size:10px; font-weight:650; cursor:pointer; }
+.preset-list button:hover, .segmented-control button:hover { color:#315f9f; border-color:#cbd9ec; background:#f7faff; }
+.compare-toggle { display:inline-flex; align-items:center; gap:7px; color:#718096; font-size:10px; cursor:pointer; }
+.compare-toggle input { accent-color:#326bb5; }
+.trend-panel { margin-top:17px; padding:19px 20px 15px; }
+.trend-heading { align-items:center; flex-wrap:wrap; }
+.trend-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.segmented-control { display:flex; gap:4px; padding:3px; border:1px solid #e7edf5; border-radius:9px; background:#f8fafd; }
+.segmented-control button { border:0; background:transparent; }
+.segmented-control button.active { color:#285d9e; background:#eaf2fd; box-shadow:0 1px 3px rgba(20,50,90,.08); }
+.trend-controls select { min-height:34px; border:1px solid #e4eaf2; border-radius:7px; padding:0 9px; color:#526176; background:#fff; font-size:10px; }
+.trend-summary { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:22px; color:#53657d; font-size:10px; }
+.trend-summary span, .trend-note { color:#9aa5b4; font-size:9px; }
+.trend-chart { display:flex; align-items:stretch; gap:7px; height:175px; margin-top:12px; padding:8px 2px 0; border-bottom:1px solid #e9eef5; overflow-x:auto; }
+.trend-column { display:flex; min-width:20px; flex:1 0 20px; flex-direction:column; align-items:center; justify-content:flex-end; gap:7px; }
+.trend-bar-track { display:flex; width:100%; height:145px; align-items:flex-end; justify-content:center; }
+.trend-bar { width:min(24px,75%); min-height:2px; border-radius:5px 5px 2px 2px; background:linear-gradient(180deg,#78a8e3,#3978c2); transition:height .2s ease; }
+.trend-column span { min-height:12px; color:#929fb0; font-size:8px; white-space:nowrap; }
+.trend-footer { display:flex; align-items:center; justify-content:space-between; margin-top:12px; color:#8492a7; font-size:10px; }
+.trend-footer strong { color:#344b68; font-size:12px; }
+.trend-note { margin:10px 0 0; }
+.trend-empty { display:grid; min-height:145px; place-items:center; color:#98a4b4; font-size:11px; }
+.inline-error button { margin-left:8px; border:0; color:#315f9f; background:transparent; font-weight:700; cursor:pointer; }
+@media (max-width:760px) {
+  .dashboard-toolbar { align-items:flex-start; flex-direction:column; }
+  .trend-controls { width:100%; }
+  .trend-controls select { flex:1; }
+}
+@media (max-width:480px) {
+  .trend-panel { padding:14px 12px; }
+  .trend-heading { align-items:flex-start; }
+  .segmented-control { width:100%; }
+  .segmented-control button { flex:1; padding:7px 5px; font-size:9px; }
+}
+
+.comparison-caption { display:block; margin-top:5px; color:#8795a8; font-size:9px; }
