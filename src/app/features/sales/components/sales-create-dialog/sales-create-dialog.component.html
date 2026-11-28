@@ -4,7 +4,7 @@
     <header class="modal-header">
       <div>
         <div class="eyebrow">NEW TRANSACTION</div>
-        <h2>Create sales invoice</h2>
+        <h2>{{ vm.editingDraftUuid() ? "Edit sales draft" : "Create sales invoice" }}</h2>
       </div>
       <button class="close-button" type="button" (click)="vm.closeCreate()">×</button>
     </header>
@@ -94,6 +94,7 @@
         <div class="preview-grand-total"><span>Grand total (including GST)</span><strong>{{ vm.money(vm.taxPreview().grandTotal) }}</strong></div>
       </section>
       <p class="tax-note">GST percentages are loaded with the product list. The backend recalculates and validates the same line-wise rounded tax amounts when the invoice is saved. Stock is deducted only when you complete the invoice.</p>
+      @if (!vm.editingDraftUuid()) {
       <section class="payment-entry">
         <div class="payment-entry-heading">
           <strong>Payment collection</strong>
@@ -128,13 +129,16 @@
         </div>
         <p class="payment-entry-note">Drafts are saved without collecting payment. Payment details are recorded only when you complete the invoice.</p>
       </section>
+      } @else {
+        <p class="payment-entry-note">Existing draft payment allocations are preserved while editing. Additional payments can be recorded after the invoice is completed.</p>
+      }
       <footer class="modal-footer">
         <button class="secondary-button" type="button" (click)="vm.closeCreate()" [disabled]="vm.saving() || vm.taxPreview().missingTaxProducts.length > 0">Cancel</button>
         <button class="secondary-button" type="button" (click)="vm.createSale(false)" [disabled]="vm.saving() || vm.taxPreview().missingTaxProducts.length > 0">
-          {{ vm.saving() ? 'Saving...' : 'Create draft' }}
+          {{ vm.saving() ? 'Saving...' : (vm.editingDraftUuid() ? 'Save changes' : 'Create draft') }}
         </button>
         <button class="primary-button" type="button" (click)="vm.createSale(true)" [disabled]="vm.saving() || !vm.canComplete() || vm.taxPreview().missingTaxProducts.length > 0">
-          {{ vm.saving() ? 'Processing...' : 'Complete invoice' }}
+          {{ vm.saving() ? 'Processing...' : (vm.editingDraftUuid() ? 'Save & complete' : 'Complete invoice') }}
         </button>
       </footer>
     </form>

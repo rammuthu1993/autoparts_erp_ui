@@ -1,0 +1,51 @@
+@if (vm.confirmDialog(); as modal) {
+  <div class="modal-backdrop" (click)="$event.target === $event.currentTarget && vm.closeConfirmDialog()">
+    <section class="form-modal confirm-modal" role="dialog" aria-modal="true"
+        [attr.aria-label]="modal.title" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <div class="eyebrow">{{ modal.action === 'deactivate' ? 'CONFIRM DEACTIVATION' : 'CONFIRM REACTIVATION' }}</div>
+          <h2>{{ modal.title }}</h2>
+        </div>
+        <button class="close-button" type="button" (click)="vm.closeConfirmDialog()" [disabled]="vm.confirmSubmitting()" aria-label="Close">×</button>
+      </header>
+
+      <p class="confirm-message">{{ modal.message }}</p>
+
+      @if (modal.usageLoading) {
+        <div class="alert info">Checking linked records and balances…</div>
+      } @else if (modal.usage; as usage) {
+        <div class="alert" [class.warning-box]="usage.activeProducts > 0" [class.info]="usage.activeProducts === 0">
+          @if (modal.action === 'deactivate') {
+            <strong>Linked products: {{ usage.totalProducts }}</strong>
+            ({{ usage.activeProducts }} active, {{ usage.inactiveProducts }} inactive).
+            @if (usage.totalProducts > 0) {
+              Existing products will continue displaying this {{ vm.config().singular.toLowerCase() }} for historical records, and it will be hidden from new product forms.
+            } @else {
+              No products currently reference this {{ vm.config().singular.toLowerCase() }}.
+            }
+          } @else {
+            <strong>Linked products: {{ usage.totalProducts }}</strong>
+            ({{ usage.activeProducts }} active, {{ usage.inactiveProducts }} inactive).
+            Reactivating will make this {{ vm.config().singular.toLowerCase() }} selectable again in new product forms.
+          }
+        </div>
+      } @else if (modal.balanceWarning) {
+        <div class="alert warning-box">
+          {{ modal.balanceWarning }}
+        </div>
+      }
+
+      <footer class="modal-footer">
+        <button class="secondary-button" type="button" (click)="vm.closeConfirmDialog()" [disabled]="vm.confirmSubmitting()">Cancel</button>
+        <button
+          [class]="modal.action === 'deactivate' ? 'danger-button' : 'primary-button'"
+          type="button"
+          (click)="vm.executeConfirmAction()"
+          [disabled]="vm.confirmSubmitting() || modal.usageLoading">
+          {{ vm.confirmSubmitting() ? 'Processing…' : modal.confirmLabel }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}

@@ -90,3 +90,8 @@
 .validation-list > strong { color: #92400e; }
 .validation-list .field-error { margin: 6px 0 0; }
 .success-hint { margin: 12px 0 0; color: #166534; font-size: 13px; }
+
+.checkbox-inline{display:flex;flex-direction:row;align-items:center;gap:8px}.checkbox-inline input{width:auto}
+.warn{color:#c53030}
+
+.preview-card{padding:16px;margin-bottom:14px}.preview-card .validation-list,.preview-card .success-hint{margin-bottom:12px}

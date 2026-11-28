@@ -1,0 +1,300 @@
+@if (vm.selectedPartyDetails(); as party) {
+  <div class="modal-backdrop" (click)="$event.target === $event.currentTarget && vm.closePartyDetails()">
+    <section class="form-modal party-detail-modal" role="dialog" aria-modal="true"
+        [attr.aria-label]="vm.config().singular + ' details'" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <div class="eyebrow">
+            {{ vm.config().singular.toUpperCase() }} · {{ party['customerCode'] || party['supplierCode'] || 'MASTER' }}
+          </div>
+          <h2>{{ party['customerName'] || party['supplierName'] }}</h2>
+        </div>
+        <button class="close-button" type="button" (click)="vm.closePartyDetails()" aria-label="Close">×</button>
+      </header>
+
+      <div class="detail-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          class="tab-button"
+          [class.active]="vm.partyDetailTab() === 'overview'"
+          (click)="vm.setPartyDetailTab('overview')">
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-button"
+          [class.active]="vm.partyDetailTab() === 'summary'"
+          (click)="vm.setPartyDetailTab('summary')">
+          Financial summary
+        </button>
+        @if (vm.canViewLedger()) {
+          <button
+            type="button"
+            role="tab"
+            class="tab-button"
+            [class.active]="vm.partyDetailTab() === 'ledger'"
+            (click)="vm.setPartyDetailTab('ledger')">
+            Ledger
+          </button>
+        }
+      </div>
+
+      @if (vm.partyDetailTab() === 'overview') {
+        <div class="product-detail-grid">
+          <div>
+            <span>Code</span>
+            <strong>{{ party['customerCode'] || party['supplierCode'] || '—' }}</strong>
+          </div>
+          <div>
+            <span>Type</span>
+            <strong>{{ party['customerType'] || party['supplierType'] || '—' }}</strong>
+          </div>
+          <div>
+            <span>Status</span>
+            <strong>
+              <span class="status-pill" [class.inactive]="party.active !== true">
+                {{ party.active === true ? 'Active' : 'Inactive' }}
+              </span>
+            </strong>
+          </div>
+          <div>
+            <span>Contact person</span>
+            <strong>{{ party['contactPerson'] || '—' }}</strong>
+          </div>
+          <div>
+            <span>Primary phone</span>
+            <strong>{{ party['phone'] || '—' }}</strong>
+          </div>
+          <div>
+            <span>Alternate phone</span>
+            <strong>{{ party['alternatePhone'] || '—' }}</strong>
+          </div>
+          <div>
+            <span>Email</span>
+            <strong>{{ party['email'] || '—' }}</strong>
+          </div>
+          <div>
+            <span>GSTIN</span>
+            <strong>{{ party['gstin'] || '—' }}</strong>
+          </div>
+          <div>
+            <span>GST registration</span>
+            <strong>{{ party['gstRegistrationType'] || '—' }}</strong>
+          </div>
+          <div>
+            <span>City / State</span>
+            <strong>{{ party['city'] && party['state'] ? party['city'] + ', ' + party['state'] : (party['city'] || party['state'] || '—') }}</strong>
+          </div>
+          <div>
+            <span>PIN code</span>
+            <strong>{{ party['pincode'] || '—' }}</strong>
+          </div>
+          @if (vm.config().type === 'customers') {
+            <div>
+              <span>Credit limit / period</span>
+              <strong>
+                {{ party['creditLimit'] != null ? vm.formatCurrency(party['creditLimit']) : 'No limit' }}
+                @if (party['creditPeriodDays'] != null) { · {{ party['creditPeriodDays'] }} days }
+              </strong>
+            </div>
+          } @else {
+            <div>
+              <span>Payment terms / credit limit</span>
+              <strong>
+                {{ party['paymentTermsDays'] ?? 0 }} days
+                @if (party['creditLimit'] != null) { · {{ vm.formatCurrency(party['creditLimit']) }} }
+              </strong>
+            </div>
+          }
+          <div class="full-span-detail">
+            <span>{{ vm.config().type === 'customers' ? 'Billing address' : 'Registered address' }}</span>
+            <strong>{{ party['address'] || '—' }}</strong>
+          </div>
+          @if (vm.config().type === 'customers') {
+            <div class="full-span-detail">
+              <span>Shipping address</span>
+              <strong>{{ party['shippingAddress'] || '—' }}</strong>
+            </div>
+          }
+          <div>
+            <span>Created at</span>
+            <strong>{{ vm.formatTimestamp(party['createdAt']) }}</strong>
+          </div>
+          <div>
+            <span>Last updated</span>
+            <strong>{{ vm.formatTimestamp(party['updatedAt']) }}</strong>
+          </div>
+          <div>
+            <span>UUID</span>
+            <strong class="mono-text">{{ party.uuid }}</strong>
+          </div>
+        </div>
+      }
+
+      @if (vm.partyDetailTab() === 'summary') {
+        @if (vm.partySummaryLoading()) {
+          <div class="alert info">Loading financial summary…</div>
+        } @else if (vm.partySummary(); as summary) {
+          <div class="product-detail-grid">
+            @if (vm.config().type === 'customers') {
+              <div>
+                <span>Total sales invoices</span>
+                <strong>{{ summary.totalSalesCount ?? 0 }}</strong>
+              </div>
+              <div>
+                <span>Total sales amount</span>
+                <strong>{{ vm.formatCurrency(summary.totalSalesAmount) }}</strong>
+              </div>
+              <div>
+                <span>Payments received</span>
+                <strong>{{ vm.formatCurrency(summary.totalPaymentsReceived) }}</strong>
+              </div>
+              <div>
+                <span>Sales returns</span>
+                <strong>{{ vm.formatCurrency(summary.totalSalesReturns) }}</strong>
+              </div>
+              <div>
+                <span>Outstanding receivable</span>
+                <strong class="highlight-amount">{{ vm.formatCurrency(summary.outstandingReceivable) }}</strong>
+              </div>
+              <div>
+                <span>Available credit</span>
+                <strong>{{ summary.availableCredit != null ? vm.formatCurrency(summary.availableCredit) : 'No limit' }}</strong>
+              </div>
+              <div>
+                <span>Last sale date</span>
+                <strong>{{ summary.lastSaleDate || '—' }}</strong>
+              </div>
+              <div>
+                <span>Last payment date</span>
+                <strong>{{ summary.lastPaymentDate || '—' }}</strong>
+              </div>
+            } @else {
+              <div>
+                <span>Total purchases</span>
+                <strong>{{ summary.totalPurchasesCount ?? 0 }}</strong>
+              </div>
+              <div>
+                <span>Total purchase amount</span>
+                <strong>{{ vm.formatCurrency(summary.totalPurchasesAmount) }}</strong>
+              </div>
+              <div>
+                <span>Payments made</span>
+                <strong>{{ vm.formatCurrency(summary.totalPaymentsMade) }}</strong>
+              </div>
+              <div>
+                <span>Purchase returns</span>
+                <strong>{{ vm.formatCurrency(summary.totalPurchaseReturns) }}</strong>
+              </div>
+              <div>
+                <span>Outstanding payable</span>
+                <strong class="highlight-amount">{{ vm.formatCurrency(summary.outstandingPayable) }}</strong>
+              </div>
+              <div>
+                <span>Payment terms</span>
+                <strong>{{ summary.paymentTermsDays ?? 0 }} days</strong>
+              </div>
+              <div>
+                <span>Last purchase date</span>
+                <strong>{{ summary.lastPurchaseDate || '—' }}</strong>
+              </div>
+              <div>
+                <span>Last payment date</span>
+                <strong>{{ summary.lastPaymentDate || '—' }}</strong>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="alert error">Financial summary could not be loaded.</div>
+        }
+      }
+
+      @if (vm.partyDetailTab() === 'ledger' && vm.canViewLedger()) {
+        <div class="ledger-toolbar">
+          <label class="ledger-date-field">
+            <span>From</span>
+            <input type="date" [value]="vm.ledgerFromDate()" (change)="vm.onLedgerDateChange('from', $any($event.target).value)" />
+          </label>
+          <label class="ledger-date-field">
+            <span>To</span>
+            <input type="date" [value]="vm.ledgerToDate()" (change)="vm.onLedgerDateChange('to', $any($event.target).value)" />
+          </label>
+          <button class="secondary-button" type="button" (click)="vm.loadPartyLedger(0)">Apply</button>
+          <button class="secondary-button" type="button" (click)="vm.exportPartyLedger()">⭳ Export Ledger</button>
+        </div>
+
+        @if (vm.partyLedgerLoading()) {
+          <div class="alert info">Loading ledger transactions…</div>
+        } @else if (vm.partyLedger(); as ledger) {
+          <div class="usage-metrics">
+            <div>
+              <span>Opening balance</span>
+              <strong>{{ vm.formatCurrency(ledger.summary.openingBalance) }}</strong>
+            </div>
+            <div>
+              <span>{{ vm.config().type === 'customers' ? 'Total sales' : 'Total purchases' }}</span>
+              <strong>{{ vm.formatCurrency(vm.config().type === 'customers' ? ledger.summary.totalSales : ledger.summary.totalPurchases) }}</strong>
+            </div>
+            <div>
+              <span>Closing balance</span>
+              <strong>{{ vm.formatCurrency(ledger.summary.closingBalance) }}</strong>
+            </div>
+          </div>
+
+          <div class="table-scroll ledger-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Reference</th>
+                  <th>{{ vm.config().type === 'customers' ? 'Sale' : 'Purchase' }}</th>
+                  <th>Payment</th>
+                  <th>Return</th>
+                  <th>Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (entry of ledger.entries; track entry.transactionUuid + '-' + entry.transactionType) {
+                  <tr>
+                    <td>{{ entry.transactionDate }}</td>
+                    <td>{{ entry.transactionType }}</td>
+                    <td>{{ entry.referenceNumber }}</td>
+                    <td>{{ vm.formatCurrency(vm.config().type === 'customers' ? entry.salesAmount : entry.purchaseAmount) }}</td>
+                    <td>{{ vm.formatCurrency(entry.paymentAmount) }}</td>
+                    <td>{{ vm.formatCurrency(vm.config().type === 'customers' ? entry.salesReturnAmount : entry.purchaseReturnAmount) }}</td>
+                    <td><strong>{{ vm.formatCurrency(entry.balance) }}</strong></td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="empty-cell">
+                      <div class="empty-state">
+                        <strong>No ledger entries in selected period</strong>
+                        <span>Adjust the date range or record a transaction.</span>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-footer">
+            <span>Showing {{ ledger.entries.length }} of {{ ledger.totalElements }}</span>
+            <div class="pagination">
+              <button type="button" (click)="vm.loadPartyLedger(ledger.page - 1)" [disabled]="ledger.page === 0">Previous</button>
+              <span>Page {{ ledger.totalPages === 0 ? 0 : ledger.page + 1 }} of {{ ledger.totalPages }}</span>
+              <button type="button" (click)="vm.loadPartyLedger(ledger.page + 1)" [disabled]="ledger.page + 1 >= ledger.totalPages">Next</button>
+            </div>
+          </div>
+        }
+      }
+
+      <footer class="modal-footer">
+        <button class="secondary-button" type="button" (click)="vm.closePartyDetails()">Close</button>
+      </footer>
+    </section>
+  </div>
+}

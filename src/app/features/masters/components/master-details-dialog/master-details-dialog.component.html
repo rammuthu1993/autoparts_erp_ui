@@ -1,0 +1,101 @@
+@if (vm.selectedMasterDetails(); as detail) {
+  <div class="modal-backdrop" (click)="$event.target === $event.currentTarget && vm.closeMasterDetails()">
+    <section class="form-modal product-detail-modal" role="dialog" aria-modal="true"
+        [attr.aria-label]="vm.config().singular + ' details'" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <div class="eyebrow">{{ vm.config().singular.toUpperCase() }} DETAILS</div>
+          <h2>{{ detail['name'] }}</h2>
+        </div>
+        <button class="close-button" type="button" (click)="vm.closeMasterDetails()" aria-label="Close">×</button>
+      </header>
+
+      <div class="product-detail-grid">
+        <div>
+          <span>Code</span>
+          <strong>{{ detail['code'] || '—' }}</strong>
+        </div>
+        <div>
+          <span>Status</span>
+          <strong>
+            <span class="status-pill" [class.inactive]="detail.active !== true">
+              {{ detail.active === true ? 'Active' : 'Inactive' }}
+            </span>
+          </strong>
+        </div>
+
+        @if (vm.config().type === 'categories') {
+          <div>
+            <span>Parent category</span>
+            <strong>{{ detail['parentName'] || 'None (Root)' }}</strong>
+          </div>
+        } @else {
+          <div>
+            <span>Country of origin</span>
+            <strong>{{ detail['countryOfOrigin'] || '—' }}</strong>
+          </div>
+          <div class="full-span-detail">
+            <span>Website</span>
+            <strong>
+              @if (detail['website']) {
+                <a class="detail-link" [href]="detail['website']" target="_blank" rel="noopener noreferrer">{{ detail['website'] }}</a>
+              } @else {
+                —
+              }
+            </strong>
+          </div>
+        }
+
+        <div class="full-span-detail">
+          <span>Description</span>
+          <strong>{{ detail['description'] || '—' }}</strong>
+        </div>
+        <div>
+          <span>Created at</span>
+          <strong>{{ vm.formatTimestamp(detail['createdAt']) }}</strong>
+        </div>
+        <div>
+          <span>Last updated</span>
+          <strong>{{ vm.formatTimestamp(detail['updatedAt']) }}</strong>
+        </div>
+        <div>
+          <span>UUID</span>
+          <strong class="mono-text">{{ detail.uuid }}</strong>
+        </div>
+      </div>
+
+      <div class="usage-summary-box">
+        <div class="eyebrow">PRODUCT DEPENDENCY & USAGE</div>
+        @if (vm.masterUsageLoading()) {
+          <p class="usage-note">Checking linked products…</p>
+        } @else if (vm.selectedMasterUsage(); as usage) {
+          <div class="usage-metrics">
+            <div>
+              <span>Total linked products</span>
+              <strong>{{ usage.totalProducts }}</strong>
+            </div>
+            <div>
+              <span>Active products</span>
+              <strong>{{ usage.activeProducts }}</strong>
+            </div>
+            <div>
+              <span>Inactive products</span>
+              <strong>{{ usage.inactiveProducts }}</strong>
+            </div>
+          </div>
+          @if (usage.totalProducts > 0) {
+            <p class="usage-note">
+              Existing products keep this {{ vm.config().singular.toLowerCase() }} for historical reporting even if deactivated.
+            </p>
+          } @else {
+            <p class="usage-note">No products currently reference this {{ vm.config().singular.toLowerCase() }}.</p>
+          }
+        }
+      </div>
+
+      <footer class="modal-footer">
+        <button class="secondary-button" type="button" (click)="vm.closeMasterDetails()">Close</button>
+      </footer>
+    </section>
+  </div>
+}

@@ -1,17 +1,33 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProductBarcodeDialogComponent } from '../../components/product-barcode-dialog/product-barcode-dialog.component';
 import { ProductDetailsDialogComponent } from '../../components/product-details-dialog/product-details-dialog.component';
 import { MasterFormDialogComponent } from '../../components/master-form-dialog/master-form-dialog.component';
+import { MasterDetailsDialogComponent } from '../../components/master-details-dialog/master-details-dialog.component';
+import { MasterConfirmDialogComponent } from '../../components/master-confirm-dialog/master-confirm-dialog.component';
+import { PartyDetailsDialogComponent } from '../../components/party-details-dialog/party-details-dialog.component';
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, map, of, Subject, switchMap } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
+import * as XLSX from 'xlsx';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { MastersService } from '../../services/masters.service';
-import { MasterColumn, MasterField, MasterOption, MasterType, PageResponse } from '../../models/master.model';
+import {
+  CustomerDuplicateWarning,
+  MasterColumn,
+  MasterField,
+  MasterOption,
+  MasterStatusFilter,
+  MasterType,
+  MasterUsageResponse,
+  PageResponse,
+  PartyLedgerResponse,
+  PartySummaryResponse
+} from '../../models/master.model';
 
 interface MasterRecord {
   uuid: string;
@@ -43,10 +59,34 @@ interface MasterConfig {
   fields: MasterField[];
 }
 
+interface ConfirmDialogState {
+  action: 'deactivate' | 'reactivate';
+  row: MasterRecord;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  usage: MasterUsageResponse | null;
+  usageLoading: boolean;
+  balanceWarning?: string | null;
+}
+
+const INDIAN_GSTIN_PATTERN = '^$|^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z]{1}[1-9A-Za-z]{1}[Zz][0-9A-Za-z]{1}$';
+const PHONE_PATTERN = '^$|^[0-9+\\- ()]{7,20}$';
+const REQUIRED_PHONE_PATTERN = '^[0-9+\\- ()]{7,20}$';
+
 @Component({
   selector: 'app-master-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ProductBarcodeDialogComponent, ProductDetailsDialogComponent, MasterFormDialogComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    ProductBarcodeDialogComponent,
+    ProductDetailsDialogComponent,
+    MasterFormDialogComponent,
+    MasterDetailsDialogComponent,
+    MasterConfirmDialogComponent,
+    PartyDetailsDialogComponent
+  ],
   templateUrl: './master-page.component.html',
   styleUrl: './master-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -57,6 +97,9 @@ export class MasterPageComponent implements OnInit {
   private readonly authState = inject(AuthStateService);
   private readonly toast = inject(ToastService);
   private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly search$ = new Subject<string>();
+  private readonly filterChange$ = new Subject<void>();
 
   readonly config = signal<MasterConfig>(this.buildConfig('products'));
   readonly rows = signal<MasterRecord[]>([]);
@@ -65,50 +108,167 @@ export class MasterPageComponent implements OnInit {
   readonly page = signal(0);
   readonly pageSize = 10;
   readonly search = signal('');
+  readonly statusFilter = signal<MasterStatusFilter>('ALL');
+  readonly cityFilter = signal('');
+  readonly stateFilter = signal('');
+  readonly partyTypeFilter = signal('ALL');
+  readonly sortBy = signal<string>('id');
+  readonly sortDir = signal<'asc' | 'desc'>('desc');
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
   readonly editingUuid = signal<string | null>(null);
   readonly submitting = signal(false);
+  readonly customerDuplicates = signal<CustomerDuplicateWarning[]>([]);
   readonly barcodeLoading = signal(false);
   readonly selectedBarcode = signal<ProductBarcodeView | null>(null);
   readonly selectedProduct = signal<MasterRecord | null>(null);
   readonly productViewLoading = signal(false);
+  readonly selectedMasterDetails = signal<MasterRecord | null>(null);
+  readonly selectedMasterUsage = signal<MasterUsageResponse | null>(null);
+  readonly masterUsageLoading = signal(false);
+  readonly selectedPartyDetails = signal<MasterRecord | null>(null);
+  readonly partyDetailTab = signal<'overview' | 'summary' | 'ledger'>('overview');
+  readonly partySummary = signal<PartySummaryResponse | null>(null);
+  readonly partySummaryLoading = signal(false);
+  readonly partyLedger = signal<PartyLedgerResponse | null>(null);
+  readonly partyLedgerLoading = signal(false);
+  readonly ledgerFromDate = signal('');
+  readonly ledgerToDate = signal('');
+  readonly confirmDialog = signal<ConfirmDialogState | null>(null);
+  readonly confirmSubmitting = signal(false);
   readonly stockByProduct = signal<Record<string, { quantity: number | null; unit: string }>>({});
   readonly categoryOptions = signal<MasterOption[]>([]);
+  readonly categoryParentOptions = signal<MasterOption[]>([]);
   readonly brandOptions = signal<MasterOption[]>([]);
   readonly taxRateOptions = signal<MasterOption[]>([]);
+  readonly historicalCategoryOption = signal<MasterOption | null>(null);
+  readonly historicalBrandOption = signal<MasterOption | null>(null);
+  readonly historicalParentOption = signal<MasterOption | null>(null);
+
+  readonly isCategoryOrBrand = computed(() => {
+    const type = this.config().type;
+    return type === 'categories' || type === 'brands';
+  });
+
+  readonly isCustomerOrSupplier = computed(() => {
+    const type = this.config().type;
+    return type === 'customers' || type === 'suppliers';
+  });
+
+  readonly supportsStatusAndExport = computed(() => this.isCategoryOrBrand() || this.isCustomerOrSupplier());
+
+  readonly partyTypeOptions = computed<MasterOption[]>(() => {
+    if (this.config().type === 'customers') {
+      return [
+        { id: 'ALL', name: 'All types' },
+        { id: 'RETAIL', name: 'Retail' },
+        { id: 'WHOLESALE', name: 'Wholesale' },
+        { id: 'CORPORATE', name: 'Corporate' },
+        { id: 'DEALER', name: 'Dealer' },
+        { id: 'OTHER', name: 'Other' }
+      ];
+    }
+    return [
+      { id: 'ALL', name: 'All types' },
+      { id: 'MANUFACTURER', name: 'Manufacturer' },
+      { id: 'DISTRIBUTOR', name: 'Distributor' },
+      { id: 'WHOLESALER', name: 'Wholesaler' },
+      { id: 'LOCAL_DEALER', name: 'Local Dealer' },
+      { id: 'OTHER', name: 'Other' }
+    ];
+  });
+
   readonly fields = computed(() => this.config().fields.map(field => {
-    if (field.key === 'categoryId') return { ...field, options: this.categoryOptions() };
-    if (field.key === 'brandId') return { ...field, options: this.brandOptions() };
+    if (field.key === 'categoryId') {
+      const options = [...this.categoryOptions()];
+      const historical = this.historicalCategoryOption();
+      if (historical && !options.some(opt => opt.id === historical.id)) {
+        options.unshift(historical);
+      }
+      return { ...field, options };
+    }
+    if (field.key === 'brandId') {
+      const options = [...this.brandOptions()];
+      const historical = this.historicalBrandOption();
+      if (historical && !options.some(opt => opt.id === historical.id)) {
+        options.unshift(historical);
+      }
+      return { ...field, options };
+    }
+    if (field.key === 'parentUuid') {
+      const editing = this.editingUuid();
+      const options = this.categoryParentOptions().filter(opt => opt.id !== editing);
+      const historical = this.historicalParentOption();
+      if (historical && historical.id !== editing && !options.some(opt => opt.id === historical.id)) {
+        options.unshift(historical);
+      }
+      return { ...field, options };
+    }
     if (field.key === 'taxRateUuid') return { ...field, options: this.taxRateOptions() };
     return field;
   }));
+
   readonly canCreate = computed(() => this.authState.hasPermission(this.config().create));
   readonly canUpdate = computed(() => this.authState.hasPermission(this.config().update));
-  readonly canDeactivate = computed(() => {
-    const permissionGranted = this.authState.hasPermission(this.config().deactivate);
-    // The current backend brand deactivate service is additionally protected by @AdminOnly.
-    return this.config().type === 'brands'
-      ? permissionGranted && this.authState.hasRole('ADMIN')
-      : permissionGranted;
+  readonly canDeactivate = computed(() => this.authState.hasPermission(this.config().deactivate));
+  readonly canReactivate = computed(() => this.authState.hasPermission(this.config().deactivate));
+  readonly canViewLedger = computed(() => {
+    const type = this.config().type;
+    if (type === 'customers') return this.authState.hasPermission('CUSTOMERS.LEDGER_VIEW');
+    if (type === 'suppliers') return this.authState.hasPermission('SUPPLIERS.LEDGER_VIEW');
+    return false;
   });
+
   readonly form = new FormGroup<Record<string, FormControl<any>>>({});
 
   ngOnInit(): void {
     const type = (this.route.snapshot.data['masterType'] ?? 'products') as MasterType;
     this.config.set(this.buildConfig(type));
+    this.sortBy.set(
+      type === 'products' || type === 'categories' || type === 'brands' ? 'id' :
+        type === 'customers' ? 'customerName' : 'supplierName'
+    );
+    this.sortDir.set(type === 'customers' || type === 'suppliers' ? 'asc' : 'desc');
     this.buildForm();
     if (type === 'products') this.loadProductLookups();
+    if (type === 'categories') this.loadCategoryParentLookup();
+
+    this.search$.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(term => {
+      this.search.set(term);
+      this.page.set(0);
+      this.load();
+    });
+
+    this.filterChange$.pipe(
+      debounceTime(300),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
+      this.page.set(0);
+      this.load();
+    });
+
     this.load();
   }
 
   private buildConfig(type: MasterType): MasterConfig {
     const commonText = (key: string, label: string, required = false): MasterField =>
       ({ key, label, type: 'text', required, placeholder: `Enter ${label.toLowerCase()}` });
+    const gstRegOptions: MasterOption[] = [
+      { id: 'UNREGISTERED', name: 'Unregistered' },
+      { id: 'REGULAR', name: 'Regular' },
+      { id: 'COMPOSITION', name: 'Composition' },
+      { id: 'CONSUMER', name: 'Consumer' }
+    ];
     const commonAddress: MasterField[] = [
-      { key: 'address', label: 'Address', type: 'textarea' },
-      { key: 'city', label: 'City' },
-      { key: 'state', label: 'State' },
-      { key: 'pincode', label: 'PIN code', pattern: '^[0-9]{6}$' }
+      { key: 'address', label: type === 'customers' ? 'Billing address' : 'Registered address', type: 'textarea', maxLength: 500 },
+      { key: 'city', label: 'City', maxLength: 100 },
+      { key: 'state', label: 'State', maxLength: 100 },
+      { key: 'pincode', label: 'PIN code', pattern: '^$|^[0-9]{6}$', patternMessage: 'PIN code must be 6 digits.' }
     ];
     const configs: Record<MasterType, MasterConfig> = {
       products: {
@@ -121,9 +281,7 @@ export class MasterPageComponent implements OnInit {
           { key: 'minimumStock', label: 'Min. stock' }, { key: 'active', label: 'Status' }
         ],
         fields: [
-          {
-            ...commonText('partNo', 'Part number', true), maxLength: 100
-          },
+          { ...commonText('partNo', 'Part number', true), maxLength: 100 },
           {
             ...commonText('name', 'Product name', true), maxLength: 200,
             pattern: '^[a-zA-Z0-9 .,\\*#@&()]+$'
@@ -142,41 +300,159 @@ export class MasterPageComponent implements OnInit {
       categories: {
         type, title: 'Product categories', singular: 'Category',
         view: 'CATEGORIES.VIEW', create: 'CATEGORIES.CREATE', update: 'CATEGORIES.UPDATE', deactivate: 'CATEGORIES.DEACTIVATE',
-        columns: [{ key: 'name', label: 'Category' }, { key: 'description', label: 'Description' }, { key: 'active', label: 'Status' }],
-        fields: [{ ...commonText('name', 'Category name', true), maxLength: 100 }, { key: 'description', label: 'Description', type: 'textarea', maxLength: 500 }]
+        columns: [
+          { key: 'code', label: 'Code', sortable: true, sortKey: 'code' },
+          { key: 'name', label: 'Category', sortable: true, sortKey: 'name' },
+          { key: 'parentName', label: 'Parent' },
+          { key: 'description', label: 'Description' },
+          { key: 'productCount', label: 'Products', sortable: true, sortKey: 'productCount' },
+          { key: 'active', label: 'Status', sortable: true, sortKey: 'active' }
+        ],
+        fields: [
+          {
+            ...commonText('code', 'Category code'),
+            maxLength: 30,
+            pattern: '^[A-Za-z0-9_-]*$',
+            patternMessage: 'Code may only contain letters, numbers, hyphens, and underscores.',
+            placeholder: 'e.g. BRK-SYS (optional)'
+          },
+          { ...commonText('name', 'Category name', true), maxLength: 100 },
+          { key: 'parentUuid', label: 'Parent category', type: 'select', options: [] },
+          { key: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
+        ]
       },
       brands: {
         type, title: 'Product brands', singular: 'Brand',
         view: 'BRANDS.VIEW', create: 'BRANDS.CREATE', update: 'BRANDS.UPDATE', deactivate: 'BRANDS.DEACTIVATE',
-        columns: [{ key: 'name', label: 'Brand' }, { key: 'description', label: 'Description' }, { key: 'active', label: 'Status' }],
-        fields: [{ ...commonText('name', 'Brand name', true), maxLength: 100 }, { key: 'description', label: 'Description', type: 'textarea', maxLength: 500 }]
+        columns: [
+          { key: 'code', label: 'Code', sortable: true, sortKey: 'code' },
+          { key: 'name', label: 'Brand', sortable: true, sortKey: 'name' },
+          { key: 'countryOfOrigin', label: 'Origin', sortable: true, sortKey: 'countryOfOrigin' },
+          { key: 'description', label: 'Description' },
+          { key: 'productCount', label: 'Products', sortable: true, sortKey: 'productCount' },
+          { key: 'active', label: 'Status', sortable: true, sortKey: 'active' }
+        ],
+        fields: [
+          {
+            ...commonText('code', 'Brand code'),
+            maxLength: 30,
+            pattern: '^[A-Za-z0-9_-]*$',
+            patternMessage: 'Code may only contain letters, numbers, hyphens, and underscores.',
+            placeholder: 'e.g. BOSCH (optional)'
+          },
+          { ...commonText('name', 'Brand name', true), maxLength: 100 },
+          { ...commonText('countryOfOrigin', 'Country of origin'), maxLength: 100, placeholder: 'e.g. Germany' },
+          {
+            ...commonText('website', 'Website'),
+            maxLength: 255,
+            pattern: '^$|^(https?://).+$',
+            patternMessage: 'Website must start with http:// or https://.',
+            placeholder: 'https://example.com'
+          },
+          { key: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
+        ]
       },
       customers: {
         type, title: 'Customers', singular: 'Customer',
         view: 'CUSTOMERS.VIEW', create: 'CUSTOMERS.CREATE', update: 'CUSTOMERS.UPDATE', deactivate: 'CUSTOMERS.DEACTIVATE',
-        columns: [{ key: 'customerCode', label: 'Code' }, { key: 'customerName', label: 'Customer' }, { key: 'phone', label: 'Phone' },
-          { key: 'email', label: 'Email' }, { key: 'city', label: 'City' }, { key: 'active', label: 'Status' }],
+        columns: [
+          { key: 'customerCode', label: 'Code', sortable: true, sortKey: 'customerCode' },
+          { key: 'customerName', label: 'Customer', sortable: true, sortKey: 'customerName' },
+          { key: 'phone', label: 'Phone', sortable: true, sortKey: 'phone' },
+          { key: 'email', label: 'Email' },
+          { key: 'city', label: 'City', sortable: true, sortKey: 'city' },
+          { key: 'outstandingBalance', label: 'Outstanding' },
+          { key: 'active', label: 'Status', sortable: true, sortKey: 'active' }
+        ],
         fields: [
-          { ...commonText('customerName', 'Customer name', true), maxLength: 200, pattern: '^[a-zA-Z0-9 .,*#@&()\\-]+$' },
-          { key: 'phone', label: 'Phone', type: 'tel', pattern: '^[0-9+\\- ]{7,20}$' },
-          { key: 'email', label: 'Email', type: 'email' },
+          {
+            ...commonText('customerName', 'Customer name', true),
+            maxLength: 200,
+            pattern: '^[a-zA-Z0-9 .,*#@&()\\-]+$'
+          },
+          {
+            key: 'customerType', label: 'Customer type', type: 'select',
+            options: [
+              { id: 'RETAIL', name: 'Retail' },
+              { id: 'WHOLESALE', name: 'Wholesale' },
+              { id: 'CORPORATE', name: 'Corporate' },
+              { id: 'DEALER', name: 'Dealer' },
+              { id: 'OTHER', name: 'Other' }
+            ]
+          },
+          { ...commonText('contactPerson', 'Contact person'), maxLength: 150 },
+          {
+            key: 'phone', label: 'Phone', type: 'tel',
+            pattern: PHONE_PATTERN,
+            patternMessage: 'Phone must be 7-20 digits or phone characters.'
+          },
+          {
+            key: 'alternatePhone', label: 'Alternate phone', type: 'tel',
+            pattern: PHONE_PATTERN,
+            patternMessage: 'Alternate phone must be 7-20 digits or phone characters.'
+          },
+          { key: 'email', label: 'Email', type: 'email', maxLength: 150 },
+          {
+            ...commonText('gstin', 'GSTIN'),
+            maxLength: 15,
+            pattern: INDIAN_GSTIN_PATTERN,
+            patternMessage: 'Enter a valid 15-character Indian GSTIN (e.g. 29ABCDE1234F1Z5).',
+            placeholder: 'e.g. 29ABCDE1234F1Z5'
+          },
+          { key: 'gstRegistrationType', label: 'GST registration', type: 'select', options: gstRegOptions },
           ...commonAddress,
-          { ...commonText('gstin', 'GSTIN'), pattern: '^[0-9A-Za-z]{15}$' }
+          { key: 'shippingAddress', label: 'Shipping address', type: 'textarea', maxLength: 500 },
+          { key: 'creditLimit', label: 'Credit limit (₹)', type: 'number', min: 0, step: '0.01' },
+          { key: 'creditPeriodDays', label: 'Credit period (days)', type: 'number', min: 0, step: '1' }
         ]
       },
       suppliers: {
         type, title: 'Suppliers', singular: 'Supplier',
         view: 'SUPPLIERS.VIEW', create: 'SUPPLIERS.CREATE', update: 'SUPPLIERS.UPDATE', deactivate: 'SUPPLIERS.DEACTIVATE',
-        columns: [{ key: 'supplierName', label: 'Supplier' }, { key: 'contactPerson', label: 'Contact person' },
-          { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, { key: 'city', label: 'City' }, { key: 'active', label: 'Status' }],
+        columns: [
+          { key: 'supplierCode', label: 'Code', sortable: true, sortKey: 'supplierCode' },
+          { key: 'supplierName', label: 'Supplier', sortable: true, sortKey: 'supplierName' },
+          { key: 'contactPerson', label: 'Contact person', sortable: true, sortKey: 'contactPerson' },
+          { key: 'phone', label: 'Phone', sortable: true, sortKey: 'phone' },
+          { key: 'gstin', label: 'GSTIN' },
+          { key: 'outstandingBalance', label: 'Payable' },
+          { key: 'active', label: 'Status', sortable: true, sortKey: 'active' }
+        ],
         fields: [
           { ...commonText('supplierName', 'Supplier name', true), maxLength: 200 },
-          commonText('contactPerson', 'Contact person'),
-          { key: 'phone', label: 'Phone', type: 'tel', required: true, pattern: '^[+0-9() -]+$', maxLength: 20 },
-          { key: 'email', label: 'Email', type: 'email' },
+          {
+            key: 'supplierType', label: 'Supplier type', type: 'select',
+            options: [
+              { id: 'MANUFACTURER', name: 'Manufacturer' },
+              { id: 'DISTRIBUTOR', name: 'Distributor' },
+              { id: 'WHOLESALER', name: 'Wholesaler' },
+              { id: 'LOCAL_DEALER', name: 'Local Dealer' },
+              { id: 'OTHER', name: 'Other' }
+            ]
+          },
+          { ...commonText('contactPerson', 'Contact person'), maxLength: 150 },
+          {
+            key: 'phone', label: 'Phone', type: 'tel', required: true,
+            pattern: REQUIRED_PHONE_PATTERN, maxLength: 20,
+            patternMessage: 'Phone must be 7-20 digits or phone characters.'
+          },
+          {
+            key: 'alternatePhone', label: 'Alternate phone', type: 'tel',
+            pattern: PHONE_PATTERN, maxLength: 20,
+            patternMessage: 'Alternate phone must be 7-20 digits or phone characters.'
+          },
+          { key: 'email', label: 'Email', type: 'email', maxLength: 254 },
+          {
+            ...commonText('gstin', 'GSTIN'),
+            maxLength: 15,
+            pattern: INDIAN_GSTIN_PATTERN,
+            patternMessage: 'Enter a valid 15-character Indian GSTIN (e.g. 29ABCDE1234F1Z5).',
+            placeholder: 'e.g. 29ABCDE1234F1Z5'
+          },
+          { key: 'gstRegistrationType', label: 'GST registration', type: 'select', options: gstRegOptions },
           ...commonAddress,
-          { ...commonText('gstin', 'GSTIN'), pattern: '^[0-9A-Za-z]{15}$' },
-          { key: 'paymentTermsDays', label: 'Payment terms (days)', type: 'number', min: 0, step: '1' }
+          { key: 'paymentTermsDays', label: 'Payment terms (days)', type: 'number', min: 0, step: '1' },
+          { key: 'creditLimit', label: 'Credit limit (₹)', type: 'number', min: 0, step: '0.01' }
         ]
       }
     };
@@ -211,8 +487,8 @@ export class MasterPageComponent implements OnInit {
       },
       error: () => this.toast.error('Unable to load product units. Check the units master API.', 'Unit options unavailable')
     });
-    this.service.lookup<{ id: number; name: string }>('categories').subscribe({
-      next: response => this.categoryOptions.set((response.content ?? []).map(item => ({ id: item.id, name: item.name }))),
+    this.service.lookupActive<{ id: number; name: string }>('categories').subscribe({
+      next: categories => this.categoryOptions.set((categories ?? []).map(item => ({ id: item.id, name: item.name }))),
       error: () => this.categoryOptions.set([])
     });
     this.http.get<any[]>(`${API_BASE_URL}/api/v1/tax-rates/current`).subscribe({
@@ -229,15 +505,42 @@ export class MasterPageComponent implements OnInit {
       },
       error: () => this.taxRateOptions.set([])
     });
-    this.service.lookup<{ id: number; name: string }>('brands').subscribe({
-      next: response => this.brandOptions.set((response.content ?? []).map(item => ({ id: item.id, name: item.name }))),
+    this.service.lookupActive<{ id: number; name: string }>('brands').subscribe({
+      next: brands => this.brandOptions.set((brands ?? []).map(item => ({ id: item.id, name: item.name }))),
       error: () => this.brandOptions.set([])
     });
   }
 
+  private loadCategoryParentLookup(): void {
+    this.service.lookupActive<{ uuid: string; name: string }>('categories').subscribe({
+      next: categories => this.categoryParentOptions.set((categories ?? []).map(item => ({ id: item.uuid, name: item.name }))),
+      error: () => this.categoryParentOptions.set([])
+    });
+  }
+
   load(): void {
-    this.service.list<MasterRecord>(this.config().type, this.page(), this.pageSize, this.search().trim()).subscribe({
-      next: response => this.applyPage(response)
+    this.loading.set(true);
+    this.loadError.set(null);
+    this.service.list<MasterRecord>(
+      this.config().type,
+      this.page(),
+      this.pageSize,
+      this.search().trim(),
+      {
+        status: this.statusFilter(),
+        city: this.cityFilter(),
+        state: this.stateFilter(),
+        partyType: this.partyTypeFilter(),
+        sortBy: this.sortBy(),
+        sortDir: this.sortDir()
+      }
+    ).pipe(
+      finalize(() => this.loading.set(false))
+    ).subscribe({
+      next: response => this.applyPage(response),
+      error: () => {
+        this.loadError.set(`Unable to load ${this.config().title.toLowerCase()}. Please refresh and try again.`);
+      }
     });
   }
 
@@ -269,7 +572,43 @@ export class MasterPageComponent implements OnInit {
   }
 
   onSearch(value: string): void {
-    this.search.set(value);
+    this.search$.next(value);
+  }
+
+  onCityFilterChange(value: string): void {
+    this.cityFilter.set(value);
+    this.filterChange$.next();
+  }
+
+  onStateFilterChange(value: string): void {
+    this.stateFilter.set(value);
+    this.filterChange$.next();
+  }
+
+  onPartyTypeFilterChange(value: string): void {
+    this.partyTypeFilter.set(value || 'ALL');
+    this.page.set(0);
+    this.load();
+  }
+
+  onStatusFilterChange(status: string): void {
+    const normalized = (status === 'ACTIVE' || status === 'INACTIVE' ? status : 'ALL') as MasterStatusFilter;
+    this.statusFilter.set(normalized);
+    this.page.set(0);
+    this.load();
+  }
+
+  onSortChange(sortBy: string): void {
+    if (this.sortBy() === sortBy) {
+      this.sortDir.set(this.sortDir() === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.sortBy.set(sortBy);
+      this.sortDir.set(
+        ['name', 'code', 'countryOfOrigin', 'customerName', 'customerCode', 'supplierName', 'supplierCode', 'contactPerson', 'city'].includes(sortBy)
+          ? 'asc'
+          : 'desc'
+      );
+    }
     this.page.set(0);
     this.load();
   }
@@ -279,6 +618,201 @@ export class MasterPageComponent implements OnInit {
     if (next < 0 || next >= this.totalPages()) return;
     this.page.set(next);
     this.load();
+  }
+
+  exportToExcel(): void {
+    const type = this.config().type;
+    if (type !== 'categories' && type !== 'brands' && type !== 'customers' && type !== 'suppliers') return;
+    this.service.list<MasterRecord>(
+      type,
+      0,
+      100,
+      this.search().trim(),
+      {
+        status: this.statusFilter(),
+        city: this.cityFilter(),
+        state: this.stateFilter(),
+        partyType: this.partyTypeFilter(),
+        sortBy: this.sortBy(),
+        sortDir: this.sortDir()
+      }
+    ).subscribe({
+      next: response => {
+        const items = response.content ?? [];
+        if (!items.length) {
+          this.toast.info(`No ${this.config().title.toLowerCase()} to export.`, 'Nothing to export');
+          return;
+        }
+        const sheetRows = items.map(item => {
+          if (type === 'categories') {
+            return {
+              Code: item['code'] ?? '',
+              Name: item['name'] ?? '',
+              Parent: item['parentName'] ?? '',
+              Description: item['description'] ?? '',
+              'Linked Products': Number(item['productCount'] ?? 0),
+              'Active Products': Number(item['activeProductCount'] ?? 0),
+              Status: item.active === true ? 'Active' : 'Inactive'
+            };
+          }
+          if (type === 'brands') {
+            return {
+              Code: item['code'] ?? '',
+              Name: item['name'] ?? '',
+              'Country of Origin': item['countryOfOrigin'] ?? '',
+              Website: item['website'] ?? '',
+              Description: item['description'] ?? '',
+              'Linked Products': Number(item['productCount'] ?? 0),
+              'Active Products': Number(item['activeProductCount'] ?? 0),
+              Status: item.active === true ? 'Active' : 'Inactive'
+            };
+          }
+          if (type === 'customers') {
+            return {
+              Code: item['customerCode'] ?? '',
+              Name: item['customerName'] ?? '',
+              Type: item['customerType'] ?? '',
+              Phone: item['phone'] ?? '',
+              Email: item['email'] ?? '',
+              City: item['city'] ?? '',
+              State: item['state'] ?? '',
+              GSTIN: item['gstin'] ?? '',
+              'Outstanding Balance': Number(item['outstandingBalance'] ?? 0),
+              Status: item.active === true ? 'Active' : 'Inactive'
+            };
+          }
+          return {
+            Code: item['supplierCode'] ?? '',
+            Name: item['supplierName'] ?? '',
+            Type: item['supplierType'] ?? '',
+            'Contact Person': item['contactPerson'] ?? '',
+            Phone: item['phone'] ?? '',
+            Email: item['email'] ?? '',
+            City: item['city'] ?? '',
+            State: item['state'] ?? '',
+            GSTIN: item['gstin'] ?? '',
+            'Payment Terms (Days)': Number(item['paymentTermsDays'] ?? 0),
+            'Outstanding Payable': Number(item['outstandingBalance'] ?? 0),
+            Status: item.active === true ? 'Active' : 'Inactive'
+          };
+        });
+        const worksheet = XLSX.utils.json_to_sheet(sheetRows);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, this.config().title);
+        XLSX.writeFile(workbook, `${type}-export.xlsx`);
+        this.toast.success(`${items.length} records exported to ${type}-export.xlsx.`, 'Export complete');
+      },
+      error: () => this.toast.error('Unable to export records. Please try again.', 'Export failed')
+    });
+  }
+
+  openMasterDetails(row: MasterRecord): void {
+    const type = this.config().type;
+    if ((type !== 'categories' && type !== 'brands') || !row.uuid) return;
+    this.selectedMasterDetails.set(row);
+    this.selectedMasterUsage.set(null);
+    this.masterUsageLoading.set(true);
+    this.service.getUsage(type, row.uuid).pipe(
+      finalize(() => this.masterUsageLoading.set(false))
+    ).subscribe({
+      next: usage => this.selectedMasterUsage.set(usage),
+      error: () => this.selectedMasterUsage.set(null)
+    });
+  }
+
+  closeMasterDetails(): void {
+    this.selectedMasterDetails.set(null);
+    this.selectedMasterUsage.set(null);
+  }
+
+  openPartyDetails(row: MasterRecord, initialTab: 'overview' | 'summary' | 'ledger' = 'overview'): void {
+    const type = this.config().type;
+    if ((type !== 'customers' && type !== 'suppliers') || !row.uuid) return;
+    this.selectedPartyDetails.set(row);
+    this.partyDetailTab.set(initialTab);
+    this.partySummary.set(null);
+    this.partyLedger.set(null);
+    this.ledgerFromDate.set('');
+    this.ledgerToDate.set('');
+
+    if (initialTab === 'summary') {
+      this.loadPartySummary();
+    } else if (initialTab === 'ledger') {
+      this.loadPartyLedger(0);
+    }
+  }
+
+  setPartyDetailTab(tab: 'overview' | 'summary' | 'ledger'): void {
+    this.partyDetailTab.set(tab);
+    if (tab === 'summary' && !this.partySummary() && !this.partySummaryLoading()) {
+      this.loadPartySummary();
+    } else if (tab === 'ledger' && !this.partyLedger() && !this.partyLedgerLoading()) {
+      this.loadPartyLedger(0);
+    }
+  }
+
+  loadPartySummary(): void {
+    const party = this.selectedPartyDetails();
+    const type = this.config().type;
+    if (!party?.uuid || (type !== 'customers' && type !== 'suppliers')) return;
+    this.partySummaryLoading.set(true);
+    this.service.getPartySummary(type, party.uuid).pipe(
+      finalize(() => this.partySummaryLoading.set(false))
+    ).subscribe({
+      next: summary => this.partySummary.set(summary),
+      error: () => this.partySummary.set(null)
+    });
+  }
+
+  onLedgerDateChange(which: 'from' | 'to', value: string): void {
+    if (which === 'from') this.ledgerFromDate.set(value);
+    else this.ledgerToDate.set(value);
+  }
+
+  loadPartyLedger(page = 0): void {
+    const party = this.selectedPartyDetails();
+    const type = this.config().type;
+    if (!party?.uuid || (type !== 'customers' && type !== 'suppliers') || page < 0) return;
+    this.partyLedgerLoading.set(true);
+    this.service.getPartyLedger(type, party.uuid, {
+      fromDate: this.ledgerFromDate() || undefined,
+      toDate: this.ledgerToDate() || undefined,
+      page,
+      size: 15
+    }).pipe(
+      finalize(() => this.partyLedgerLoading.set(false))
+    ).subscribe({
+      next: ledger => this.partyLedger.set(ledger),
+      error: () => this.toast.error('Unable to load ledger transactions.', 'Ledger unavailable')
+    });
+  }
+
+  exportPartyLedger(): void {
+    const ledger = this.partyLedger();
+    const party = this.selectedPartyDetails();
+    const type = this.config().type;
+    if (!ledger || !party) return;
+    const rows = ledger.entries.map(entry => ({
+      Date: entry.transactionDate,
+      Type: entry.transactionType,
+      Reference: entry.referenceNumber,
+      [type === 'customers' ? 'Sale' : 'Purchase']: type === 'customers' ? (entry.salesAmount ?? 0) : (entry.purchaseAmount ?? 0),
+      Payment: entry.paymentAmount ?? 0,
+      Return: type === 'customers' ? (entry.salesReturnAmount ?? 0) : (entry.purchaseReturnAmount ?? 0),
+      Balance: entry.balance ?? 0
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Ledger');
+    const code = String(party['customerCode'] || party['supplierCode'] || party.uuid);
+    XLSX.writeFile(workbook, `${code}-ledger.xlsx`);
+    this.toast.success('Ledger exported to Excel.', 'Export complete');
+  }
+
+  closePartyDetails(): void {
+    this.selectedPartyDetails.set(null);
+    this.partySummary.set(null);
+    this.partyLedger.set(null);
   }
 
   openProductView(row: MasterRecord): void {
@@ -375,10 +909,18 @@ export class MasterPageComponent implements OnInit {
   openCreate(): void {
     if (!this.canCreate()) return;
     this.editingUuid.set(null);
+    this.customerDuplicates.set([]);
+    this.historicalCategoryOption.set(null);
+    this.historicalBrandOption.set(null);
+    this.historicalParentOption.set(null);
     this.form.reset();
     if (this.config().type === 'products') {
       const defaultRate = this.taxRateOptions().find(option => option.name.includes('18.00%'));
       this.form.patchValue({ taxRateUuid: defaultRate?.id ?? null, hsnCode: null });
+    } else if (this.config().type === 'customers') {
+      this.form.patchValue({ customerType: 'RETAIL', gstRegistrationType: 'UNREGISTERED' });
+    } else if (this.config().type === 'suppliers') {
+      this.form.patchValue({ supplierType: 'DISTRIBUTOR', gstRegistrationType: 'UNREGISTERED', paymentTermsDays: 0 });
     }
     this.showForm.set(true);
   }
@@ -388,7 +930,35 @@ export class MasterPageComponent implements OnInit {
       this.toast.error('This record does not contain a valid identifier. Refresh the list and try again.', 'Cannot edit record');
       return;
     }
+    if (this.supportsStatusAndExport() && row.active === false) {
+      this.toast.warning(`Reactivate this ${this.config().singular.toLowerCase()} before editing.`, 'Inactive record');
+      return;
+    }
     this.editingUuid.set(row.uuid);
+    this.customerDuplicates.set([]);
+    this.historicalCategoryOption.set(null);
+    this.historicalBrandOption.set(null);
+    this.historicalParentOption.set(null);
+
+    if (this.config().type === 'products') {
+      const catId = row['categoryId'] as number | string | undefined;
+      const catName = row['categoryName'] as string | undefined;
+      if (catId != null && !this.categoryOptions().some(opt => opt.id === catId)) {
+        this.historicalCategoryOption.set({ id: catId, name: `${catName ?? 'Category'} (Inactive)` });
+      }
+      const brandId = row['brandId'] as number | string | undefined;
+      const brandName = row['brandName'] as string | undefined;
+      if (brandId != null && !this.brandOptions().some(opt => opt.id === brandId)) {
+        this.historicalBrandOption.set({ id: brandId, name: `${brandName ?? 'Brand'} (Inactive)` });
+      }
+    } else if (this.config().type === 'categories') {
+      const parentUuid = row['parentUuid'] as string | undefined;
+      const parentName = row['parentName'] as string | undefined;
+      if (parentUuid && !this.categoryParentOptions().some(opt => opt.id === parentUuid)) {
+        this.historicalParentOption.set({ id: parentUuid, name: `${parentName ?? 'Parent'} (Inactive)` });
+      }
+    }
+
     this.form.reset();
     const values: Record<string, unknown> = {};
     for (const field of this.config().fields) values[field.key] = row[field.key] ?? null;
@@ -399,6 +969,10 @@ export class MasterPageComponent implements OnInit {
   closeForm(): void {
     if (this.submitting()) return;
     this.showForm.set(false);
+    this.customerDuplicates.set([]);
+    this.historicalCategoryOption.set(null);
+    this.historicalBrandOption.set(null);
+    this.historicalParentOption.set(null);
     this.form.reset();
   }
 
@@ -408,6 +982,40 @@ export class MasterPageComponent implements OnInit {
       return;
     }
     const payload = this.form.getRawValue();
+    if (this.config().type === 'customers' && !this.customerDuplicates().length) {
+      const phone = payload['phone'] as string | null;
+      const email = payload['email'] as string | null;
+      const gstin = payload['gstin'] as string | null;
+      if (phone?.trim() || email?.trim() || gstin?.trim()) {
+        this.submitting.set(true);
+        this.service.checkCustomerDuplicates(phone, email, gstin, this.editingUuid()).pipe(
+          finalize(() => this.submitting.set(false))
+        ).subscribe({
+          next: duplicates => {
+            if (duplicates.length > 0) {
+              this.customerDuplicates.set(duplicates);
+            } else {
+              this.submitFormPayload(payload);
+            }
+          },
+          error: () => this.submitFormPayload(payload)
+        });
+        return;
+      }
+    }
+    this.submitFormPayload(payload);
+  }
+
+  dismissDuplicateWarning(): void {
+    this.customerDuplicates.set([]);
+  }
+
+  confirmDuplicateSave(): void {
+    if (this.form.invalid || this.submitting()) return;
+    this.submitFormPayload(this.form.getRawValue());
+  }
+
+  private submitFormPayload(payload: Record<string, unknown>): void {
     if (this.config().type === 'products' && this.editingUuid()) {
       delete payload['taxRateUuid'];
       delete payload['hsnCode'];
@@ -421,8 +1029,10 @@ export class MasterPageComponent implements OnInit {
     request.pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: () => {
         this.showForm.set(false);
+        this.customerDuplicates.set([]);
         this.toast.success(`${this.config().singular} ${uuid ? 'updated' : 'created'} successfully.`, `${this.config().singular} saved`);
         this.load();
+        if (this.config().type === 'categories') this.loadCategoryParentLookup();
       }
     });
   }
@@ -433,21 +1043,129 @@ export class MasterPageComponent implements OnInit {
       this.toast.error('This record does not contain a valid identifier. Refresh the list and try again.', 'Cannot deactivate record');
       return;
     }
-    if (!confirm(`Deactivate this ${this.config().singular.toLowerCase()}?`)) return;
-    this.service.deactivate(this.config().type, row.uuid).subscribe({
+    const type = this.config().type;
+    const isCatOrBrand = type === 'categories' || type === 'brands';
+    const isParty = type === 'customers' || type === 'suppliers';
+    const displayName = String(row['name'] ?? row['customerName'] ?? row['supplierName'] ?? '');
+    const balance = Number(row['outstandingBalance'] ?? 0);
+
+    this.confirmDialog.set({
+      action: 'deactivate',
+      row,
+      title: `Deactivate ${this.config().singular.toLowerCase()} "${displayName}"?`,
+      message: isCatOrBrand
+        ? `Deactivating this ${this.config().singular.toLowerCase()} hides it from new product forms while preserving existing products.`
+        : isParty
+          ? `Deactivating this ${this.config().singular.toLowerCase()} hides it from new transactions while preserving all historical invoices and ledger entries.`
+          : `Are you sure you want to deactivate this ${this.config().singular.toLowerCase()}?`,
+      confirmLabel: `Deactivate ${this.config().singular}`,
+      usage: null,
+      usageLoading: isCatOrBrand,
+      balanceWarning: isParty && balance !== 0
+        ? `This ${this.config().singular.toLowerCase()} has an open ${type === 'customers' ? 'receivable' : 'payable'} balance of ${this.formatCurrency(balance)}. Financial balances will remain preserved in the ledger.`
+        : null
+    });
+
+    if (isCatOrBrand) {
+      this.service.getUsage(type, row.uuid).subscribe({
+        next: usage => {
+          const current = this.confirmDialog();
+          if (current && current.row.uuid === row.uuid) {
+            this.confirmDialog.set({ ...current, usage, usageLoading: false });
+          }
+        },
+        error: () => {
+          const current = this.confirmDialog();
+          if (current && current.row.uuid === row.uuid) {
+            this.confirmDialog.set({ ...current, usageLoading: false });
+          }
+        }
+      });
+    }
+  }
+
+  reactivate(row: MasterRecord): void {
+    if (!this.canReactivate() || !this.supportsStatusAndExport() || !row.uuid) return;
+    const type = this.config().type as 'categories' | 'brands' | 'customers' | 'suppliers';
+    const displayName = String(row['name'] ?? row['customerName'] ?? row['supplierName'] ?? '');
+    const isCatOrBrand = type === 'categories' || type === 'brands';
+    this.confirmDialog.set({
+      action: 'reactivate',
+      row,
+      title: `Reactivate ${this.config().singular.toLowerCase()} "${displayName}"?`,
+      message: `Reactivating this ${this.config().singular.toLowerCase()} restores it for editing and new transactions.`,
+      confirmLabel: `Reactivate ${this.config().singular}`,
+      usage: null,
+      usageLoading: isCatOrBrand
+    });
+
+    if (isCatOrBrand) {
+      this.service.getUsage(type, row.uuid).subscribe({
+        next: usage => {
+          const current = this.confirmDialog();
+          if (current && current.row.uuid === row.uuid) {
+            this.confirmDialog.set({ ...current, usage, usageLoading: false });
+          }
+        },
+        error: () => {
+          const current = this.confirmDialog();
+          if (current && current.row.uuid === row.uuid) {
+            this.confirmDialog.set({ ...current, usageLoading: false });
+          }
+        }
+      });
+    }
+  }
+
+  closeConfirmDialog(): void {
+    if (this.confirmSubmitting()) return;
+    this.confirmDialog.set(null);
+  }
+
+  executeConfirmAction(): void {
+    const dialog = this.confirmDialog();
+    if (!dialog || this.confirmSubmitting() || !dialog.row.uuid) return;
+    this.confirmSubmitting.set(true);
+
+    const request = dialog.action === 'deactivate'
+      ? this.service.deactivate(this.config().type, dialog.row.uuid)
+      : this.service.reactivate(this.config().type as 'categories' | 'brands' | 'customers' | 'suppliers', dialog.row.uuid);
+
+    request.pipe(finalize(() => this.confirmSubmitting.set(false))).subscribe({
       next: () => {
-        this.toast.success(`${this.config().singular} deactivated successfully.`, `${this.config().singular} deactivated`);
+        this.confirmDialog.set(null);
+        this.toast.success(
+          `${this.config().singular} ${dialog.action === 'deactivate' ? 'deactivated' : 'reactivated'} successfully.`,
+          `${this.config().singular} updated`
+        );
         this.load();
+        if (this.config().type === 'categories') this.loadCategoryParentLookup();
       }
     });
+  }
+
+  formatTimestamp(value: unknown): string {
+    if (!value) return '—';
+    const date = new Date(String(value));
+    if (Number.isNaN(date.getTime())) return String(value);
+    return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+
+  formatCurrency(value: unknown): string {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value ?? 0));
   }
 
   display(row: MasterRecord, key: string): string {
     const value = row[key];
     if (key === 'active') return value === true ? 'Active' : 'Inactive';
+    if (key === 'productCount') {
+      const total = Number(value ?? 0);
+      const activeCount = Number(row['activeProductCount'] ?? 0);
+      return total === 0 ? '0' : `${total} (${activeCount} active)`;
+    }
     if (value === null || value === undefined || value === '') return '—';
-    if (['purchasePrice', 'sellingPrice'].includes(key)) {
-      return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value));
+    if (['purchasePrice', 'sellingPrice', 'outstandingBalance'].includes(key)) {
+      return this.formatCurrency(value);
     }
     return String(value);
   }

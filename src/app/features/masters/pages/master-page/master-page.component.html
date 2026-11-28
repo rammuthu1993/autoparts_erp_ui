@@ -5,19 +5,52 @@
       <h1>{{ config().title }}</h1>
       <p>Manage your {{ config().title.toLowerCase() }} and keep business records accurate.</p>
     </div>
-    @if (canCreate()) {
-      <button class="primary-button" type="button" (click)="openCreate()" [attr.data-tooltip]="'Add ' + config().singular">＋ Add {{ config().singular }}</button>
-    }
+    <div class="heading-actions">
+      @if (supportsStatusAndExport()) {
+        <button class="secondary-button" type="button" (click)="exportToExcel()" [attr.data-tooltip]="'Export ' + config().title.toLowerCase()">⭳ Export Excel</button>
+      }
+      @if (canCreate()) {
+        <button class="primary-button" type="button" (click)="openCreate()" [attr.data-tooltip]="'Add ' + config().singular">＋ Add {{ config().singular }}</button>
+      }
+    </div>
   </div>
 
   <div class="toolbar">
-    <div class="search-box">
-      <span>⌕</span>
-      <input #searchInput type="search" [value]="search()" placeholder="Search {{ config().title.toLowerCase() }}..."
-        (input)="onSearch(searchInput.value)" />
+    <div class="toolbar-filters">
+      <div class="search-box">
+        <span>⌕</span>
+        <input #searchInput type="search" [value]="search()" placeholder="Search {{ config().title.toLowerCase() }}..."
+          (input)="onSearch(searchInput.value)" />
+      </div>
+      @if (supportsStatusAndExport()) {
+        <select class="filter-select" aria-label="Filter by status" [value]="statusFilter()"
+          (change)="onStatusFilterChange($any($event.target).value)">
+          <option value="ALL">All statuses</option>
+          <option value="ACTIVE">Active only</option>
+          <option value="INACTIVE">Inactive only</option>
+        </select>
+      }
+      @if (isCustomerOrSupplier()) {
+        <select class="filter-select" aria-label="Filter by type" [value]="partyTypeFilter()"
+          (change)="onPartyTypeFilterChange($any($event.target).value)">
+          @for (opt of partyTypeOptions(); track opt.id) {
+            <option [value]="opt.id">{{ opt.name }}</option>
+          }
+        </select>
+        <input class="filter-input" type="search" [value]="cityFilter()" placeholder="City"
+          aria-label="Filter by city" (input)="onCityFilterChange($any($event.target).value)" />
+        <input class="filter-input" type="search" [value]="stateFilter()" placeholder="State"
+          aria-label="Filter by state" (input)="onStateFilterChange($any($event.target).value)" />
+      }
     </div>
-    <div class="record-count">{{ totalElements() }} records</div>
+    <div class="record-count">
+      @if (loading()) { Loading… } @else { {{ totalElements() }} records }
+    </div>
   </div>
+
+  @if (loadError(); as error) {
+    <div class="alert error">{{ error }}</div>
+  }
 
   <div class="table-card">
     <div class="table-scroll">
@@ -25,10 +58,21 @@
         <thead>
           <tr>
             @for (column of config().columns; track column.key) {
-              <th>{{ column.label }}</th>
+              <th>
+                @if (column.sortable && column.sortKey) {
+                  <button class="sort-header" type="button" (click)="onSortChange(column.sortKey)">
+                    <span>{{ column.label }}</span>
+                    @if (sortBy() === column.sortKey) {
+                      <span class="sort-indicator">{{ sortDir() === 'asc' ? '▲' : '▼' }}</span>
+                    }
+                  </button>
+                } @else {
+                  {{ column.label }}
+                }
+              </th>
             }
             @if (config().type === 'products') { <th>Available qty</th> }
-            @if (config().type === 'products' || canUpdate() || canDeactivate()) { <th class="actions-heading">Actions</th> }
+            @if (config().type === 'products' || supportsStatusAndExport() || canUpdate() || canDeactivate()) { <th class="actions-heading">Actions</th> }
           </tr>
         </thead>
         <tbody>
@@ -48,16 +92,30 @@
               @if (config().type === 'products') {
                 <td><strong>{{ availableStock(row) }}</strong></td>
               }
-              @if (config().type === 'products' || canUpdate() || canDeactivate()) {
+              @if (config().type === 'products' || supportsStatusAndExport() || canUpdate() || canDeactivate()) {
                 <td class="row-actions">
                   @if (config().type === 'products' && row.uuid) {
                     <button class="icon-action" type="button" [attr.data-tooltip]="'View product details'" aria-label="View product details" (click)="openProductView(row)">◉</button>
                     <button class="icon-action" type="button" [attr.data-tooltip]="'View barcode'" aria-label="View barcode" (click)="openBarcode(row)">▥</button>
                   }
+                  @if (isCategoryOrBrand() && row.uuid) {
+                    <button class="icon-action" type="button" [attr.data-tooltip]="'View ' + config().singular.toLowerCase() + ' details'" aria-label="View details" (click)="openMasterDetails(row)">◉</button>
+                  }
+                  @if (isCustomerOrSupplier() && row.uuid) {
+                    <button class="icon-action" type="button" [attr.data-tooltip]="'View ' + config().singular.toLowerCase() + ' details'" aria-label="View details" (click)="openPartyDetails(row, 'overview')">◉</button>
+                    @if (canViewLedger()) {
+                      <button class="icon-action" type="button" [attr.data-tooltip]="'View ledger'" aria-label="View ledger" (click)="openPartyDetails(row, 'ledger')">☰</button>
+                    }
+                  }
                   @if (row.uuid) {
-                    @if (canUpdate()) { <button class="icon-action" type="button" [attr.data-tooltip]="'Edit product'" aria-label="Edit" (click)="openEdit(row)">✎</button> }
+                    @if (canUpdate() && (!supportsStatusAndExport() || row.active !== false)) {
+                      <button class="icon-action" type="button" [attr.data-tooltip]="'Edit ' + config().singular.toLowerCase()" aria-label="Edit" (click)="openEdit(row)">✎</button>
+                    }
                     @if (canDeactivate() && row.active !== false) {
-                      <button class="icon-action danger-text" type="button" [attr.data-tooltip]="'Deactivate product'" aria-label="Deactivate" (click)="deactivate(row)">⊘</button>
+                      <button class="icon-action danger-text" type="button" [attr.data-tooltip]="'Deactivate ' + config().singular.toLowerCase()" aria-label="Deactivate" (click)="deactivate(row)">⊘</button>
+                    }
+                    @if (supportsStatusAndExport() && canReactivate() && row.active === false) {
+                      <button class="icon-action success-text" type="button" [attr.data-tooltip]="'Reactivate ' + config().singular.toLowerCase()" aria-label="Reactivate" (click)="reactivate(row)">↻</button>
                     }
                   } @else {
                     <span class="unavailable-action">Unavailable</span>
@@ -67,11 +125,11 @@
             </tr>
           } @empty {
             <tr>
-              <td class="empty-cell" [attr.colspan]="config().columns.length + (config().type === 'products' ? 1 : 0) + (config().type === 'products' || canUpdate() || canDeactivate() ? 1 : 0)">
+              <td class="empty-cell" [attr.colspan]="config().columns.length + (config().type === 'products' ? 1 : 0) + (config().type === 'products' || supportsStatusAndExport() || canUpdate() || canDeactivate() ? 1 : 0)">
                 <div class="empty-state">
                   <span class="empty-icon">▤</span>
-                  <strong>No {{ config().title.toLowerCase() }} found</strong>
-                  <span>Try another search or add your first {{ config().singular.toLowerCase() }}.</span>
+                  <strong>{{ loading() ? 'Loading ' + config().title.toLowerCase() + '…' : 'No ' + config().title.toLowerCase() + ' found' }}</strong>
+                  <span>{{ loading() ? 'Please wait while records load.' : 'Try another search or add your first ' + config().singular.toLowerCase() + '.' }}</span>
                 </div>
               </td>
             </tr>
@@ -98,8 +156,20 @@
   <app-product-details-dialog [vm]="this" [product]="product" />
 }
 
+@if (selectedMasterDetails()) {
+  <app-master-details-dialog [vm]="this" />
+}
+
+@if (selectedPartyDetails()) {
+  <app-party-details-dialog [vm]="this" />
+}
+
+@if (confirmDialog()) {
+  <app-master-confirm-dialog [vm]="this" />
+}
+
 @if (barcodeLoading()) {
-  <div class="barcode-loading" role="status" aria-live="polite">Loading product barcode…</div>
+  <div class="barcode-loading">Loading barcode…</div>
 }
 
 @if (selectedBarcode(); as barcode) {

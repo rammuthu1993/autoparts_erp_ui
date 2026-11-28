@@ -12,8 +12,11 @@
         <div><span>Opening balance</span><strong>{{ vm.money(session.openingBalance) }}</strong></div>
         <div><span>Total cash in</span><strong>{{ vm.money(session.totalCashIn) }}</strong></div>
         <div><span>Total cash out</span><strong>{{ vm.money(session.totalCashOut) }}</strong></div>
-        <div><span>Expected closing cash</span><strong>{{ vm.money(session.expectedClosingBalance) }}</strong></div>
+        <div><span>Expected closing cash</span><strong [class.warn]="session.expectedClosingBalance < 0">{{ vm.money(session.expectedClosingBalance) }}</strong></div>
       </div>
+      @if (session.expectedClosingBalance < 0) {
+        <p class="field-error">Expected cash is negative because cash-out movements (cash purchases/refunds/expenses) exceed opening balance + cash-in. If cash was added from safe/bank, record a manual Cash IN movement first, or enter actual cash (≥ ₹0.00) with a difference explanation.</p>
+      }
     }
     <form [formGroup]="vm.closingForm" (ngSubmit)="vm.confirmCloseSession()" class="form-grid">
       <label class="wide-field checkbox-inline">

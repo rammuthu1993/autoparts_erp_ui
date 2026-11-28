@@ -1,0 +1,97 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute } from '@angular/router';
+import { vi } from 'vitest';
+import { OperationsPageComponent } from './operations-page.component';
+import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
+import { ToastService } from '../../../../core/notifications/toast.service';
+import { API_BASE_URL } from '../../../../core/http/api/api-config';
+
+describe('OperationsPageComponent - Daily Closing Preview', () => {
+  let fixture: ComponentFixture<OperationsPageComponent>;
+  let component: OperationsPageComponent;
+  let httpMock: HttpTestingController;
+
+  const mockAuth = {
+    hasPermission: vi.fn(() => true)
+  };
+  const mockToast = {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn()
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [OperationsPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { operationType: 'daily-closing' } } } },
+        { provide: AuthStateService, useValue: mockAuth },
+        { provide: ToastService, useValue: mockToast }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(OperationsPageComponent);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    // Flush initial ngOnInit requests
+    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers/sessions/active/me`).forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
+    httpMock.match(r => r.url.includes('/api/v1/daily-closings/paged')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
+    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers`).forEach(r => r.flush([]));
+    httpMock.match(r => r.url.includes('/api/v1/cash-registers/sessions/paged')).forEach(r => r.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }));
+    httpMock.match(r => r.url.includes('/api/v1/daily-closings/preview')).forEach(r => r.flush({
+      businessDate: component.today,
+      alreadyClosed: false,
+      canClose: true,
+      hasOpenSessions: false,
+      openSessionCount: 0,
+      summary: {
+        salesCount: 3, salesTotal: 5000, salesPaidTotal: 4000, salesBalanceTotal: 1000,
+        salesCashTotal: 2000, salesUpiTotal: 2000, salesCardTotal: 0, salesBankTotal: 0, salesCreditTotal: 1000,
+        salesReturnCount: 0, salesReturnTotal: 0, salesRefundTotal: 0,
+        purchaseCount: 1, purchaseTotal: 1500, expenseCount: 1, expenseTotal: 200,
+        registerCount: 1, cashExpectedTotal: 3000, cashActualTotal: 3000, cashDifferenceTotal: 0
+      },
+      cashRegisters: [],
+      validationErrors: []
+    }));
+    fixture.detectChanges();
+  });
+
+  it('renders preview summary card when Preview button is clicked', () => {
+    const previewBtn = Array.from(fixture.nativeElement.querySelectorAll('button'))
+      .find((b: any) => b.textContent?.trim() === 'Preview') as HTMLButtonElement;
+    expect(previewBtn).toBeTruthy();
+
+    previewBtn.click();
+    const req = httpMock.expectOne(r => r.url.includes('/api/v1/daily-closings/preview'));
+    req.flush({
+      businessDate: component.today,
+      alreadyClosed: false,
+      canClose: true,
+      hasOpenSessions: false,
+      openSessionCount: 0,
+      summary: {
+        salesCount: 5, salesTotal: 9500, salesPaidTotal: 9500, salesBalanceTotal: 0,
+        salesCashTotal: 5500, salesUpiTotal: 4000, salesCardTotal: 0, salesBankTotal: 0, salesCreditTotal: 0,
+        salesReturnCount: 0, salesReturnTotal: 0, salesRefundTotal: 0,
+        purchaseCount: 2, purchaseTotal: 3000, expenseCount: 0, expenseTotal: 0,
+        registerCount: 1, cashExpectedTotal: 5500, cashActualTotal: 5500, cashDifferenceTotal: 0
+      },
+      cashRegisters: [],
+      validationErrors: []
+    });
+    fixture.detectChanges();
+
+    const previewCard = fixture.nativeElement.querySelector('.preview-card');
+    expect(previewCard).toBeTruthy();
+    expect(previewCard.textContent).toContain('5 invoices');
+    expect(mockToast.success).toHaveBeenCalled();
+  });
+});

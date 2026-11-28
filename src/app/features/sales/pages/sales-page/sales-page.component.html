@@ -34,7 +34,42 @@
         }
       </select>
     </label>
+    <label class="filter-field">
+      <span>From date</span>
+      <input type="date" [value]="fromDateFilter()" (change)="fromDateFilter.set($any($event.target).value)" />
+    </label>
+    <label class="filter-field">
+      <span>To date</span>
+      <input type="date" [value]="toDateFilter()" (change)="toDateFilter.set($any($event.target).value)" />
+    </label>
+    <label class="filter-field">
+      <span>Customer</span>
+      <select [value]="customerFilter()" (change)="customerFilter.set($any($event.target).value)">
+        <option value="">All customers</option>
+        @for (customer of customers(); track customer.uuid) {
+          <option [value]="customer.uuid">{{ customer.customerName }}</option>
+        }
+      </select>
+    </label>
+    <label class="filter-field">
+      <span>Payment method</span>
+      <select [value]="paymentMethodFilter()" (change)="paymentMethodFilter.set($any($event.target).value)">
+        <option value="">All methods</option>
+        <option value="CASH">Cash</option><option value="UPI">UPI</option>
+        <option value="CARD">Card</option><option value="BANK">Bank transfer</option>
+      </select>
+    </label>
+    <label class="filter-field">
+      <span>Return status</span>
+      <select [value]="returnStatusFilter()" (change)="returnStatusFilter.set($any($event.target).value)">
+        <option value="">All returns</option>
+        <option value="NO_RETURNS">No returns</option>
+        <option value="PARTIALLY_RETURNED">Partially returned</option>
+        <option value="FULLY_RETURNED">Fully returned</option>
+      </select>
+    </label>
     <button class="secondary-button filter-button" type="button" (click)="applyFilters()">Apply filters</button>
+    <button class="secondary-button filter-button" type="button" (click)="clearFilters()">Clear</button>
   </div>
 
   <div class="table-card">
@@ -76,8 +111,7 @@
             <td><span class="status-pill" [class.cancelled]="returnStatusBySale()[sale.uuid] === 'FULLY_RETURNED'">
               {{ sale.status === 'DRAFT' || sale.status === 'CANCELLED' ? '—' :
                  returnStatusBySale()[sale.uuid] === 'FULLY_RETURNED' ? 'Fully returned' :
-                 returnStatusBySale()[sale.uuid] === 'PARTIALLY_RETURNED' ? 'Partially returned' :
-                 returnStatusBySale()[sale.uuid] === 'NO_RETURNS' ? 'No returns' : 'Loading…' }}
+                 returnStatusBySale()[sale.uuid] === 'PARTIALLY_RETURNED' ? 'Partially returned' : 'No returns' }}
             </span></td>
             <td class="row-actions">
               <button class="icon-action" type="button" (click)="openDetails(sale.uuid)"
@@ -114,6 +148,11 @@
     <footer class="table-footer">
       <span>Showing {{ rows().length }} of {{ totalElements() }}</span>
       <div class="pagination">
+        <label class="page-size">Rows
+          <select [value]="size()" (change)="changePageSize($any($event.target).value)">
+            <option value="20">20</option><option value="50">50</option><option value="100">100</option>
+          </select>
+        </label>
         <button type="button" (click)="changePage(-1)" [disabled]="page() === 0">Previous</button>
         <span>Page {{ totalPages() ? page() + 1 : 0 }} of {{ totalPages() }}</span>
         <button type="button" (click)="changePage(1)" [disabled]="page() + 1 >= totalPages()">Next</button>

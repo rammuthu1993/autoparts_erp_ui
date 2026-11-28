@@ -169,9 +169,12 @@
     }
 
     <footer class="modal-footer action-footer">
+      @if(sale.status === 'DRAFT' && vm.canCreate()) {
+        <button class="secondary-button" type="button" (click)="vm.editDraft(sale)">Edit draft</button>
+      }
       @if(sale.status === 'DRAFT' && vm.canComplete()) { <button class="primary-button" type="button"
         (click)="vm.completeSale(sale)">Complete invoice</button> }
-      @if((sale.status === 'DRAFT' || sale.status === 'COMPLETED') && sale.balanceAmount > 0 && vm.canPay()) {
+      @if(sale.status === 'COMPLETED' && sale.balanceAmount > 0 && vm.canPay()) {
         <button class="primary-button" type="button" (click)="vm.openPayment(sale)">Record payment</button>
       }  
       @if(sale.status === 'DRAFT' && vm.canCancel() && sale.paidAmount <= 0) {

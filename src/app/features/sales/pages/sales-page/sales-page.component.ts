@@ -9,7 +9,7 @@ import { finalize, forkJoin, of } from 'rxjs';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import {
-  CustomerLookup, PaymentMethod, ProductLookup, SaleResponse,
+  CustomerLookup, PaymentMethod, ProductLookup, SalePaymentRequest, SaleResponse,
   SalesCancellationPreviewResponse, SalesCancellationRefundResponse,
   SalesCancellationResponse, SalesCancelRequest, SupplyType, SalesStatusOption
 } from '../../models/sales.model';
@@ -57,15 +57,22 @@ export class SalesPageComponent implements OnInit {
     roundOffAmount: 0, grandTotal: 0, missingTaxProducts: []
   });
   readonly page = signal(0);
-  readonly size = 20;
+  readonly size = signal(20);
   readonly totalPages = signal(0);
   readonly totalElements = signal(0);
   readonly search = signal('');
   readonly statusFilter = signal('');
   readonly paymentFilter = signal('');
+  readonly fromDateFilter = signal('');
+  readonly toDateFilter = signal('');
+  readonly paymentMethodFilter = signal('');
+  readonly customerFilter = signal('');
+  readonly returnStatusFilter = signal('');
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly showCreate = signal(false);
+  readonly editingDraftUuid = signal<string | null>(null);
+  readonly editingInitialPayments = signal<SalePaymentRequest[]>([]);
   readonly showPayment = signal(false);
   readonly paymentSaving = signal(false);
   readonly showCancelDialog = signal(false);
@@ -79,7 +86,7 @@ export class SalesPageComponent implements OnInit {
   readonly canCancel = computed(() => this.auth.hasPermission('SALES.CANCEL'));
   readonly canCancelIssued = computed(() => this.auth.hasPermission('SALES.CANCEL_ISSUED'));
   readonly canPay = computed(() => this.auth.hasPermission('SALES.PAYMENT_RECORD'));
-  readonly paymentMethods: PaymentMethod[] = ['CASH', 'UPI', 'CARD', 'BANK', 'CREDIT'];
+  readonly paymentMethods: PaymentMethod[] = ['CASH', 'UPI', 'CARD', 'BANK'];
   readonly refundMethods: Exclude<PaymentMethod, 'CREDIT'>[] = ['CASH', 'UPI', 'CARD', 'BANK'];
   readonly paymentMethodOptions: { value: PaymentMethod; label: string }[] = [
     { value: 'CASH', label: 'Cash' },
@@ -118,7 +125,7 @@ export class SalesPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.loadLookups();
+        this.loadLookups();
     this.loadStock();
     this.form.valueChanges.subscribe(() => {
       this.refreshTaxPreview();
@@ -321,7 +328,13 @@ export class SalesPageComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
-    this.service.list(this.page(), this.size, this.search(), this.statusFilter(), this.paymentFilter())
+    this.service.list(this.page(), this.size(), this.search(), this.statusFilter(), this.paymentFilter(), {
+      fromDate: this.fromDateFilter() || undefined,
+      toDate: this.toDateFilter() || undefined,
+      customerUuid: this.customerFilter() || undefined,
+      paymentMethod: this.paymentMethodFilter() || undefined,
+      returnStatus: this.returnStatusFilter() || undefined
+    })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: response => {
@@ -335,36 +348,44 @@ export class SalesPageComponent implements OnInit {
   }
 
   private loadReturnStatuses(sales: SaleResponse[]): void {
-    if (!sales.length) { this.returnStatusBySale.set({}); return; }
-    forkJoin(sales.map(sale => forkJoin({
-      invoice: this.service.get(sale.uuid),
-      returns: this.service.returns(sale.uuid)
-    }))).subscribe({
-      next: results => {
-        const statuses: Record<string,string> = {};
-        results.forEach((result, index) => {
-          const invoice = result.invoice;
-          const returned: Record<string,number> = {};
-          for (const ret of result.returns ?? []) {
-            for (const line of ret.products ?? []) {
-              const key = line.salesProductUuid;
-              if (key) returned[key] = (returned[key] ?? 0) + Number(line.quantity ?? 0);
-            }
-          }
-          const lines = invoice.products ?? [];
-          const returnedCount = lines.filter((line:any) => Number(returned[line.uuid] ?? 0) > 0).length;
-          const allReturned = lines.length > 0 && lines.every((line:any) =>
-            Number(returned[line.uuid] ?? 0) >= Number(line.quantity ?? 0)
-          );
-          statuses[sales[index].uuid] = returnedCount === 0 ? 'NO_RETURNS' : allReturned ? 'FULLY_RETURNED' : 'PARTIALLY_RETURNED';
-        });
-        this.returnStatusBySale.set(statuses);
-      },
-      error: () => this.returnStatusBySale.set({})
-    });
+    // The backend already returns returnStatus and return aggregates in each
+    // paged SalesResponse. Do not issue per-row invoice/return requests.
+    const statuses: Record<string, string> = {};
+    for (const sale of sales) {
+      statuses[sale.uuid] = sale.returnStatus || 'NO_RETURNS';
+    }
+    this.returnStatusBySale.set(statuses);
   }
 
-  applyFilters(): void { this.page.set(0); this.load(); }
+  applyFilters(): void {
+    if (this.fromDateFilter() && this.toDateFilter() && this.fromDateFilter() > this.toDateFilter()) {
+      this.toast.error('From date cannot be later than to date.');
+      return;
+    }
+    this.page.set(0);
+        this.load();
+  }
+  changePageSize(value: string | number): void {
+    const next = Number(value);
+    if (![20, 50, 100].includes(next)) return;
+    this.size.set(next);
+    this.page.set(0);
+    this.load();
+  }
+
+  clearFilters(): void {
+    this.search.set('');
+    this.statusFilter.set('');
+    this.paymentFilter.set('');
+    this.fromDateFilter.set('');
+    this.toDateFilter.set('');
+    this.paymentMethodFilter.set('');
+    this.customerFilter.set('');
+    this.returnStatusFilter.set('');
+    this.page.set(0);
+        this.load();
+  }
+
   changePage(delta: number): void {
     const next = this.page() + delta;
     if (next < 0 || next >= this.totalPages()) return;
@@ -374,6 +395,8 @@ export class SalesPageComponent implements OnInit {
 
   openCreate(): void {
     if (!this.canCreate()) return;
+    this.editingDraftUuid.set(null);
+    this.editingInitialPayments.set([]);
     this.loadStock();
     this.form.reset({
       customerUuid: '', saleDate: this.todayLocal(),
@@ -384,6 +407,52 @@ export class SalesPageComponent implements OnInit {
     this.productLines.push(this.createLine());
     this.showCreate.set(true);
     this.refreshTaxPreview();
+  }
+
+  editDraft(sale: SaleResponse): void {
+    if (sale.status !== 'DRAFT' || !this.canCreate()) return;
+    this.service.get(sale.uuid).subscribe({
+      next: detail => {
+        this.editingDraftUuid.set(detail.uuid);
+        this.editingInitialPayments.set((detail.payments ?? []).map(payment => ({
+          paymentMethod: payment.paymentMethod,
+          amount: Number(payment.amount),
+          referenceNumber: payment.referenceNumber,
+          notes: payment.notes
+        })));
+        const known = this.products();
+        const missingProducts: ProductLookup[] = (detail.products ?? [])
+          .filter(line => !known.some(product => product.uuid === line.productUuid))
+          .map(line => ({
+            uuid: line.productUuid, productCode: line.productCode, partNo: line.productCode,
+            name: line.productName, sellingPrice: Number(line.unitPrice), unit: line.unit,
+            active: true, hsnCode: line.hsnCode, gstRate: line.gstRate,
+            cgstRate: line.cgstRate, sgstRate: line.sgstRate, igstRate: line.igstRate
+          }));
+        if (missingProducts.length) this.products.set([...known, ...missingProducts]);
+        this.form.reset({
+          customerUuid: detail.customerUuid || '',
+          saleDate: detail.saleDate,
+          supplyType: detail.supplyType || 'INTRA_STATE',
+          notes: detail.notes || '',
+          paymentMethod: 'CREDIT',
+          amountReceived: 0
+        });
+        this.productLines.clear();
+        for (const line of detail.products ?? []) {
+          this.productLines.push(this.fb.group({
+            productUuid: [line.productUuid, Validators.required],
+            quantity: [Number(line.quantity), [Validators.required, Validators.min(0.001)]],
+            unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
+            discountAmount: [Number(line.discountAmount || 0), [Validators.min(0)]]
+          }));
+        }
+        if (!detail.products?.length) this.productLines.push(this.createLine());
+        this.showCreate.set(true);
+        this.refreshTaxPreview();
+      },
+      error: error => this.toast.error(error?.error?.message || 'Could not load the draft for editing.')
+    });
   }
 
   closeCreate(): void { if (!this.saving()) this.showCreate.set(false); }
@@ -437,17 +506,21 @@ export class SalesPageComponent implements OnInit {
         unitPrice: Number(line.unitPrice),
         discountAmount: Number(line.discountAmount ?? 0)
       })),
-      payments: completeAfterCreate && amountReceived > 0
-        ? [{
-            paymentMethod,
-            amount: amountReceived
-          }]
-        : []
+      payments: this.editingDraftUuid()
+        ? this.editingInitialPayments()
+        : completeAfterCreate && amountReceived > 0
+          ? [{ paymentMethod, amount: amountReceived }]
+          : []
     };
     this.saving.set(true);
-    this.service.create(request).pipe(finalize(() => this.saving.set(false))).subscribe({
+    const saveRequest = this.editingDraftUuid()
+      ? this.service.updateDraft(this.editingDraftUuid()!, request)
+      : this.service.create(request);
+    saveRequest.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: sale => {
         this.showCreate.set(false);
+        this.editingDraftUuid.set(null);
+        this.editingInitialPayments.set([]);
         this.load();
         if (!completeAfterCreate) {
           this.toast.success(`Draft ${sale.invoiceNumber} created.`, 'Sales draft created');
@@ -739,11 +812,11 @@ export class SalesPageComponent implements OnInit {
       @media print{body{margin:10mm}.copy{margin:0 0 8mm}}
       </style></head><body>
       ${['ORIGINAL FOR RECIPIENT','DUPLICATE FOR TRANSPORTER'].map(copy => `
-      <section class="copy"><header class="center"><h1>Guhan Auto Spares</h1>
-      <div class="gst">GSTIN: TO BE CONFIGURED · Tamil Nadu, India</div>
-      <div class="muted">${sale.status === 'CANCELLED' ? 'CANCELLED TAX INVOICE' : 'TAX INVOICE'}</div><strong>${copy}</strong></header>
-      <div class="meta"><div><b>Invoice No:</b> ${escapeHtml(sale.invoiceNumber)}<br><b>Date:</b> ${escapeHtml(sale.saleDate)}</div>
-      <div><b>Bill To:</b> ${escapeHtml(sale.customerName || 'Walk-in customer')}<br><b>Customer GSTIN:</b> __________________</div></div>
+      <section class="copy"><header class="center"><h1>Seller business profile not configured</h1>
+      <div class="gst">Seller legal name, GSTIN and registered address must be configured in Administration Settings.</div>
+      <div class="muted">${sale.status === 'CANCELLED' ? 'CANCELLED SALES RECORD' : 'SALES INVOICE PREVIEW — NOT A VALID GST TAX INVOICE'}</div><strong>${copy}</strong></header>
+      <div class="meta"><div><b>Invoice No:</b> ${escapeHtml(sale.invoiceNumber)}<br><b>Date:</b> ${escapeHtml(sale.saleDate)}<br><b>Place of supply:</b> ${escapeHtml(sale.placeOfSupply || '')}</div>
+      <div><b>Bill To:</b> ${escapeHtml(sale.customerName || 'Walk-in customer')}<br><b>Phone:</b> ${escapeHtml(sale.customerPhone || '')}<br><b>Customer GSTIN:</b> ${escapeHtml(sale.customerGstin || 'Not provided')}<br><b>Billing address:</b> ${escapeHtml(sale.billingAddress || 'Not provided')}</div></div>
       <table><thead><tr><th>Description</th><th class="right">Qty</th><th class="right">Rate</th><th class="right">GST</th><th class="right">Tax</th><th class="right">Amount</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="totals"><div><span>Subtotal</span><b>${money(sale.subtotal)}</b></div>
       <div><span>Discount</span><b>${money(sale.discountAmount)}</b></div>
@@ -755,8 +828,8 @@ export class SalesPageComponent implements OnInit {
       <div class="terms"><b>Terms & Conditions</b><br>1. Goods once sold are subject to the applicable return policy.<br>
       2. Please retain this invoice for warranty and service claims.<br>
       3. Any discrepancy in this invoice should be reported promptly.<br>
-      4. This is a computer-generated invoice. Verify GST particulars before issuing.</div>
-      <div class="sign"><span>Customer signature</span><span>For Guhan Auto Spares</span></div></section>`).join('')}
+      4. Seller business profile is not configured. This preview must not be used as a GST tax invoice.</div>
+      <div class="sign"><span>Customer signature</span><span>Authorized signatory (not configured)</span></div></section>`).join('')}
       <script>window.onload=()=>window.print();</script></body></html>`;
     const popup = window.open('', '_blank', 'width=1000,height=800');
     if (!popup) {
@@ -769,7 +842,7 @@ export class SalesPageComponent implements OnInit {
   }
 
   openPayment(sale: SaleResponse): void {
-    if (!this.canPay() || !['DRAFT', 'COMPLETED'].includes(sale.status) || sale.balanceAmount <= 0) return;
+    if (!this.canPay() || sale.status !== 'COMPLETED' || sale.balanceAmount <= 0) return;
     this.paymentForm.reset({ paymentMethod: 'CASH', amount: sale.balanceAmount, referenceNumber: '', notes: '' });
     this.showPayment.set(true);
   }
@@ -778,7 +851,7 @@ export class SalesPageComponent implements OnInit {
 
   recordPayment(): void {
     const sale = this.selectedSale();
-    if (!sale || this.paymentForm.invalid || this.paymentSaving()) {
+    if (!sale || sale.status !== 'COMPLETED' || this.paymentForm.invalid || this.paymentSaving()) {
       this.paymentForm.markAllAsTouched();
       return;
     }

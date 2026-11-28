@@ -1,121 +1,589 @@
 <section class="tax-page">
   <header class="page-heading">
-    <div><span class="eyebrow">MASTERS & ADMINISTRATION</span><h1>Tax setup</h1><p>Manage GST rates, effective periods and product-wise HSN tax classification.</p></div>
-    @if (activeTab()==='rates' && canCreateRate()) { <button class="primary" (click)="openCreateRate()">+ Add GST rate</button> }
-    @if (activeTab()==='products' && canManageMapping() && selectedProductUuid()) { <button class="primary" (click)="openMappingForm()">+ Assign GST to product</button> }
+    <div>
+      <span class="eyebrow">MASTERS &amp; ADMINISTRATION</span>
+      <h1>Tax setup</h1>
+      <p>Manage effective-dated GST rates, product HSN classification, and atomic tax period transitions.</p>
+    </div>
+    <div class="header-actions">
+      @if (activeTab() === 'rates' && canCreateRate()) {
+        <button class="primary" type="button" (click)="openCreateRate()">+ Add GST rate</button>
+      }
+      @if (activeTab() === 'products' && canManageMapping() && selectedProduct()) {
+        <button class="primary" type="button" (click)="openMappingForm()">+ Assign GST to product</button>
+      }
+    </div>
   </header>
 
   <div class="summary-grid">
-    <article class="summary-card"><span>Active GST slabs</span><strong>{{currentRates().length}}</strong><small>Effective today</small></article>
-    <article class="summary-card"><span>Products loaded</span><strong>{{products().length}}</strong><small>Active products in selector</small></article>
-    <article class="summary-card"><span>Administration</span><strong>{{isAdmin() ? 'Administrator' : canManageMapping() ? 'Manager' : 'View only'}}</strong><small>Based on your assigned role</small></article>
+    <article class="summary-card">
+      <span>Active GST slabs</span>
+      <strong>{{ summary()?.currentRatesCount ?? currentRates().length }}</strong>
+      <small>Effective today · {{ summary()?.upcomingRatesCount ?? 0 }} upcoming · {{ summary()?.expiredRatesCount ?? 0 }} expired</small>
+    </article>
+    <article class="summary-card">
+      <span>Mapped active products</span>
+      <strong>{{ summary()?.productsWithCurrentMapping ?? 0 }}</strong>
+      <small>{{ summary()?.productsMissingMapping ?? 0 }} missing mapping · {{ summary()?.productsWithUpcomingMapping ?? 0 }} upcoming</small>
+    </article>
+    <article class="summary-card">
+      <span>Authorization</span>
+      <strong>{{ isAdmin() ? 'Administrator' : canManageMapping() ? 'Manager' : 'View only' }}</strong>
+      <small>PBAC enforced on rate &amp; mapping APIs</small>
+    </article>
   </div>
 
   <nav class="tabs" aria-label="Tax setup sections">
-    <button [class.active]="activeTab()==='rates'" (click)="setTab('rates')">GST rate master</button>
-    <button [class.active]="activeTab()==='products'" (click)="setTab('products')">Product tax mapping</button>
+    <button type="button" [class.active]="activeTab() === 'rates'" (click)="setTab('rates')">GST rate master</button>
+    <button type="button" [class.active]="activeTab() === 'products'" (click)="setTab('products')">Product tax mapping</button>
+    @if (canManageMapping()) {
+      <button type="button" [class.active]="activeTab() === 'bulk'" (click)="setTab('bulk')">Bulk assignment</button>
+    }
   </nav>
 
-  @if (activeTab()==='rates') {
+  @if (activeTab() === 'rates') {
     <article class="panel">
-      <div class="panel-heading"><div><h2>GST rate master</h2><p>Rates are effective-dated. Create a new rate for a changed tax percentage rather than rewriting historical rates.</p></div>
-        <input class="search" type="search" placeholder="Search tax name" [ngModel]="search()" (ngModelChange)="setSearch($event)">
+      <div class="panel-heading">
+        <div>
+          <h2>GST rate master ({{ totalRates() }})</h2>
+          <p>Effective periods use half-open intervals <code>[effectiveFrom, effectiveTo)</code> — <strong>Effective to</strong> is exclusive.</p>
+        </div>
+        <div class="filter-bar">
+          <input class="search" type="search" placeholder="Search tax name" [ngModel]="search()" (ngModelChange)="setSearch($event)">
+          <input class="small-input" type="number" step="0.01" placeholder="GST %" [ngModel]="rateGstFilter()" (ngModelChange)="rateGstFilter.set($event); page.set(0); loadRates()">
+          <select aria-label="Period status" [ngModel]="ratePeriodFilter()" (ngModelChange)="ratePeriodFilter.set($event); page.set(0); loadRates()">
+            <option value="ALL">All statuses</option>
+            <option value="CURRENT">Current</option>
+            <option value="UPCOMING">Upcoming</option>
+            <option value="EXPIRED">Expired</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+          <input type="date" aria-label="Effective on date" [ngModel]="rateEffectiveOn()" (ngModelChange)="rateEffectiveOn.set($event); page.set(0); loadRates()">
+          <button class="secondary" type="button" (click)="clearRateFilters()">Clear</button>
+        </div>
       </div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Tax name</th><th>GST</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Effective from</th><th>Effective to</th><th>Status</th><th>Administration</th></tr></thead>
-        <tbody>
-          @for (r of taxRates(); track r.uuid) {
+
+      @if (ratesError()) {
+        <div class="error-banner">
+          <span>{{ ratesError() }}</span>
+          <button class="secondary" type="button" (click)="loadRates()">Retry</button>
+        </div>
+      } @else if (ratesLoading()) {
+        <div class="loading">Loading GST rates…</div>
+      }
+
+      <div class="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <td><strong>{{r.taxName}}</strong></td><td>{{r.gstRate | number:'1.2-2'}}%</td><td>{{r.cgstRate | number:'1.2-2'}}%</td><td>{{r.sgstRate | number:'1.2-2'}}%</td><td>{{r.igstRate | number:'1.2-2'}}%</td>
-              <td>{{r.effectiveFrom | date:'dd MMM yyyy'}}</td><td>{{r.effectiveTo ? (r.effectiveTo | date:'dd MMM yyyy') : 'No end date'}}</td>
-              <td><span class="status" [class.inactive]="!r.active">{{r.active ? 'Active' : 'Inactive'}}</span></td>
-              <td>@if (canUpdateRate()) { <button class="text-action" (click)="openEditRate(r)">Edit status/name</button> } @else { <span class="muted">View only</span> }</td>
+              <th><button class="sort-btn" type="button" (click)="sortRates('taxName')">Tax name</button></th>
+              <th><button class="sort-btn" type="button" (click)="sortRates('gstRate')">GST</button></th>
+              <th>CGST</th>
+              <th>SGST</th>
+              <th>IGST</th>
+              <th><button class="sort-btn" type="button" (click)="sortRates('effectiveFrom')">Effective from</button></th>
+              <th><button class="sort-btn" type="button" (click)="sortRates('effectiveTo')">Effective to (excl.)</button></th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
-          } @empty { <tr><td colspan="9" class="empty">No GST rates found. Add a rate if you have administrator access.</td></tr> }
-        </tbody>
-      </table></div>
-      <div class="pagination"><span>Page {{page()+1}} of {{totalPages() || 1}}</span><div><button class="secondary" [disabled]="page()===0 || loading()" (click)="changePage(-1)">Previous</button><button class="secondary" [disabled]="page()+1>=totalPages() || loading()" (click)="changePage(1)">Next</button></div></div>
+          </thead>
+          <tbody>
+            @for (r of taxRates(); track r.uuid) {
+              <tr>
+                <td><strong>{{ r.taxName }}</strong></td>
+                <td>{{ r.gstRate | number:'1.2-2' }}%</td>
+                <td>{{ r.cgstRate | number:'1.2-2' }}%</td>
+                <td>{{ r.sgstRate | number:'1.2-2' }}%</td>
+                <td>{{ r.igstRate | number:'1.2-2' }}%</td>
+                <td>{{ r.effectiveFrom | date:'dd MMM yyyy' }}</td>
+                <td>{{ r.effectiveTo ? (r.effectiveTo | date:'dd MMM yyyy') : 'Open-ended' }}</td>
+                <td>
+                  <span class="status" [class.inactive]="!r.active || r.periodStatus === 'EXPIRED'" [class.upcoming]="r.periodStatus === 'UPCOMING'">
+                    {{ r.periodStatus || (r.active ? 'ACTIVE' : 'INACTIVE') }}
+                  </span>
+                </td>
+                <td class="row-actions">
+                  <button class="text-action" type="button" (click)="viewingRate.set(r)">View</button>
+                  @if (canUpdateRate()) {
+                    <button class="text-action" type="button" (click)="openEditRate(r)">Edit</button>
+                    <button class="text-action" type="button" (click)="openCloseRate(r)">Close period</button>
+                    @if (r.active) {
+                      <button class="text-action" type="button" (click)="openSupersedeRate(r)">Supersede</button>
+                    }
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="empty">No GST rates match these filters.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <span>Page {{ page() + 1 }} of {{ totalPages() || 1 }}</span>
+        <div>
+          <button class="secondary" type="button" [disabled]="page() === 0 || ratesLoading()" (click)="changePage(-1)">Previous</button>
+          <button class="secondary" type="button" [disabled]="page() + 1 >= totalPages() || ratesLoading()" (click)="changePage(1)">Next</button>
+        </div>
+      </div>
     </article>
+
     <article class="panel">
-      <div class="panel-heading"><div><h2>Currently effective GST rates</h2><p>Rates returned by the backend current-rate endpoint.</p></div></div>
+      <div class="panel-heading">
+        <div>
+          <h2>Currently effective GST slabs</h2>
+          <p>Active rates effective today.</p>
+        </div>
+      </div>
       <div class="current-rate-grid">
         @for (r of currentRates(); track r.uuid) {
-          <div class="rate-tile"><span>{{r.taxName}}</span><strong>{{r.gstRate | number:'1.0-2'}}%</strong><small>CGST {{r.cgstRate}}% · SGST {{r.sgstRate}}% · IGST {{r.igstRate}}%</small></div>
-        } @empty { <p class="muted">No currently effective GST rates returned.</p> }
+          <div class="rate-tile">
+            <span>{{ r.taxName }}</span>
+            <strong>{{ r.gstRate | number:'1.0-2' }}%</strong>
+            <small>CGST {{ r.cgstRate }}% · SGST {{ r.sgstRate }}% · IGST {{ r.igstRate }}%</small>
+          </div>
+        } @empty {
+          <p class="muted">No currently effective GST rates returned.</p>
+        }
       </div>
     </article>
   }
 
-  @if (activeTab()==='products') {
+  @if (activeTab() === 'products') {
     <article class="panel">
-      <div class="panel-heading"><div><h2>Product tax mapping</h2><p>Choose a product to inspect its tax history and HSN code.</p></div></div>
-      <div class="product-selector">
-        <label>Product
-          <select [ngModel]="selectedProductUuid()" (ngModelChange)="selectProduct($event)">
-            <option value="">Select a product</option>
-            @for (p of products(); track p.uuid) { <option [value]="p.uuid">{{p.productCode}} · {{p.name}}{{p.partNo ? ' · '+p.partNo : ''}}</option> }
+      <div class="panel-heading">
+        <div>
+          <h2>Product selector ({{ productTotalElements() }} active products)</h2>
+          <p>Search and paginate the product catalogue to inspect or update tax mappings.</p>
+        </div>
+        <div class="filter-bar">
+          <input class="search" type="search" placeholder="Search name, code, or part no" [ngModel]="productSearch()" (ngModelChange)="setProductSearch($event)">
+          <select aria-label="Filter by category" [ngModel]="productCategoryFilter()" (ngModelChange)="productCategoryFilter.set($event); productPage.set(0); loadProducts()">
+            <option value="">All categories</option>
+            @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
           </select>
-        </label>
-        <span class="muted">{{products().length}} active products available</span>
+          <select aria-label="Filter by brand" [ngModel]="productBrandFilter()" (ngModelChange)="productBrandFilter.set($event); productPage.set(0); loadProducts()">
+            <option value="">All brands</option>
+            @for (b of brands(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+          </select>
+        </div>
+      </div>
+
+      @if (productsError()) {
+        <div class="error-banner">
+          <span>{{ productsError() }}</span>
+          <button class="secondary" type="button" (click)="loadProducts()">Retry</button>
+        </div>
+      } @else if (productsLoading()) {
+        <div class="loading">Loading products…</div>
+      }
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Part no</th>
+              <th>Product name</th>
+              <th>Category</th>
+              <th>Brand</th>
+              <th>Current GST</th>
+              <th>HSN</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of products(); track p.uuid) {
+              <tr [class.selected-row]="selectedProduct()?.uuid === p.uuid">
+                <td class="mono">{{ p.productCode }}</td>
+                <td class="mono">{{ p.partNo || '—' }}</td>
+                <td><strong>{{ p.name }}</strong></td>
+                <td>{{ p.categoryName || '—' }}</td>
+                <td>{{ p.brandName || '—' }}</td>
+                <td>{{ p.gstRate !== undefined && p.gstRate !== null ? (p.gstRate + '%') : 'Unmapped' }}</td>
+                <td class="mono">{{ p.hsnCode || '—' }}</td>
+                <td>
+                  <button class="text-action" type="button" (click)="selectProduct(p)">
+                    {{ selectedProduct()?.uuid === p.uuid ? 'Selected' : 'Inspect tax' }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="empty">No active products match your search.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <span>Page {{ productPage() + 1 }} of {{ productTotalPages() || 1 }} ({{ productTotalElements() }} total)</span>
+        <div>
+          <button class="secondary" type="button" [disabled]="productPage() === 0 || productsLoading()" (click)="changeProductPage(-1)">Previous</button>
+          <button class="secondary" type="button" [disabled]="productPage() + 1 >= productTotalPages() || productsLoading()" (click)="changeProductPage(1)">Next</button>
+        </div>
       </div>
     </article>
-    @if (selectedProductUuid()) {
+
+    @if (selectedProduct(); as prod) {
       <article class="panel">
-        <div class="panel-heading"><div><h2>Tax assignment history</h2><p>Existing mappings are retained as history; the backend prevents overlapping effective periods.</p></div>
-          @if (canManageMapping()) { <button class="primary" (click)="openMappingForm()">+ Assign GST</button> }
+        <div class="panel-heading">
+          <div>
+            <h2>Tax assignment history · {{ prod.productCode }} — {{ prod.name }} ({{ mappingTotalElements() }})</h2>
+            <p>Historical mappings are preserved and never overwritten. Effective to is exclusive.</p>
+          </div>
+          <div class="filter-bar">
+            <input type="date" aria-label="History from date" [ngModel]="mappingFromFilter()" (ngModelChange)="mappingFromFilter.set($event); mappingPage.set(0); loadMappings()">
+            <input type="date" aria-label="History to date" [ngModel]="mappingToFilter()" (ngModelChange)="mappingToFilter.set($event); mappingPage.set(0); loadMappings()">
+            @if (canManageMapping()) {
+              <button class="primary" type="button" (click)="openMappingForm()">+ Assign GST</button>
+            }
+          </div>
         </div>
-        <div class="table-wrap"><table><thead><tr><th>Tax name</th><th>HSN code</th><th>GST rate</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Effective from</th><th>Effective to</th></tr></thead>
-          <tbody>
-            @for (m of mappings(); track m.uuid) {
-              <tr><td><strong>{{m.taxName}}</strong></td><td>{{m.hsnCode}}</td><td>{{rateFor(m.taxRateUuid)?.gstRate ?? '—'}}%</td><td>{{rateFor(m.taxRateUuid)?.cgstRate ?? '—'}}%</td><td>{{rateFor(m.taxRateUuid)?.sgstRate ?? '—'}}%</td><td>{{rateFor(m.taxRateUuid)?.igstRate ?? '—'}}%</td><td>{{m.effectiveFrom | date:'dd MMM yyyy'}}</td><td>{{m.effectiveTo ? (m.effectiveTo | date:'dd MMM yyyy') : 'Current / open-ended'}}</td></tr>
-            } @empty { <tr><td colspan="8" class="empty">No tax mapping exists for this product.</td></tr> }
-          </tbody>
-        </table></div>
+
+        @if (currentProductMapping(); as cur) {
+          <div class="current-banner">
+            <strong>Current effective mapping:</strong> {{ cur.taxName }} ({{ cur.gstRate }}%) · HSN {{ cur.hsnCode || '—' }}
+            @if (cur.hsnDescription) { — {{ cur.hsnDescription }} }
+            · From {{ cur.effectiveFrom | date:'dd MMM yyyy' }}
+          </div>
+        }
+
+        @if (mappingsError()) {
+          <div class="error-banner">
+            <span>{{ mappingsError() }}</span>
+            <button class="secondary" type="button" (click)="loadMappings()">Retry</button>
+          </div>
+        } @else if (mappingsLoading()) {
+          <div class="loading">Loading mapping history…</div>
+        }
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tax name</th>
+                <th>GST %</th>
+                <th>HSN code</th>
+                <th>HSN description</th>
+                <th>Effective from</th>
+                <th>Effective to (excl.)</th>
+                <th>Status</th>
+                <th>Created by</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of mappings(); track m.uuid) {
+                <tr>
+                  <td><strong>{{ m.taxName }}</strong></td>
+                  <td>{{ m.gstRate ?? '—' }}%</td>
+                  <td class="mono">{{ m.hsnCode || '—' }}</td>
+                  <td>{{ m.hsnDescription || '—' }}</td>
+                  <td>{{ m.effectiveFrom | date:'dd MMM yyyy' }}</td>
+                  <td>{{ m.effectiveTo ? (m.effectiveTo | date:'dd MMM yyyy') : 'Open-ended' }}</td>
+                  <td>
+                    <span class="status" [class.inactive]="m.periodStatus === 'EXPIRED'" [class.upcoming]="m.periodStatus === 'UPCOMING'">
+                      {{ m.periodStatus || 'CURRENT' }}
+                    </span>
+                  </td>
+                  <td>{{ m.createdBy || '—' }}</td>
+                  <td class="row-actions">
+                    <button class="text-action" type="button" (click)="viewingMapping.set(m)">View</button>
+                    @if (canManageMapping()) {
+                      <button class="text-action" type="button" (click)="openCloseMapping(m)">Close</button>
+                      <button class="text-action" type="button" (click)="openSupersedeMapping(m)">Supersede</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="9" class="empty">No tax mappings recorded for this product.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <span>Page {{ mappingPage() + 1 }} of {{ mappingTotalPages() || 1 }}</span>
+          <div>
+            <button class="secondary" type="button" [disabled]="mappingPage() === 0 || mappingsLoading()" (click)="changeMappingPage(-1)">Previous</button>
+            <button class="secondary" type="button" [disabled]="mappingPage() + 1 >= mappingTotalPages() || mappingsLoading()" (click)="changeMappingPage(1)">Next</button>
+          </div>
+        </div>
       </article>
     }
   }
 
-  @if (loading()) { <div class="loading">Loading tax configuration…</div> }
+  @if (activeTab() === 'bulk' && canManageMapping()) {
+    <article class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Bulk product GST assignment</h2>
+          <p>Select products below, preview the target effective period, and apply atomically per product.</p>
+        </div>
+        <div class="filter-bar">
+          <input class="search" type="search" placeholder="Search products" [ngModel]="productSearch()" (ngModelChange)="setProductSearch($event)">
+          <button class="secondary" type="button" (click)="selectAllPageProducts()">Select page</button>
+          <button class="secondary" type="button" (click)="clearBulkSelection()">Clear ({{ bulkSelectedUuids().size }})</button>
+        </div>
+      </div>
 
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Select</th>
+              <th>Code</th>
+              <th>Product name</th>
+              <th>Current GST</th>
+              <th>HSN</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of products(); track p.uuid) {
+              <tr>
+                <td>
+                  <input type="checkbox" [checked]="bulkSelectedUuids().has(p.uuid)" (change)="toggleBulkProduct(p.uuid, $any($event.target).checked)">
+                </td>
+                <td class="mono">{{ p.productCode }}</td>
+                <td><strong>{{ p.name }}</strong></td>
+                <td>{{ p.gstRate !== undefined && p.gstRate !== null ? (p.gstRate + '%') : 'Unmapped' }}</td>
+                <td class="mono">{{ p.hsnCode || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <form class="bulk-form" [formGroup]="bulkFormGroup" (ngSubmit)="submitBulkAssign()">
+        <div class="form-grid">
+          <label>GST rate *
+            <select formControlName="taxRateUuid">
+              <option value="">Select eligible GST rate</option>
+              @for (r of selectableRates(); track r.uuid) {
+                <option [value]="r.uuid">{{ r.taxName }} · {{ r.gstRate }}%</option>
+              }
+            </select>
+          </label>
+          <label>HSN code (optional)
+            <input formControlName="hsnCode" maxlength="20" placeholder="Alphanumeric HSN">
+          </label>
+          <label>Effective from *
+            <input type="date" formControlName="effectiveFrom" (change)="loadSelectableRates(bulkFormGroup.getRawValue().effectiveFrom)">
+          </label>
+          <label>Effective to (exclusive, optional)
+            <input type="date" formControlName="effectiveTo">
+          </label>
+          <label class="wide">HSN description (user-maintained, optional)
+            <input formControlName="hsnDescription" maxlength="255">
+          </label>
+          <label class="wide">Change reason
+            <input formControlName="changeReason" maxlength="500">
+          </label>
+          <label class="toggle wide">
+            <input type="checkbox" formControlName="supersedeExisting">
+            Supersede existing active mapping on effective start date
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button class="primary" type="submit" [disabled]="saving() || !bulkSelectedUuids().size">
+            {{ saving() ? 'Applying…' : 'Apply to ' + bulkSelectedUuids().size + ' product(s)' }}
+          </button>
+        </div>
+      </form>
+
+      @if (bulkResult(); as res) {
+        <div class="current-banner">
+          Bulk result: <strong>{{ res.succeeded }}</strong> succeeded, <strong>{{ res.failed }}</strong> failed out of {{ res.totalRequested }}.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Product</th><th>Outcome</th><th>Details</th></tr></thead>
+            <tbody>
+              @for (item of res.results; track item.productUuid) {
+                <tr>
+                  <td>{{ item.productCode || item.productUuid }} {{ item.productName ? '· ' + item.productName : '' }}</td>
+                  <td><span class="status" [class.inactive]="!item.success">{{ item.actionTaken }}</span></td>
+                  <td>{{ item.message }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </article>
+  }
+
+  <!-- Create / Edit / Supersede Rate Modal -->
   @if (showRateForm()) {
     <div class="modal-backdrop" role="presentation" (click)="closeRateForm()">
-      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="tax-rate-modal-title" (click)="$event.stopPropagation()">
+      <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
         @if (editingRate(); as rate) {
-          <div class="modal-heading"><div><h2 id="tax-rate-modal-title">Administer GST rate</h2><p>Tax percentages are immutable after creation. You can rename or deactivate this rate.</p></div><button class="icon-close" (click)="closeRateForm()">×</button></div>
-          <label>Tax name<input maxlength="50" [ngModel]="statusForm().taxName" (ngModelChange)="updateStatusForm('taxName',$event)"></label>
-          <label class="toggle"><input type="checkbox" [ngModel]="statusForm().active" (ngModelChange)="updateStatusForm('active',$event)"> Active</label>
-          <div class="readonly-rate">GST {{rate.gstRate}}% · CGST {{rate.cgstRate}}% · SGST {{rate.sgstRate}}% · IGST {{rate.igstRate}}%</div>
-          <div class="modal-actions"><button class="secondary" (click)="closeRateForm()">Cancel</button><button class="primary" [disabled]="saving()" (click)="saveRateStatus()">Save changes</button></div>
-        } @else {
-          <div class="modal-heading"><div><h2 id="tax-rate-modal-title">Create GST rate</h2><p>Enter the statutory rate and its effective date range.</p></div><button class="icon-close" (click)="closeRateForm()">×</button></div>
-          <div class="form-grid">
-            <label class="wide">Tax name<input maxlength="50" placeholder="e.g. GST 18%" [ngModel]="rateForm().taxName" (ngModelChange)="updateRateForm('taxName',$event)"></label>
-            <label>GST rate (%)<input type="number" min="0" max="100" step="0.01" [ngModel]="rateForm().gstRate" (ngModelChange)="updateRateForm('gstRate',+$event)"></label>
-            <label>CGST (%)<input type="number" min="0" max="100" step="0.01" [ngModel]="rateForm().cgstRate" (ngModelChange)="updateRateForm('cgstRate',+$event)"></label>
-            <label>SGST (%)<input type="number" min="0" max="100" step="0.01" [ngModel]="rateForm().sgstRate" (ngModelChange)="updateRateForm('sgstRate',+$event)"></label>
-            <label>IGST (%)<input type="number" min="0" max="100" step="0.01" [ngModel]="rateForm().igstRate" (ngModelChange)="updateRateForm('igstRate',+$event)"></label>
-            <label>Effective from<input type="date" [ngModel]="rateForm().effectiveFrom" (ngModelChange)="updateRateForm('effectiveFrom',$event)"></label>
-            <label>Effective to (optional)<input type="date" [ngModel]="rateForm().effectiveTo" (ngModelChange)="updateRateForm('effectiveTo',$event)"></label>
+          <div class="modal-heading">
+            <div><h2>Administer GST rate</h2><p>Tax percentages are immutable after creation.</p></div>
+            <button class="icon-close" type="button" (click)="closeRateForm()">×</button>
           </div>
-          <p class="form-hint">Validation: GST = CGST + SGST = IGST. End date must be later than start date.</p>
-          <div class="modal-actions"><button class="secondary" (click)="closeRateForm()">Cancel</button><button class="primary" [disabled]="saving() || !canCreateRate()" (click)="saveRate()">Create rate</button></div>
+          <form [formGroup]="statusFormGroup" (ngSubmit)="saveRateStatus()">
+            <label>Tax name *<input maxlength="50" formControlName="taxName"></label>
+            <label class="toggle"><input type="checkbox" formControlName="active"> Active (new/future mappings only; historical lookups remain intact)</label>
+            <label>Change reason<input maxlength="500" formControlName="changeReason" placeholder="Reason for rename or deactivation"></label>
+            <div class="readonly-rate">GST {{ rate.gstRate }}% · CGST {{ rate.cgstRate }}% · SGST {{ rate.sgstRate }}% · IGST {{ rate.igstRate }}%</div>
+            <div class="modal-actions">
+              <button class="secondary" type="button" (click)="closeRateForm()">Cancel</button>
+              <button class="primary" type="submit" [disabled]="saving()">Save changes</button>
+            </div>
+          </form>
+        } @else {
+          <div class="modal-heading">
+            <div>
+              <h2>{{ supersedingRate() ? 'Supersede GST rate' : 'Create GST rate' }}</h2>
+              <p>{{ supersedingRate() ? 'Atomically closes the existing rate at the new start date and creates the replacement.' : 'Enter the statutory rate and effective interval [from, to).' }}</p>
+            </div>
+            <button class="icon-close" type="button" (click)="closeRateForm()">×</button>
+          </div>
+          @if (supersedingRate(); as sup) {
+            <div class="current-banner">
+              <strong>Existing period:</strong> {{ sup.taxName }} ({{ sup.gstRate }}%) from {{ sup.effectiveFrom | date:'dd MMM yyyy' }} to {{ sup.effectiveTo ? (sup.effectiveTo | date:'dd MMM yyyy') : 'Open-ended' }}
+            </div>
+          }
+          <form [formGroup]="rateFormGroup" (ngSubmit)="saveRate()">
+            <div class="form-grid">
+              <label class="wide">Tax name *<input maxlength="50" formControlName="taxName" placeholder="e.g. GST 18%"></label>
+              <label>GST rate (%) *<input type="number" min="0" max="100" step="0.01" formControlName="gstRate" (input)="autoSplitGst($any($event.target).value)"></label>
+              <label>CGST (%) *<input type="number" min="0" max="100" step="0.01" formControlName="cgstRate"></label>
+              <label>SGST (%) *<input type="number" min="0" max="100" step="0.01" formControlName="sgstRate"></label>
+              <label>IGST (%) *<input type="number" min="0" max="100" step="0.01" formControlName="igstRate"></label>
+              <label>Effective from *<input type="date" formControlName="effectiveFrom"></label>
+              <label>Effective to (exclusive, optional)<input type="date" formControlName="effectiveTo"></label>
+              @if (supersedingRate()) {
+                <label class="wide">Change reason *<input maxlength="500" formControlName="changeReason" placeholder="Reason for superseding rate"></label>
+              }
+            </div>
+            @if (rateSplitError()) {
+              <p class="error-text">Validation: GST must equal CGST + SGST and IGST.</p>
+            } @else {
+              <p class="form-hint">Calculated split valid: GST {{ rateFormGroup.getRawValue().gstRate }}% = CGST {{ rateFormGroup.getRawValue().cgstRate }}% + SGST {{ rateFormGroup.getRawValue().sgstRate }}% = IGST {{ rateFormGroup.getRawValue().igstRate }}%.</p>
+            }
+            <div class="modal-actions">
+              <button class="secondary" type="button" (click)="closeRateForm()">Cancel</button>
+              <button class="primary" type="submit" [disabled]="saving() || rateSplitError()">
+                {{ supersedingRate() ? 'Confirm supersede' : 'Create rate' }}
+              </button>
+            </div>
+          </form>
         }
       </section>
     </div>
   }
 
-  @if (showMappingForm()) {
-    <div class="modal-backdrop" role="presentation" (click)="showMappingForm.set(false)">
-      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="mapping-modal-title" (click)="$event.stopPropagation()">
-        <div class="modal-heading"><div><h2 id="mapping-modal-title">Assign GST to product</h2><p>Creates a new effective-dated mapping. Existing history is not overwritten.</p></div><button class="icon-close" (click)="showMappingForm.set(false)">×</button></div>
-        <label>GST rate<select [ngModel]="mappingForm().taxRateUuid" (ngModelChange)="updateMappingForm('taxRateUuid',$event)"><option value="">Select GST rate</option>@for (r of taxRates(); track r.uuid) { @if (r.active) { <option [value]="r.uuid">{{r.taxName}} · {{r.gstRate}}%</option> } }</select></label>
-        <label>HSN code<input maxlength="20" placeholder="Alphanumeric HSN code" [ngModel]="mappingForm().hsnCode" (ngModelChange)="updateMappingForm('hsnCode',$event)"></label>
-        <div class="form-grid">
-          <label>Effective from<input type="date" [ngModel]="mappingForm().effectiveFrom" (ngModelChange)="updateMappingForm('effectiveFrom',$event)"></label>
-          <label>Effective to (optional)<input type="date" [ngModel]="mappingForm().effectiveTo" (ngModelChange)="updateMappingForm('effectiveTo',$event)"></label>
+  <!-- Close Rate / Close Mapping Modal -->
+  @if (closingRate() || closingMapping()) {
+    <div class="modal-backdrop" role="presentation" (click)="closingRate.set(null); closingMapping.set(null)">
+      <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="modal-heading">
+          <div>
+            <h2>{{ closingRate() ? 'Close GST rate period' : 'Close product mapping period' }}</h2>
+            <p>Sets the exclusive <strong>Effective to</strong> date without modifying historical transactions.</p>
+          </div>
+          <button class="icon-close" type="button" (click)="closingRate.set(null); closingMapping.set(null)">×</button>
         </div>
-        <p class="form-hint">The backend validates the selected GST rate's effective period and prevents overlapping product mappings.</p>
-        <div class="modal-actions"><button class="secondary" (click)="showMappingForm.set(false)">Cancel</button><button class="primary" [disabled]="saving() || !canManageMapping()" (click)="saveMapping()">Save mapping</button></div>
+        <form [formGroup]="closeFormGroup" (ngSubmit)="closingRate() ? confirmCloseRate() : confirmCloseMapping()">
+          <label>Effective to (exclusive) *<input type="date" formControlName="effectiveTo"></label>
+          <label>Reason *<input maxlength="500" formControlName="changeReason" placeholder="Explain why this period is being closed"></label>
+          <div class="modal-actions">
+            <button class="secondary" type="button" (click)="closingRate.set(null); closingMapping.set(null)">Cancel</button>
+            <button class="primary" type="submit" [disabled]="saving()">Close period</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  <!-- Assign / Supersede Product Mapping Modal -->
+  @if (showMappingForm()) {
+    <div class="modal-backdrop" role="presentation" (click)="showMappingForm.set(false); supersedingMapping.set(null)">
+      <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="modal-heading">
+          <div>
+            <h2>{{ supersedingMapping() ? 'Supersede product GST mapping' : 'Assign GST to product' }}</h2>
+            <p>{{ supersedingMapping() ? 'Closes the selected mapping at the new Effective from date and creates the replacement atomically.' : 'Creates a new effective-dated mapping. Select a rate valid for the proposed start date.' }}</p>
+          </div>
+          <button class="icon-close" type="button" (click)="showMappingForm.set(false); supersedingMapping.set(null)">×</button>
+        </div>
+
+        @if (supersedingMapping(); as supMap) {
+          <div class="current-banner">
+            <strong>Existing mapping:</strong> {{ supMap.taxName }} ({{ supMap.gstRate }}%) · HSN {{ supMap.hsnCode || '—' }} · {{ supMap.effectiveFrom | date:'dd MMM yyyy' }} → {{ supMap.effectiveTo ? (supMap.effectiveTo | date:'dd MMM yyyy') : 'Open-ended' }}
+          </div>
+        }
+
+        <form [formGroup]="mappingFormGroup" (ngSubmit)="saveMapping()">
+          <div class="form-grid">
+            <label>Effective from *
+              <input type="date" formControlName="effectiveFrom" (change)="onMappingEffectiveFromChange($any($event.target).value)">
+            </label>
+            <label>Effective to (exclusive, optional)
+              <input type="date" formControlName="effectiveTo">
+            </label>
+            <label class="wide">Eligible GST rate *
+              <select formControlName="taxRateUuid">
+                <option value="">Select eligible GST rate</option>
+                @for (r of selectableRates(); track r.uuid) {
+                  <option [value]="r.uuid">{{ r.taxName }} · {{ r.gstRate }}% (CGST {{ r.cgstRate }}% / SGST {{ r.sgstRate }}%)</option>
+                }
+              </select>
+            </label>
+            <label>HSN code (optional)<input maxlength="20" formControlName="hsnCode" placeholder="Alphanumeric HSN"></label>
+            <label>HSN description (user-maintained)<input maxlength="255" formControlName="hsnDescription" placeholder="e.g. Brake pads"></label>
+            <label class="wide">Change reason {{ supersedingMapping() ? '*' : '(optional)' }}
+              <input maxlength="500" formControlName="changeReason" placeholder="Reason for tax classification change">
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button class="secondary" type="button" (click)="showMappingForm.set(false); supersedingMapping.set(null)">Cancel</button>
+            <button class="primary" type="submit" [disabled]="saving() || !canManageMapping()">
+              {{ supersedingMapping() ? 'Confirm supersede' : 'Save mapping' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  <!-- Detail Modals -->
+  @if (viewingRate(); as vr) {
+    <div class="modal-backdrop" role="presentation" (click)="viewingRate.set(null)">
+      <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="modal-heading">
+          <div><h2>{{ vr.taxName }}</h2><p>UUID: {{ vr.uuid }}</p></div>
+          <button class="icon-close" type="button" (click)="viewingRate.set(null)">×</button>
+        </div>
+        <div class="readonly-rate">
+          GST: {{ vr.gstRate }}% (CGST {{ vr.cgstRate }}%, SGST {{ vr.sgstRate }}%, IGST {{ vr.igstRate }}%)<br>
+          Effective: {{ vr.effectiveFrom | date:'dd MMM yyyy' }} → {{ vr.effectiveTo ? (vr.effectiveTo | date:'dd MMM yyyy') : 'Open-ended' }} (exclusive)<br>
+          Status: {{ vr.periodStatus }} · Active: {{ vr.active ? 'Yes' : 'No' }}<br>
+          Change reason: {{ vr.changeReason || '—' }}
+        </div>
+        <div class="modal-actions"><button class="secondary" type="button" (click)="viewingRate.set(null)">Close</button></div>
+      </section>
+    </div>
+  }
+
+  @if (viewingMapping(); as vm) {
+    <div class="modal-backdrop" role="presentation" (click)="viewingMapping.set(null)">
+      <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="modal-heading">
+          <div><h2>{{ vm.productCode }} · {{ vm.productName }}</h2><p>Mapping UUID: {{ vm.uuid }}</p></div>
+          <button class="icon-close" type="button" (click)="viewingMapping.set(null)">×</button>
+        </div>
+        <div class="readonly-rate">
+          Tax: {{ vm.taxName }} ({{ vm.gstRate }}%)<br>
+          HSN: {{ vm.hsnCode || '—' }} {{ vm.hsnDescription ? '— ' + vm.hsnDescription : '' }}<br>
+          Effective: {{ vm.effectiveFrom | date:'dd MMM yyyy' }} → {{ vm.effectiveTo ? (vm.effectiveTo | date:'dd MMM yyyy') : 'Open-ended' }} (exclusive)<br>
+          Status: {{ vm.periodStatus }} · Created by: {{ vm.createdBy || '—' }}<br>
+          Change reason: {{ vm.changeReason || '—' }}
+        </div>
+        <div class="modal-actions"><button class="secondary" type="button" (click)="viewingMapping.set(null)">Close</button></div>
       </section>
     </div>
   }

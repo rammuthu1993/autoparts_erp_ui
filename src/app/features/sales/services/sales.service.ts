@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../../../core/http/api/api-config';
 import {
   CustomerLookup, PageResponse, ProductLookup, SaleCreateRequest, SalePaymentRequest, SaleResponse,
   SalesCancelRequest, SalesCancellationPreviewResponse, SalesCancellationRefundConfirmRequest,
-  SalesCancellationResponse, SalesStatusOption
+  SalesCancellationResponse, SalesStatusOption, SalesSummary
 } from '../models/sales.model';
 
 @Injectable({ providedIn: 'root' })
@@ -13,14 +13,31 @@ export class SalesService {
   private readonly http = inject(HttpClient);
   private readonly base = `${API_BASE_URL}/api/v1`;
 
-  list(page: number, size: number, search: string, status: string, paymentStatus: string): Observable<PageResponse<SaleResponse>> {
+  list(
+    page: number, size: number, search: string, status: string, paymentStatus: string,
+    filters: { fromDate?: string; toDate?: string; customerUuid?: string; paymentMethod?: string;
+      returnStatus?: string;
+      sortBy?: string; sortDir?: string } = {}
+  ): Observable<PageResponse<SaleResponse>> {
     let params = new HttpParams()
       .set('page', String(page)).set('size', String(size))
-      .set('sortBy', 'id').set('sortDir', 'desc');
+      .set('sortBy', filters.sortBy || 'id').set('sortDir', filters.sortDir || 'desc');
     if (search.trim()) params = params.set('search', search.trim());
     if (status) params = params.set('status', status);
     if (paymentStatus) params = params.set('paymentStatus', paymentStatus);
+    if (filters.fromDate) params = params.set('fromDate', filters.fromDate);
+    if (filters.toDate) params = params.set('toDate', filters.toDate);
+    if (filters.customerUuid) params = params.set('customerUuid', filters.customerUuid);
+    if (filters.paymentMethod) params = params.set('paymentMethod', filters.paymentMethod);
+    if (filters.returnStatus) params = params.set('returnStatus', filters.returnStatus);
     return this.http.get<PageResponse<SaleResponse>>(`${this.base}/sales/paged`, { params });
+  }
+
+  summary(fromDate?: string, toDate?: string): Observable<SalesSummary> {
+    let params = new HttpParams();
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get<SalesSummary>(`${this.base}/sales/summary`, { params });
   }
 
   statusOptions(): Observable<SalesStatusOption[]> {
@@ -41,6 +58,10 @@ export class SalesService {
 
   create(request: SaleCreateRequest): Observable<SaleResponse> {
     return this.http.post<SaleResponse>(`${this.base}/sales`, request);
+  }
+
+  updateDraft(uuid: string, request: SaleCreateRequest): Observable<SaleResponse> {
+    return this.http.put<SaleResponse>(`${this.base}/sales/${uuid}`, request);
   }
 
   complete(uuid: string): Observable<SaleResponse> {

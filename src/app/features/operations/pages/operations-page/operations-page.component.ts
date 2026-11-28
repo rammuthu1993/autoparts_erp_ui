@@ -568,7 +568,7 @@ export class OperationsPageComponent implements OnInit {
     if (!session) return;
     this.selectedRegister.set(r);
     this.closingForm.reset({
-      actualClosingBalance: Number(session.expectedClosingBalance ?? 0),
+      actualClosingBalance: Math.max(0, Number(session.expectedClosingBalance ?? 0)),
       useDenominations: false,
       denomination500: 0,
       denomination200: 0,
@@ -690,7 +690,7 @@ export class OperationsPageComponent implements OnInit {
     this.http.get<Page<Closing>>(`${this.base}/daily-closings/paged`, { params }).pipe(finalize(() => this.loading.set(false)))
       .subscribe({ next: r => this.setPage(r), error: () => this.toast.error('Daily closing history could not be loaded.') });
   }
-  previewDailyClosing(): void {
+  previewDailyClosing(manual = false): void {
     const date = this.dailyForm.controls.businessDate.value;
     if (!date) {
       this.dailyPreview.set(null);
@@ -718,6 +718,9 @@ export class OperationsPageComponent implements OnInit {
             return;
           }
           this.dailyPreview.set({ ...preview, businessDate: responseDate });
+          if (manual) {
+            this.toast.success(`Daily closing preview loaded for ${responseDate}.`);
+          }
         },
         error: error => {
           this.dailyPreview.set(null);

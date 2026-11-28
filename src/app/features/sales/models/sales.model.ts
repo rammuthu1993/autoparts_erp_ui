@@ -85,6 +85,19 @@ export interface SaleResponse {
   balanceAmount: number;
   status: SalesStatus;
   paymentStatus: SalesPaymentStatus | null;
+  returnStatus?: 'NO_RETURNS' | 'PARTIALLY_RETURNED' | 'FULLY_RETURNED' | string;
+  returnedAmount?: number;
+  refundedAmount?: number;
+  outstandingRefundAmount?: number;
+  customerUuid?: string;
+  customerGstin?: string;
+  supplyType?: SupplyType;
+  placeOfSupply?: string;
+  billingAddress?: string;
+  shippingAddress?: string;
+  customerReference?: string;
+  paymentTerms?: string;
+  dueDate?: string;
   notes?: string;
   cancellationReason?: string | null;
   products: SaleProductResponse[];
@@ -263,4 +276,19 @@ export interface SalesCancellationRefundConfirmRequest {
   status: CancellationRefundStatus;
   referenceNumber?: string;
   notes?: string;
+}
+
+export interface SalesSummary {
+  totalInvoices: number;
+  draftCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  unpaidCount: number;
+  partiallyPaidCount: number;
+  paidCount: number;
+  totalSalesAmount: number;
+  totalCollectedAmount: number;
+  outstandingReceivables: number;
+  totalReturnedAmount: number;
+  totalRefundedAmount: number;
 }
