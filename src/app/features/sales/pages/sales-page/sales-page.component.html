@@ -10,6 +10,16 @@
     }
   </header>
 
+  @if (summary(); as totals) {
+    <section class="sales-summary" aria-label="Sales summary">
+      <article><span>Total invoices</span><strong>{{ totals.totalInvoices }}</strong><small>{{ totals.completedCount }} completed · {{ totals.draftCount }} drafts</small></article>
+      <article><span>Sales value</span><strong>{{ money(totals.totalSalesAmount) }}</strong><small>Completed invoices</small></article>
+      <article><span>Collected</span><strong>{{ money(totals.totalCollectedAmount) }}</strong><small>{{ totals.paidCount }} paid · {{ totals.partiallyPaidCount }} partial</small></article>
+      <article><span>Outstanding</span><strong>{{ money(totals.outstandingReceivables) }}</strong><small>{{ totals.unpaidCount }} unpaid invoices</small></article>
+      <article><span>Returns / refunds</span><strong>{{ money(totals.totalReturnedAmount) }}</strong><small>Refunded {{ money(totals.totalRefundedAmount) }}</small></article>
+    </section>
+  }
+
   <div class="filter-card">
     <label class="search-field">
       <span>Search invoices</span>
@@ -67,6 +77,16 @@
         <option value="PARTIALLY_RETURNED">Partially returned</option>
         <option value="FULLY_RETURNED">Fully returned</option>
       </select>
+    </label>
+    <label class="filter-field">
+      <span>Minimum amount</span>
+      <input type="number" min="0" step="0.01" [value]="minAmountFilter() ?? ''"
+        (change)="setMinAmount($any($event.target).value)" />
+    </label>
+    <label class="filter-field">
+      <span>Maximum amount</span>
+      <input type="number" min="0" step="0.01" [value]="maxAmountFilter() ?? ''"
+        (change)="setMaxAmount($any($event.target).value)" />
     </label>
     <button class="secondary-button filter-button" type="button" (click)="applyFilters()">Apply filters</button>
     <button class="secondary-button filter-button" type="button" (click)="clearFilters()">Clear</button>

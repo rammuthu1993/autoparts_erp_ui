@@ -11,7 +11,7 @@ import { ToastService } from '../../../../core/notifications/toast.service';
 import {
   CustomerLookup, PaymentMethod, ProductLookup, SalePaymentRequest, SaleResponse,
   SalesCancellationPreviewResponse, SalesCancellationRefundResponse,
-  SalesCancellationResponse, SalesCancelRequest, SupplyType, SalesStatusOption
+  SalesCancellationResponse, SalesCancelRequest, SupplyType, SalesStatusOption, SalesSummary
 } from '../../models/sales.model';
 
 interface SalesTaxPreview {
@@ -60,6 +60,7 @@ export class SalesPageComponent implements OnInit {
   readonly size = signal(20);
   readonly totalPages = signal(0);
   readonly totalElements = signal(0);
+  readonly summary = signal<SalesSummary | null>(null);
   readonly search = signal('');
   readonly statusFilter = signal('');
   readonly paymentFilter = signal('');
@@ -68,6 +69,8 @@ export class SalesPageComponent implements OnInit {
   readonly paymentMethodFilter = signal('');
   readonly customerFilter = signal('');
   readonly returnStatusFilter = signal('');
+  readonly minAmountFilter = signal<number | null>(null);
+  readonly maxAmountFilter = signal<number | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly showCreate = signal(false);
@@ -125,7 +128,8 @@ export class SalesPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-        this.loadLookups();
+    this.loadSummary();
+    this.loadLookups();
     this.loadStock();
     this.form.valueChanges.subscribe(() => {
       this.refreshTaxPreview();
@@ -333,7 +337,9 @@ export class SalesPageComponent implements OnInit {
       toDate: this.toDateFilter() || undefined,
       customerUuid: this.customerFilter() || undefined,
       paymentMethod: this.paymentMethodFilter() || undefined,
-      returnStatus: this.returnStatusFilter() || undefined
+      returnStatus: this.returnStatusFilter() || undefined,
+      minAmount: this.minAmountFilter(),
+      maxAmount: this.maxAmountFilter()
     })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -347,6 +353,11 @@ export class SalesPageComponent implements OnInit {
       });
   }
 
+  private loadSummary(): void {
+    this.service.summary(this.fromDateFilter() || undefined, this.toDateFilter() || undefined)
+      .subscribe({ next: value => this.summary.set(value), error: () => this.summary.set(null) });
+  }
+
   private loadReturnStatuses(sales: SaleResponse[]): void {
     // The backend already returns returnStatus and return aggregates in each
     // paged SalesResponse. Do not issue per-row invoice/return requests.
@@ -357,13 +368,29 @@ export class SalesPageComponent implements OnInit {
     this.returnStatusBySale.set(statuses);
   }
 
+  setMinAmount(value: string): void {
+    const parsed = value.trim() === '' ? null : Number(value);
+    this.minAmountFilter.set(parsed === null || !Number.isFinite(parsed) ? null : parsed);
+  }
+
+  setMaxAmount(value: string): void {
+    const parsed = value.trim() === '' ? null : Number(value);
+    this.maxAmountFilter.set(parsed === null || !Number.isFinite(parsed) ? null : parsed);
+  }
+
   applyFilters(): void {
     if (this.fromDateFilter() && this.toDateFilter() && this.fromDateFilter() > this.toDateFilter()) {
       this.toast.error('From date cannot be later than to date.');
       return;
     }
+    if (this.minAmountFilter() !== null && this.maxAmountFilter() !== null &&
+        this.minAmountFilter()! > this.maxAmountFilter()!) {
+      this.toast.error('Minimum amount cannot exceed maximum amount.');
+      return;
+    }
     this.page.set(0);
-        this.load();
+    this.loadSummary();
+    this.load();
   }
   changePageSize(value: string | number): void {
     const next = Number(value);
@@ -382,8 +409,11 @@ export class SalesPageComponent implements OnInit {
     this.paymentMethodFilter.set('');
     this.customerFilter.set('');
     this.returnStatusFilter.set('');
+    this.minAmountFilter.set(null);
+    this.maxAmountFilter.set(null);
     this.page.set(0);
-        this.load();
+    this.loadSummary();
+    this.load();
   }
 
   changePage(delta: number): void {

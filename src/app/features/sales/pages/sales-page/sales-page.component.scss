@@ -44,21 +44,11 @@
 .field-hint{display:block;margin-top:4px;color:#64748b;font-size:11px;line-height:1.35}
 .form-field input.ng-invalid.ng-touched,.form-field select.ng-invalid.ng-touched,.form-field textarea.ng-invalid.ng-touched{border-color:#e53e3e;box-shadow:0 0 0 1px rgba(229,62,62,.08)}
 
+.sales-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 15px}
+.sales-summary article{min-width:0;padding:14px 16px;border:1px solid #e3e9f1;border-radius:10px;background:#fff;box-shadow:0 3px 14px #0f172a08}
+.sales-summary span,.sales-summary small{display:block;color:#718096;font-size:11px}
+.sales-summary strong{display:block;margin:7px 0 4px;color:#172b4d;font-size:20px}
 .page-size{display:flex;align-items:center;gap:6px;color:#64748b;font-size:11px}
 .page-size select{padding:6px;border:1px solid #dce3ed;border-radius:6px;background:#fff;color:#334155}
-@media(max-width:700px){.filter-field{width:auto}.search-field{flex-basis:auto}}
-
-
-/* Sales register filter layout: consistent grid and responsive stacking. */
-.sales-page .filter-card{display:grid;grid-template-columns:minmax(240px,2fr) repeat(3,minmax(145px,1fr));align-items:end;gap:14px;padding:18px;margin:0 0 18px}
-.sales-page .search-field{grid-column:span 1;min-width:0}
-.sales-page .filter-field{width:auto;min-width:0}
-.sales-page .filter-card label{min-width:0}
-.sales-page .filter-card label>span{display:block;min-height:14px;line-height:1.25;white-space:normal}
-.sales-page .filter-card input,.sales-page .filter-card select{width:100%;min-width:0;min-height:42px;box-sizing:border-box;padding:10px 12px;border:1px solid #d7e0ec;border-radius:8px;background:#fff;color:#172033;font:inherit;font-size:12px}
-.sales-page .filter-card input:focus,.sales-page .filter-card select:focus{outline:0;border-color:#7ba1ed;box-shadow:0 0 0 3px #2457c517}
-.sales-page .filter-card .filter-button{min-height:42px;align-self:end;white-space:nowrap}
-@media(min-width:1200px){.sales-page .filter-card .search-field{grid-column:span 1}}
-@media(max-width:1100px){.sales-page .filter-card{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:720px){.sales-page .filter-card{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px}.sales-page .filter-card .search-field{grid-column:1/-1}.sales-page .filter-card .filter-button{width:100%}}
-@media(max-width:460px){.sales-page .filter-card{grid-template-columns:1fr}.sales-page .filter-card .search-field{grid-column:auto}.sales-page .page-heading{gap:14px}.sales-page .page-heading .primary-button{width:100%}.sales-page .pagination{flex-wrap:wrap}}
+@media(max-width:1100px){.sales-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.sales-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-field{width:calc(50% - 8px)}.search-field{flex-basis:100%}}
