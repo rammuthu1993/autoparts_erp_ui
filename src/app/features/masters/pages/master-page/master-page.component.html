@@ -9,7 +9,7 @@
       @if (supportsStatusAndExport()) {
         <button class="secondary-button" type="button" (click)="exportToExcel()" [attr.data-tooltip]="'Export ' + config().title.toLowerCase()">⭳ Export Excel</button>
       }
-      @if (canCreate()) {
+      @if (canCreate() && config().type !== 'products') {
         <button class="primary-button" type="button" (click)="openCreate()" [attr.data-tooltip]="'Add ' + config().singular">＋ Add {{ config().singular }}</button>
       }
     </div>

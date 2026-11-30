@@ -8,7 +8,7 @@ import { MasterConfirmDialogComponent } from '../../components/master-confirm-di
 import { PartyDetailsDialogComponent } from '../../components/party-details-dialog/party-details-dialog.component';
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, map, of, Subject, switchMap } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import * as XLSX from 'xlsx';
@@ -93,6 +93,7 @@ const REQUIRED_PHONE_PATTERN = '^[0-9+\\- ()]{7,20}$';
 })
 export class MasterPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly service = inject(MastersService);
   private readonly authState = inject(AuthStateService);
   private readonly toast = inject(ToastService);
@@ -904,6 +905,10 @@ export class MasterPageComponent implements OnInit {
         default: return character;
       }
     });
+  }
+
+  navigateToProductCreate(): void {
+    if (this.canCreate()) this.router.navigate(['/masters/products/new']);
   }
 
   openCreate(): void {

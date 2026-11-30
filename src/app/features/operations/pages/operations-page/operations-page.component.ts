@@ -9,7 +9,7 @@ import { PurchaseDraftDialogComponent } from '../../components/purchase-draft-di
 import * as XLSX from 'xlsx';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
@@ -38,11 +38,13 @@ export class OperationsPageComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly auth = inject(AuthStateService);
   private readonly toast = inject(ToastService);
   private readonly base = `${API_BASE_URL}/api/v1`;
 
   readonly type = signal<OperationType>('purchases');
+  readonly purchaseEntryPage = signal(false);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly rows = signal<any[]>([]);
@@ -110,7 +112,7 @@ export class OperationsPageComponent implements OnInit {
     supplierInvoiceNo: ['', [Validators.required, Validators.maxLength(100)]],
     purchaseDate: [this.today, Validators.required],
     notes: [''],
-    products: this.fb.array([this.purchaseLine()])
+    products: this.fb.array(Array.from({ length: 10 }, () => this.purchaseLine()))
   });
   readonly adjustmentForm = this.fb.group({
     quantityChange: [null as number | null, Validators.required],
@@ -158,6 +160,7 @@ export class OperationsPageComponent implements OnInit {
 
   get purchaseLines(): FormArray { return this.purchaseForm.controls.products as FormArray; }
   get canCreatePurchase(): boolean { return this.auth.hasPermission('PURCHASES.CREATE'); }
+  get canUpdatePurchase(): boolean { return this.auth.hasPermission('PURCHASES.UPDATE'); }
   get canCancelPurchase(): boolean { return this.auth.hasPermission('PURCHASES.CANCEL'); }
   get canReceivePurchase(): boolean { return this.auth.hasPermission('PURCHASES.RECEIVE'); }
   get canRecordPurchasePayment(): boolean { return this.auth.hasPermission('PURCHASES.PAYMENT_RECORD'); }
@@ -170,8 +173,24 @@ export class OperationsPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.type.set(this.route.snapshot.data['operationType'] as OperationType);
+    this.purchaseEntryPage.set(this.route.snapshot.data['purchaseEntry'] === true);
     this.loadMyActiveCashSession();
-    if (this.type() === 'purchases') { this.loadPurchases(); this.loadPurchaseLookups(); }
+    if (this.type() === 'purchases') {
+      this.loadPurchaseLookups();
+      if (this.purchaseEntryPage()) {
+        const editUuid = this.route.snapshot.queryParamMap.get('edit');
+        if (editUuid) {
+          if (this.canUpdatePurchase) this.loadPurchaseDraftForEdit(editUuid);
+          else this.router.navigate(['/access-denied']);
+        } else if (this.canCreatePurchase) {
+          this.openPurchaseForm();
+        } else {
+          this.router.navigate(['/access-denied']);
+        }
+      } else {
+        this.loadPurchases();
+      }
+    }
     if (this.type() === 'inventory') { this.loadInventorySummary(); this.loadStock(); this.loadStockOptions(); }
     if (this.type() === 'cash-register') { this.loadRegisters(); this.loadSessionHistory(); }
     if (this.type() === 'daily-closing') { this.loadClosings(); this.loadOpenSessionsForDailyClosing(); this.previewDailyClosing(); }
@@ -179,19 +198,31 @@ export class OperationsPageComponent implements OnInit {
 
   private purchaseLine() {
     return this.fb.group({
-      productId: [null as number | null, Validators.required],
+      productId: [null as number | null],
       quantity: [1, [Validators.required, Validators.min(0.001)]],
       purchasePrice: [0, [Validators.required, Validators.min(0)]],
       discountAmount: [0, [Validators.required, Validators.min(0)]],
       taxPercent: [0, [Validators.required, Validators.min(0), Validators.max(100)]]
     });
   }
-  addPurchaseLine(): void { this.purchaseLines.push(this.purchaseLine()); }
-  removePurchaseLine(i: number): void { if (this.purchaseLines.length > 1) this.purchaseLines.removeAt(i); }
+  addPurchaseLine(count = 1): void {
+    for (let i = 0; i < count; i++) this.purchaseLines.push(this.purchaseLine());
+  }
+  removePurchaseLine(i: number): void {
+    if (this.purchaseLines.length <= 10) {
+      this.purchaseLines.at(i).reset({ productId: null, quantity: 1, purchasePrice: 0, discountAmount: 0, taxPercent: 0 });
+      return;
+    }
+    this.purchaseLines.removeAt(i);
+  }
   onPurchaseProductSelected(i: number): void {
     const line = this.purchaseLines.at(i);
-    const product = this.products().find(p => p.id === Number(line.get('productId')?.value));
-    if (product) line.patchValue({ purchasePrice: product.purchasePrice, taxPercent: 0, discountAmount: 0 });
+    const productId = line.get('productId')?.value;
+    const product = this.products().find(p => p.id === Number(productId));
+    if (product) {
+      line.patchValue({ purchasePrice: product.purchasePrice, taxPercent: 0, discountAmount: 0 });
+      if (i === this.purchaseLines.length - 1) this.addPurchaseLine(5);
+    }
   }
   private loadPurchaseLookups(): void {
     this.http.get<Page<Supplier>>(`${this.base}/suppliers/paged`, { params: new HttpParams().set('page', '0').set('size', '200').set('sortBy', 'supplierName').set('sortDir', 'asc') })
@@ -211,39 +242,59 @@ export class OperationsPageComponent implements OnInit {
     this.http.get<Page<Purchase>>(`${this.base}/purchases/paged`, { params }).pipe(finalize(() => this.loading.set(false)))
       .subscribe({ next: r => this.setPage(r), error: () => this.toast.error('Purchases could not be loaded.') });
   }
+  goToPurchaseEntry(): void { this.router.navigate(['/operations/purchases/new']); }
+
   openPurchaseForm(): void {
     this.editingPurchaseUuid.set(null);
     this.purchaseForm.reset({ supplierId: null, supplierInvoiceNo: '', purchaseDate: this.today, notes: '' });
-    this.purchaseLines.clear(); this.purchaseLines.push(this.purchaseLine()); this.showForm.set(true);
+    this.purchaseLines.clear(); this.addPurchaseLine(10); this.showForm.set(true);
   }
   closePurchaseForm(): void {
     this.showForm.set(false);
     this.editingPurchaseUuid.set(null);
+    if (this.purchaseEntryPage()) this.router.navigate(['/operations/purchases']);
   }
   editPurchaseDraft(p: Purchase): void {
-    if (p.status !== 'DRAFT') return;
+    if (p.status !== 'DRAFT' || !this.canUpdatePurchase) return;
     this.selected.set(null);
-    this.editingPurchaseUuid.set(p.uuid);
-    this.purchaseForm.reset({
-      supplierId: p.supplierId,
-      supplierInvoiceNo: p.supplierInvoiceNo,
-      purchaseDate: p.purchaseDate,
-      notes: p.notes ?? ''
+    this.router.navigate(['/operations/purchases/new'], { queryParams: { edit: p.uuid } });
+  }
+
+  private loadPurchaseDraftForEdit(uuid: string): void {
+    this.http.get<Purchase>(`${this.base}/purchases/${uuid}`).subscribe({
+      next: purchase => {
+        if (purchase.status !== 'DRAFT') {
+          this.toast.error('This purchase has already been received. Received purchases are locked because stock and supplier balances have been posted. Use a purchase return or an approved correction transaction.');
+          this.router.navigate(['/operations/purchases']);
+          return;
+        }
+        this.editingPurchaseUuid.set(purchase.uuid);
+        this.purchaseForm.reset({
+          supplierId: purchase.supplierId,
+          supplierInvoiceNo: purchase.supplierInvoiceNo,
+          purchaseDate: purchase.purchaseDate,
+          notes: purchase.notes ?? ''
+        });
+        this.purchaseLines.clear();
+        for (const line of purchase.products ?? []) {
+          const grp = this.purchaseLine();
+          grp.patchValue({
+            productId: line.productId,
+            quantity: Number(line.quantity),
+            purchasePrice: Number(line.purchasePrice),
+            discountAmount: Number(line.discountAmount ?? 0),
+            taxPercent: Number(line.taxPercent ?? 0)
+          });
+          this.purchaseLines.push(grp);
+        }
+        while (this.purchaseLines.length < 10) this.purchaseLines.push(this.purchaseLine());
+        this.showForm.set(true);
+      },
+      error: () => {
+        this.toast.error('Purchase draft could not be loaded for editing.');
+        this.router.navigate(['/operations/purchases']);
+      }
     });
-    this.purchaseLines.clear();
-    for (const line of p.products ?? []) {
-      const grp = this.purchaseLine();
-      grp.patchValue({
-        productId: line.productId,
-        quantity: Number(line.quantity),
-        purchasePrice: Number(line.purchasePrice),
-        discountAmount: Number(line.discountAmount ?? 0),
-        taxPercent: Number(line.taxPercent ?? 0)
-      });
-      this.purchaseLines.push(grp);
-    }
-    if (this.purchaseLines.length === 0) this.purchaseLines.push(this.purchaseLine());
-    this.showForm.set(true);
   }
   purchaseTotals() {
     let subtotal = 0, discount = 0, taxable = 0, tax = 0;
@@ -259,14 +310,27 @@ export class OperationsPageComponent implements OnInit {
   createPurchase(): void {
     if (this.purchaseForm.invalid || this.saving()) { this.purchaseForm.markAllAsTouched(); return; }
     const v = this.purchaseForm.getRawValue();
-    const productIds = (v.products ?? []).map(p => Number(p.productId));
+    const selectedLines = (v.products ?? []).filter(p => p.productId != null);
+    if (!selectedLines.length) {
+      this.toast.error('Select at least one product before saving the purchase.');
+      return;
+    }
+    const invalidLine = selectedLines.find(p => !Number.isFinite(Number(p.quantity)) || Number(p.quantity) <= 0 ||
+      !Number.isFinite(Number(p.purchasePrice)) || Number(p.purchasePrice) < 0 ||
+      !Number.isFinite(Number(p.discountAmount)) || Number(p.discountAmount) < 0 ||
+      !Number.isFinite(Number(p.taxPercent)) || Number(p.taxPercent) < 0 || Number(p.taxPercent) > 100);
+    if (invalidLine) {
+      this.toast.error('Check quantity, unit cost, discount and GST for each selected product.');
+      return;
+    }
+    const productIds = selectedLines.map(p => Number(p.productId));
     if (new Set(productIds).size !== productIds.length) {
       this.toast.error('Duplicate products are not allowed in a single purchase.');
       return;
     }
     this.saving.set(true);
     const payload = { supplierId: Number(v.supplierId), supplierInvoiceNo: v.supplierInvoiceNo, purchaseDate: v.purchaseDate,
-      notes: v.notes || undefined, products: (v.products ?? []).map(p => ({ productId: Number(p.productId), quantity: Number(p.quantity),
+      notes: v.notes || undefined, products: selectedLines.map(p => ({ productId: Number(p.productId), quantity: Number(p.quantity),
         purchasePrice: Number(p.purchasePrice), discountAmount: Number(p.discountAmount), taxPercent: Number(p.taxPercent) })) };
     const editUuid = this.editingPurchaseUuid();
     const req$ = editUuid
@@ -274,9 +338,11 @@ export class OperationsPageComponent implements OnInit {
       : this.http.post<Purchase>(`${this.base}/purchases`, payload);
     req$.pipe(finalize(() => this.saving.set(false)))
       .subscribe({ next: () => {
-          this.closePurchaseForm();
+          this.showForm.set(false);
+          this.editingPurchaseUuid.set(null);
           this.toast.success(editUuid ? 'Purchase draft updated.' : 'Purchase draft created. Receive it after checking the supplier invoice.');
-          this.loadPurchases();
+          if (this.purchaseEntryPage()) this.router.navigate(['/operations/purchases']);
+          else this.loadPurchases();
         },
         error: e => this.toast.error(e?.error?.message || 'Purchase could not be saved.') });
   }

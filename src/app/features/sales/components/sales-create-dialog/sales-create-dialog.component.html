@@ -1,9 +1,9 @@
-<div class="modal-backdrop" (click)="$event.target === $event.currentTarget && vm.closeCreate()">
-  <section class="modal create-modal" role="dialog" aria-modal="true" aria-label="Create sales invoice"
+<div [class.modal-backdrop]="!vm.isBillingPage()" [class.billing-page-backdrop]="vm.isBillingPage()" (click)="$event.target === $event.currentTarget && vm.closeCreate()">
+  <section [class.modal]="!vm.isBillingPage()" [class.create-modal]="!vm.isBillingPage()" [class.billing-page-card]="vm.isBillingPage()" [attr.role]="vm.isBillingPage() ? null : 'dialog'" [attr.aria-modal]="vm.isBillingPage() ? null : 'true'" aria-label="Create sales invoice"
     (click)="$event.stopPropagation()">
     <header class="modal-header">
       <div>
-        <div class="eyebrow">NEW TRANSACTION</div>
+        <div class="eyebrow">SALES BILLING · NEW TRANSACTION</div>
         <h2>{{ vm.editingDraftUuid() ? "Edit sales draft" : "Create sales invoice" }}</h2>
       </div>
       <button class="close-button" type="button" (click)="vm.closeCreate()">×</button>
@@ -33,8 +33,8 @@
         </label>
       </div>
       <div class="line-heading">
-        <div><strong>Products</strong><span>Add products and quantities for this invoice.</span></div>
-        <button class="secondary-button" type="button" (click)="vm.addLine()">＋ Add item</button>
+        <div><strong>Products</strong><span>Search by part number, SKU, barcode or product name. Ten entry rows are ready.</span></div>
+        <span class="line-count">{{ vm.productLines.length }} entry rows · 5 more are added automatically</span>
       </div>
       <div class="product-lines" formArrayName="products">
         @for(line of vm.productLines.controls; track $index; let i = $index) {
@@ -63,7 +63,7 @@
               formControlName="discountAmount" (input)="vm.validateDiscount(i)">
             @if(vm.fieldError(line.get('discountAmount')); as error) { <small class="field-error">{{ error }}</small> }
           </label>
-          <button class="remove-line" type="button" (click)="vm.removeLine(i)" [disabled]="vm.productLines.length === 1"
+          <button class="remove-line" type="button" (click)="vm.removeLine(i)" [disabled]="vm.saving()"
             aria-label="Remove product">×</button>
         </div>
         }
@@ -98,7 +98,7 @@
       <section class="payment-entry">
         <div class="payment-entry-heading">
           <strong>Payment collection</strong>
-          <span>Choose how the customer is paying now. Select Credit / Pay later if no payment is received.</span>
+          <span>Record any advance received now. You can save the invoice as a draft with a partial payment.</span>
         </div>
         <div class="form-grid">
           <label class="form-field"><span>Payment method</span>
@@ -127,7 +127,7 @@
           <span>Received now <strong>{{ vm.money(vm.form.controls.amountReceived.value) }}</strong></span>
           <span>Due after this payment <strong>{{ vm.money(vm.createBalancePreview()) }}</strong></span>
         </div>
-        <p class="payment-entry-note">Drafts are saved without collecting payment. Payment details are recorded only when you complete the invoice.</p>
+        <p class="payment-entry-note">Any advance amount entered here is saved with the draft. The remaining balance stays due until further payment is recorded.</p>
       </section>
       } @else {
         <p class="payment-entry-note">Existing draft payment allocations are preserved while editing. Additional payments can be recorded after the invoice is completed.</p>

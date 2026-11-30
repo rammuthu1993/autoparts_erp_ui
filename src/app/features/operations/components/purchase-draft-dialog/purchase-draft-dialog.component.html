@@ -1,11 +1,11 @@
-<div class="backdrop" (click)="$event.target === $event.currentTarget && vm.closePurchaseForm()">
-  <section class="modal wide" (click)="$event.stopPropagation()">
+<div [class.backdrop]="!vm.purchaseEntryPage()" [class.purchase-entry-backdrop]="vm.purchaseEntryPage()" (click)="$event.target === $event.currentTarget && vm.closePurchaseForm()">
+  <section class="modal wide" [class.purchase-entry-modal]="vm.purchaseEntryPage()" (click)="$event.stopPropagation()">
     <header>
       <div>
         <h2>{{ vm.editingPurchaseUuid() ? 'Edit purchase draft' : 'Create purchase draft' }}</h2>
         <p>Enter the supplier invoice details and purchased items.</p>
       </div>
-      <button class="close" type="button" (click)="vm.closePurchaseForm()">×</button>
+      @if (!vm.purchaseEntryPage()) { <button class="close" type="button" (click)="vm.closePurchaseForm()">×</button> }
     </header>
     <form [formGroup]="vm.purchaseForm" (ngSubmit)="vm.createPurchase()">
       <div class="form-grid">

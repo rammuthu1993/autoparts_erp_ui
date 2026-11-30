@@ -1,21 +1,20 @@
 <section class="operations-page">
   <header class="page-heading">
-    <div><div class="eyebrow">OPERATIONS / ERP WORKSPACE</div><h1>{{ title() }}</h1>
+    <div><div class="eyebrow">OPERATIONS / ERP WORKSPACE</div><h1>{{ purchaseEntryPage() ? 'Purchase Entry' : title() }}</h1>
       <p>
         @switch (type()) {
-          @case ('purchases') { Record supplier purchases, receive stock and track supplier payments. }
+          @case ('purchases') { {{ purchaseEntryPage() ? 'Create or edit a supplier purchase draft and capture invoice line items.' : 'Review purchase records, receive stock and track supplier payments.' }} }
           @case ('inventory') { Monitor stock levels, audit movements, and reconcile physical counts. }
           @case ('cash-register') { Manage cash registers, shift sessions, denominations, and cash movements. }
           @case ('daily-closing') { Preview business-day summaries, reconcile cash, and close the day. }
         }
       </p>
     </div>
-    @if (type() === 'purchases' && canCreatePurchase) { <button class="primary" (click)="openPurchaseForm()">+ New purchase</button> }
     @if (type() === 'inventory' && canAdjustStock) { <button class="primary" (click)="openNewStockAdjustment()">+ Add / adjust stock</button> }
     @if (type() === 'cash-register' && canCreateRegister) { <button class="primary" (click)="showRegisterForm.set(true)">Configure Main Counter</button> }
   </header>
 
-  @if (type() === 'purchases') {
+  @if (type() === 'purchases' && !purchaseEntryPage()) {
     <div class="toolbar">
       <input aria-label="Search purchases" [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Search purchase no., supplier, or invoice">
       <select aria-label="Purchase status" [value]="purchaseStatusFilter()" (change)="purchaseStatusFilter.set($any($event.target).value); page.set(0); loadPurchases()">
@@ -82,7 +81,7 @@
 
   @if (loading()) { <div class="loading-state"><span class="spinner"></span> Loading {{ title().toLowerCase() }}…</div> }
 
-  @if (!loading() && type() === 'purchases') {
+  @if (!loading() && type() === 'purchases' && !purchaseEntryPage()) {
     <div class="table-card"><div class="table-scroll"><table>
       <thead><tr><th>Purchase no.</th><th>Supplier</th><th>Supplier invoice</th><th>Date</th><th>Status</th><th class="right">Total</th><th>Actions</th></tr></thead>
       <tbody>
@@ -91,7 +90,9 @@
             <td><span class="pill" [class.warning]="p.status === 'DRAFT'" [class.danger]="p.status === 'CANCELLED'">{{ p.status }}</span></td><td class="right strong">{{ money(p.grandTotal) }}</td>
             <td class="actions">
               <button class="link" (click)="openPurchaseDetails(p)">View</button>
-              @if (p.status === 'DRAFT' && canCreatePurchase) { <button class="link" (click)="editPurchaseDraft(p)">Edit</button> }
+              @if (canUpdatePurchase && p.status === 'DRAFT') {
+                <button type="button" class="link" (click)="editPurchaseDraft(p)">Edit</button>
+              }
               @if (p.status === 'DRAFT' && canReceivePurchase) { <button class="link" (click)="receivePurchase(p)">Receive</button> }
               @if (p.status === 'RECEIVED' && canRecordPurchasePayment) { <button class="link" (click)="openPurchasePayment(p)">Payment</button> }
             </td>

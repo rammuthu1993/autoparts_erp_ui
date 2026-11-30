@@ -1,24 +1,14 @@
+@if (isBillingPage()) {
+  @if (showCreate()) { <app-sales-create-dialog [vm]="this" /> }
+} @else {
 <section class="sales-page">
   <header class="page-heading">
     <div>
       <div class="eyebrow">SALES MANAGEMENT</div>
       <h1>Sales invoices</h1>
-      <p>Create sales drafts, complete invoices and track customer payments.</p>
+      <p>Search, review, print and manage customer sales invoices.</p>
     </div>
-    @if (canCreate()) {
-    <button class="primary-button" type="button" (click)="openCreate()">＋ New sale</button>
-    }
   </header>
-
-  @if (summary(); as totals) {
-    <section class="sales-summary" aria-label="Sales summary">
-      <article><span>Total invoices</span><strong>{{ totals.totalInvoices }}</strong><small>{{ totals.completedCount }} completed · {{ totals.draftCount }} drafts</small></article>
-      <article><span>Sales value</span><strong>{{ money(totals.totalSalesAmount) }}</strong><small>Completed invoices</small></article>
-      <article><span>Collected</span><strong>{{ money(totals.totalCollectedAmount) }}</strong><small>{{ totals.paidCount }} paid · {{ totals.partiallyPaidCount }} partial</small></article>
-      <article><span>Outstanding</span><strong>{{ money(totals.outstandingReceivables) }}</strong><small>{{ totals.unpaidCount }} unpaid invoices</small></article>
-      <article><span>Returns / refunds</span><strong>{{ money(totals.totalReturnedAmount) }}</strong><small>Refunded {{ money(totals.totalRefundedAmount) }}</small></article>
-    </section>
-  }
 
   <div class="filter-card">
     <label class="search-field">
@@ -78,18 +68,10 @@
         <option value="FULLY_RETURNED">Fully returned</option>
       </select>
     </label>
-    <label class="filter-field">
-      <span>Minimum amount</span>
-      <input type="number" min="0" step="0.01" [value]="minAmountFilter() ?? ''"
-        (change)="setMinAmount($any($event.target).value)" />
-    </label>
-    <label class="filter-field">
-      <span>Maximum amount</span>
-      <input type="number" min="0" step="0.01" [value]="maxAmountFilter() ?? ''"
-        (change)="setMaxAmount($any($event.target).value)" />
-    </label>
-    <button class="secondary-button filter-button" type="button" (click)="applyFilters()">Apply filters</button>
-    <button class="secondary-button filter-button" type="button" (click)="clearFilters()">Clear</button>
+    <div class="filter-actions">
+      <button class="secondary-button filter-button" type="button" (click)="applyFilters()">Apply filters</button>
+      <button class="secondary-button filter-button" type="button" (click)="clearFilters()">Clear</button>
+    </div>
   </div>
 
   <div class="table-card">
@@ -138,6 +120,16 @@
                 title="View invoice" aria-label="View invoice">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
+              @if ((sale.status === 'DRAFT' ||
+                    (sale.status === 'COMPLETED' && sale.paymentStatus === 'PARTIALLY_PAID')) && canCreate()) {
+                <button class="icon-action" type="button" (click)="editDraft(sale)"
+                  title="Edit invoice" aria-label="Edit invoice">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 20h9"/>
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+                  </svg>
+                </button>
+              }
               @if (sale.status === 'COMPLETED' || sale.status === 'CANCELLED') {
                 <button class="icon-action" type="button" (click)="printInvoiceByUuid(sale.uuid)"
                   data-tooltip="Print invoice" aria-label="Print invoice">
@@ -181,9 +173,6 @@
   </div>
 </section>
 
-@if (showCreate()) {
-<app-sales-create-dialog [vm]="this" />
-}
 
 @if (selectedSale(); as sale) {
 <app-sales-details-dialog [vm]="this" [sale]="sale" />
@@ -195,4 +184,5 @@
 
 @if (showCancelDialog()) {
 <app-sales-cancellation-dialog [vm]="this" />
+}
 }

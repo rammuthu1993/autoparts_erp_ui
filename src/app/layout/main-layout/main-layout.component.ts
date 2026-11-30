@@ -38,7 +38,9 @@ export class MainLayoutComponent {
     ]},
     { label: 'OPERATIONS', items: [
       { label: 'Sales', icon: 'receipt', route: '/operations/sales', implemented: true, permission: 'SALES.VIEW' },
+      { label: 'Sales Billing', icon: 'file-plus', route: '/operations/sales/billing', implemented: true, permission: 'SALES.CREATE' },
       { label: 'Purchases', icon: 'shopping-cart', route: '/operations/purchases', implemented: true, permission: 'PURCHASES.VIEW' },
+      { label: 'Purchase Entry', icon: 'file-plus', route: '/operations/purchases/new', implemented: true, permission: 'PURCHASES.CREATE' },
       { label: 'Inventory', icon: 'warehouse', route: '/operations/inventory', implemented: true, permission: 'INVENTORY.VIEW' },
       { label: 'Cash Register', icon: 'wallet', route: '/operations/cash-register', implemented: true, permission: 'CASH_REGISTER.VIEW' },
       { label: 'Daily Closing', icon: 'calendar', route: '/operations/daily-closing', implemented: true, permission: 'DAILY_CLOSING.VIEW' },
@@ -47,6 +49,7 @@ export class MainLayoutComponent {
     ]},
     { label: 'MASTERS', items: [
       { label: 'Products', icon: 'package', route: '/masters/products', implemented: true, permission: 'PRODUCTS.VIEW' },
+      { label: 'Add Products', icon: 'package-plus', route: '/masters/products/new', implemented: true, permission: 'PRODUCTS.CREATE' },
       { label: 'Categories', icon: 'tag', route: '/masters/categories', implemented: true, permission: 'CATEGORIES.VIEW' },
       { label: 'Brands', icon: 'tag', route: '/masters/brands', implemented: true, permission: 'BRANDS.VIEW' },
       { label: 'Customers', icon: 'users', route: '/masters/customers', implemented: true, permission: 'CUSTOMERS.VIEW' },

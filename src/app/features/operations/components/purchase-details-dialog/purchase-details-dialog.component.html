@@ -24,7 +24,7 @@
         <div>
           <span>Draft actions</span>
           <span class="action-row">
-            @if (vm.canCreatePurchase) {
+            @if (vm.canUpdatePurchase) {
               <button type="button" class="secondary" (click)="vm.editPurchaseDraft(purchase)">Edit draft</button>
             }
             @if (vm.canReceivePurchase) {

@@ -19,8 +19,12 @@ export const routes: Routes = [
       { path: 'dashboard', canActivate: [permissionGuard], data: { permissions: ['DASHBOARD.VIEW'] },
         loadComponent: () => import('./features/dashboard/pages/dashboard/dashboard.component').then(m => m.DashboardComponent) },
 
+      { path: 'masters/products/new', canActivate: [permissionGuard], data: { permissions: ['PRODUCTS.CREATE'] },
+        loadComponent: () => import('./features/masters/pages/product-create-page/product-create-page.component').then(m => m.ProductCreatePageComponent) },
       { path: 'masters/products', canActivate: [permissionGuard], data: { masterType: 'products', permissions: ['PRODUCTS.VIEW'] },
         loadComponent: () => import('./features/masters/pages/master-page/master-page.component').then(m => m.MasterPageComponent) },
+      { path: 'masters/products/new', canActivate: [permissionGuard], data: { permissions: ['PRODUCTS.CREATE'] },
+        loadComponent: () => import('./features/masters/pages/product-create-page/product-create-page.component').then(m => m.ProductCreatePageComponent) },
       { path: 'masters/categories', canActivate: [permissionGuard], data: { masterType: 'categories', permissions: ['CATEGORIES.VIEW'] },
         loadComponent: () => import('./features/masters/pages/master-page/master-page.component').then(m => m.MasterPageComponent) },
       { path: 'masters/brands', canActivate: [permissionGuard], data: { masterType: 'brands', permissions: ['BRANDS.VIEW'] },
@@ -32,6 +36,10 @@ export const routes: Routes = [
 
       { path: 'operations/sales', canActivate: [permissionGuard], data: { permissions: ['SALES.VIEW'] },
         loadComponent: () => import('./features/sales/pages/sales-page/sales-page.component').then(m => m.SalesPageComponent) },
+      { path: 'operations/sales/billing', canActivate: [permissionGuard], data: { permissions: ['SALES.VIEW', 'SALES.CREATE'] },
+        loadComponent: () => import('./features/sales/pages/sales-page/sales-page.component').then(m => m.SalesPageComponent) },
+      { path: 'operations/purchases/new', canActivate: [permissionGuard], data: { operationType: 'purchases', purchaseEntry: true, permissions: ['PURCHASES.CREATE', 'PURCHASES.UPDATE'] },
+        loadComponent: () => import('./features/operations/pages/operations-page/operations-page.component').then(m => m.OperationsPageComponent) },
       { path: 'operations/purchases', canActivate: [permissionGuard], data: { operationType: 'purchases', permissions: ['PURCHASES.VIEW'] },
         loadComponent: () => import('./features/operations/pages/operations-page/operations-page.component').then(m => m.OperationsPageComponent) },
       { path: 'operations/inventory', canActivate: [permissionGuard], data: { operationType: 'inventory', permissions: ['INVENTORY.VIEW'] },

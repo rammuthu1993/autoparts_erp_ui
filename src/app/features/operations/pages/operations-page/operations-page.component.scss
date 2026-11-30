@@ -95,3 +95,6 @@
 .warn{color:#c53030}
 
 .preview-card{padding:16px;margin-bottom:14px}.preview-card .validation-list,.preview-card .success-hint{margin-bottom:12px}
+
+/* Dedicated purchase-entry route: render the shared form as a page, not a modal. */
+.purchase-entry-backdrop{position:static;inset:auto;z-index:auto;display:block;padding:0;background:transparent}.purchase-entry-modal{width:100%!important;max-height:none;overflow:visible;padding:22px;border:1px solid #e3e9f1;border-radius:13px;box-shadow:0 3px 14px #0f172a08}.purchase-entry-modal>header{margin-bottom:22px}.purchase-entry-modal .purchase-line{grid-template-columns:minmax(240px,2fr) repeat(4,minmax(100px,.8fr)) 28px}.purchase-entry-modal .line-title{margin-top:26px}@media(max-width:1000px){.purchase-entry-modal .purchase-line{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){.purchase-entry-modal{padding:15px}.purchase-entry-modal .purchase-line{grid-template-columns:1fr 1fr}}

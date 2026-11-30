@@ -52,3 +52,128 @@
 .page-size select{padding:6px;border:1px solid #dce3ed;border-radius:6px;background:#fff;color:#334155}
 @media(max-width:1100px){.sales-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.sales-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-field{width:calc(50% - 8px)}.search-field{flex-basis:100%}}
+
+
+/* Sales invoice page responsive layout */
+.sales-page {
+  width: min(100%, 1680px);
+  padding: clamp(12px, 1.6vw, 24px);
+  box-sizing: border-box;
+}
+.page-heading {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.filter-card {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.search-field { grid-column: span 2; min-width: 0; }
+.filter-field { width: auto; min-width: 0; }
+.filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.filter-button { min-width: 112px; }
+.table-card { min-width: 0; }
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll table { min-width: 1040px; }
+th, td { padding: 13px 15px; }
+.row-actions { white-space: nowrap; }
+.icon-action { width: 34px; height: 34px; }
+.search-field input, .filter-field select, .filter-field input {
+  min-height: 42px;
+}
+.filter-field input, .filter-field select { font-size: 13px; }
+.filter-card label > span { line-height: 1.35; }
+@media (max-width: 1100px) {
+  .filter-card { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .search-field { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+  .sales-page { padding: 12px; }
+  .filter-card { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .search-field { grid-column: 1 / -1; }
+  .page-heading { align-items: stretch; }
+  .page-heading .primary-button { align-self: stretch; min-height: 42px; }
+  .table-heading { align-items: center; gap: 8px; }
+  .table-footer { gap: 12px; }
+}
+@media (max-width: 520px) {
+  .filter-card { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .search-field, .filter-actions { grid-column: 1; }
+  .filter-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .filter-button { width: 100%; min-width: 0; }
+  .page-heading h1 { font-size: 23px; }
+  .page-heading p { line-height: 1.5; }
+  .table-heading { padding: 13px; }
+  .table-footer { padding: 12px; }
+  .pagination { flex-wrap: wrap; gap: 8px; }
+  .pagination span { order: -1; width: 100%; }
+}
+
+/* Dedicated full-page sales billing workspace */
+.billing-page-backdrop {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+.billing-page-card {
+  width: min(100%, 1500px);
+  max-height: none;
+  overflow: visible;
+  margin: 0 auto;
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid #e3e9f1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 5px 24px #0f172a0a;
+  box-sizing: border-box;
+}
+.billing-page-card .modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 4px 0 16px;
+  background: #fff;
+  border-bottom: 1px solid #edf1f6;
+}
+.billing-page-card .modal-header h2 { font-size: clamp(22px, 2vw, 30px); }
+.billing-page-card .form-grid { margin-top: 20px; }
+.billing-page-card .product-lines { gap: 8px; }
+.billing-page-card .product-line { grid-template-columns: minmax(260px, 2.2fr) minmax(85px, .65fr) minmax(130px, 1fr) minmax(120px, .9fr) 30px; }
+.line-count { color: #64748b; font-size: 11px; font-weight: 600; }
+.billing-page-card .modal-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 22px calc(clamp(16px, 2vw, 28px) * -1) calc(clamp(16px, 2vw, 28px) * -1);
+  padding: 14px clamp(16px, 2vw, 28px);
+  background: #fff;
+  box-shadow: 0 -5px 18px #0f172a0a;
+}
+@media (max-width: 900px) {
+  .billing-page-card .product-line { grid-template-columns: minmax(0, 1fr) minmax(90px, .45fr) minmax(120px, .7fr) minmax(110px, .65fr) 30px; }
+}
+@media (max-width: 680px) {
+  .billing-page-card { padding: 14px; border-radius: 10px; }
+  .billing-page-card .product-line { grid-template-columns: minmax(0, 1fr) minmax(85px, .45fr); }
+  .billing-page-card .product-select { grid-column: 1 / -1; }
+  .billing-page-card .remove-line { grid-column: 2; justify-self: end; }
+  .billing-page-card .modal-footer { margin: 18px -14px -14px; padding: 12px 14px; }
+  .billing-page-card .modal-footer button { flex: 1 1 100%; }
+  .line-count { text-align: right; }
+}

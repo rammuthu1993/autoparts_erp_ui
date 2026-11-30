@@ -16,7 +16,7 @@ export class SalesService {
   list(
     page: number, size: number, search: string, status: string, paymentStatus: string,
     filters: { fromDate?: string; toDate?: string; customerUuid?: string; paymentMethod?: string;
-      returnStatus?: string; minAmount?: number | null; maxAmount?: number | null;
+      returnStatus?: string;
       sortBy?: string; sortDir?: string } = {}
   ): Observable<PageResponse<SaleResponse>> {
     let params = new HttpParams()
@@ -30,8 +30,6 @@ export class SalesService {
     if (filters.customerUuid) params = params.set('customerUuid', filters.customerUuid);
     if (filters.paymentMethod) params = params.set('paymentMethod', filters.paymentMethod);
     if (filters.returnStatus) params = params.set('returnStatus', filters.returnStatus);
-    if (filters.minAmount !== null && filters.minAmount !== undefined) params = params.set('minAmount', String(filters.minAmount));
-    if (filters.maxAmount !== null && filters.maxAmount !== undefined) params = params.set('maxAmount', String(filters.maxAmount));
     return this.http.get<PageResponse<SaleResponse>>(`${this.base}/sales/paged`, { params });
   }
 

@@ -174,14 +174,14 @@
       }
       @if(sale.status === 'DRAFT' && vm.canComplete()) { <button class="primary-button" type="button"
         (click)="vm.completeSale(sale)">Complete invoice</button> }
-      @if(sale.status === 'COMPLETED' && sale.balanceAmount > 0 && vm.canPay()) {
-        <button class="primary-button" type="button" (click)="vm.openPayment(sale)">Record payment</button>
+      @if((sale.status === 'DRAFT' || sale.status === 'COMPLETED') && sale.balanceAmount > 0 && vm.canPay()) {
+        <button class="primary-button" type="button" (click)="vm.openPayment(sale)">{{ sale.status === 'DRAFT' ? 'Record advance payment' : 'Record payment' }}</button>
       }  
       @if(sale.status === 'DRAFT' && vm.canCancel() && sale.paidAmount <= 0) {
         <button class="danger-button" type="button" (click)="vm.cancelSale(sale)">Cancel draft</button>
       }
       @if(sale.status === 'DRAFT' && sale.paidAmount > 0) {
-        <span class="muted">This draft has an advance payment. Complete the invoice before processing a refund.</span>
+        <span class="muted">Advance payments are retained on this draft. Complete the invoice before processing a refund.</span>
       }
       @if(sale.status === 'COMPLETED' && vm.canCancelIssued()) { <button class="danger-button" type="button"
         (click)="vm.openCancelDialog(sale)">Cancel invoice</button> }
