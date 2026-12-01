@@ -195,7 +195,7 @@
   @if (!loading() && type() === 'cash-register' && cashTab() === 'movements') {
     <section class="closing-action">
       <div><strong>Manual cash movement</strong><p>Record petty cash in or out for the selected session with an explanation.</p></div>
-      <form [formGroup]="manualMovementForm" (ngSubmit)="createManualMovement()" class="closing-form">
+      <form [formGroup]="manualMovementForm" (ngSubmit)="createManualMovement()" class="closing-form" appFormValidation>
         <select formControlName="movementType"><option value="IN">Cash IN</option><option value="OUT">Cash OUT</option></select>
         <input type="number" min="0.01" step="0.01" formControlName="amount" placeholder="Amount (₹)">
         <input formControlName="description" maxlength="300" placeholder="Reason / explanation *">
@@ -220,7 +220,7 @@
 
   @if (!loading() && type() === 'daily-closing') {
     <section class="closing-action"><div><strong>Close business day</strong><p>Preview transactions, verify no open sessions remain, and close the business date.</p></div>
-      <form [formGroup]="dailyForm" (ngSubmit)="performClosing()" class="closing-form">
+      <form [formGroup]="dailyForm" (ngSubmit)="performClosing()" class="closing-form" appFormValidation>
         <input type="date" formControlName="businessDate" (change)="previewDailyClosing()">
         <input formControlName="notes" maxlength="1000" placeholder="Closing notes (optional)">
         <button class="secondary" type="button" (click)="previewDailyClosing(true)" [disabled]="previewLoading()">{{ previewLoading() ? 'Loading…' : 'Preview' }}</button>

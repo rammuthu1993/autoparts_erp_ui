@@ -8,13 +8,14 @@ import { StockReconciliationDialogComponent } from '../../components/stock-recon
 import { PurchaseDraftDialogComponent } from '../../components/purchase-draft-dialog/purchase-draft-dialog.component';
 import * as XLSX from 'xlsx';
 import { CommonModule, DatePipe } from '@angular/common';
-import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 
 type OperationType = 'purchases' | 'inventory' | 'cash-register' | 'daily-closing';
 interface Page<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number; }
@@ -29,7 +30,7 @@ interface Closing { uuid: string; businessDate: string; closedAt: string; notes?
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -200,7 +201,7 @@ export class OperationsPageComponent implements OnInit {
     return this.fb.group({
       productId: [null as number | null],
       quantity: [1, [Validators.required, Validators.min(0.001)]],
-      purchasePrice: [0, [Validators.required, Validators.min(0)]],
+      purchasePrice: [null as number | null, [Validators.min(0)]],
       discountAmount: [0, [Validators.required, Validators.min(0)]],
       taxPercent: [0, [Validators.required, Validators.min(0), Validators.max(100)]]
     });
@@ -210,7 +211,7 @@ export class OperationsPageComponent implements OnInit {
   }
   removePurchaseLine(i: number): void {
     if (this.purchaseLines.length <= 10) {
-      this.purchaseLines.at(i).reset({ productId: null, quantity: 1, purchasePrice: 0, discountAmount: 0, taxPercent: 0 });
+      this.purchaseLines.at(i).reset({ productId: null, quantity: 1, purchasePrice: null, discountAmount: 0, taxPercent: 0 });
       return;
     }
     this.purchaseLines.removeAt(i);
@@ -308,15 +309,52 @@ export class OperationsPageComponent implements OnInit {
     return { subtotal, discount, taxable, tax, grandTotal: taxable + tax };
   }
   createPurchase(): void {
-    if (this.purchaseForm.invalid || this.saving()) { this.purchaseForm.markAllAsTouched(); return; }
+    if (this.saving()) return;
+    if (this.purchaseForm.controls.supplierId.invalid) this.purchaseForm.controls.supplierId.markAsTouched();
+    if (this.purchaseForm.controls.supplierInvoiceNo.invalid) this.purchaseForm.controls.supplierInvoiceNo.markAsTouched();
+    if (this.purchaseForm.controls.purchaseDate.invalid) this.purchaseForm.controls.purchaseDate.markAsTouched();
+    const touchedHeaderInvalid = this.purchaseForm.controls.supplierId.invalid
+      || this.purchaseForm.controls.supplierInvoiceNo.invalid
+      || this.purchaseForm.controls.purchaseDate.invalid;
     const v = this.purchaseForm.getRawValue();
     const selectedLines = (v.products ?? []).filter(p => p.productId != null);
+    let hasStartedLine = false;
+    for (const control of this.purchaseLines.controls) {
+      const line = control as FormGroup;
+      const productControl = line.get('productId');
+      const priceControl = line.get('purchasePrice');
+      const quantityControl = line.get('quantity');
+      const discountControl = line.get('discountAmount');
+      const taxControl = line.get('taxPercent');
+
+      if (productControl?.touched || productControl?.dirty) {
+        if (productControl.value == null) productControl.markAsTouched();
+        hasStartedLine = true;
+      }
+      if (productControl?.value != null) {
+        hasStartedLine = true;
+        if (priceControl?.value == null) priceControl?.markAsTouched();
+      }
+      if (priceControl?.touched || priceControl?.dirty) {
+        if (priceControl.value == null) priceControl.markAsTouched();
+      }
+      if (quantityControl?.touched || quantityControl?.dirty) {
+        if (quantityControl.invalid) quantityControl.markAsTouched();
+      }
+      if (discountControl?.touched && discountControl.invalid) discountControl.markAsTouched();
+      if (taxControl?.touched && taxControl.invalid) taxControl.markAsTouched();
+    }
+    if (!selectedLines.length && !hasStartedLine && this.purchaseLines.controls.length) {
+      const firstLine = this.purchaseLines.at(0) as FormGroup;
+      firstLine.get('productId')?.markAsTouched();
+    }
+    if (touchedHeaderInvalid) return;
     if (!selectedLines.length) {
       this.toast.error('Select at least one product before saving the purchase.');
       return;
     }
     const invalidLine = selectedLines.find(p => !Number.isFinite(Number(p.quantity)) || Number(p.quantity) <= 0 ||
-      !Number.isFinite(Number(p.purchasePrice)) || Number(p.purchasePrice) < 0 ||
+      p.purchasePrice == null || !Number.isFinite(Number(p.purchasePrice)) || Number(p.purchasePrice) < 0 ||
       !Number.isFinite(Number(p.discountAmount)) || Number(p.discountAmount) < 0 ||
       !Number.isFinite(Number(p.taxPercent)) || Number(p.taxPercent) < 0 || Number(p.taxPercent) > 100);
     if (invalidLine) {

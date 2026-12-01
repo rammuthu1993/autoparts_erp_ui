@@ -13,12 +13,17 @@
         <input [ngModel]="vm.creditPurchaseSearch()" (ngModelChange)="vm.creditPurchaseSearch.set($event); vm.loadEligiblePurchasesForCredit(credit)" placeholder="Search purchase number or invoice">
       </label>
       <label>Target purchase *
-        <select [ngModel]="vm.creditTargetPurchaseUuid()" (ngModelChange)="vm.creditTargetPurchaseUuid.set($event)">
-          <option value="">Select target purchase</option>
-          @for (p of vm.eligibleCreditPurchases(); track p.uuid) {
-            <option [value]="p.uuid">{{ p.purchaseNumber }} · Inv {{ p.supplierInvoiceNo }} · Total {{ p.grandTotal | currency:'INR' }}</option>
-          }
-        </select>
+        <app-searchable-select
+          [ngModel]="vm.creditTargetPurchaseUuid()"
+          (ngModelChange)="vm.creditTargetPurchaseUuid.set($event)"
+          [options]="vm.eligibleCreditPurchases()"
+          placeholder="Search target purchase"
+          emptyText="No eligible received purchases"
+          [valueFn]="vm.eligiblePurchaseValue"
+          [displayFn]="vm.eligiblePurchaseDisplay"
+          [detailFn]="vm.eligiblePurchaseDetail"
+          [metaFn]="vm.eligiblePurchaseMeta"
+        />
         @if (!vm.eligibleCreditPurchases().length) {
           <small class="muted">No eligible received purchases with outstanding balance found for this supplier.</small>
         }

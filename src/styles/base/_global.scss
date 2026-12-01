@@ -9,6 +9,54 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+input,
+select,
+textarea {
+  transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #a1abb9;
+}
+
+/* Shared touched-field validation presentation */
+input.ng-invalid.ng-touched,
+select.ng-invalid.ng-touched,
+textarea.ng-invalid.ng-touched,
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'],
+.form-field input.invalid,
+.form-field select.invalid,
+.form-field textarea.invalid,
+td input.invalid,
+td select.invalid,
+td textarea.invalid {
+  border-color: #dc2626 !important;
+  background-color: #fffafa;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.08);
+}
+
+.field-error,
+.validation-row,
+.error-text,
+.invalid-feedback,
+.error-message,
+.alert.error {
+  color: #b91c1c !important;
+}
+
+.field-error,
+.invalid-feedback,
+.error-text {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+
 .app-surface {
   min-height: 100vh;
   background: $background;

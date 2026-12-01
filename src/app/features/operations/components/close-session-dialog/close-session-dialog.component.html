@@ -18,7 +18,7 @@
         <p class="field-error">Expected cash is negative because cash-out movements (cash purchases/refunds/expenses) exceed opening balance + cash-in. If cash was added from safe/bank, record a manual Cash IN movement first, or enter actual cash (≥ ₹0.00) with a difference explanation.</p>
       }
     }
-    <form [formGroup]="vm.closingForm" (ngSubmit)="vm.confirmCloseSession()" class="form-grid">
+    <form [formGroup]="vm.closingForm" (ngSubmit)="vm.confirmCloseSession()" class="form-grid" appFormValidation>
       <label class="wide-field checkbox-inline">
         <input type="checkbox" formControlName="useDenominations">
         <span>Count using Indian currency denominations (₹500 – ₹10 &amp; Coins)</span>

@@ -14,7 +14,7 @@
         <strong [class.warn]="vm.reconcileDifference() !== 0">{{ vm.reconcileDifference() }} {{ stock.unit }}</strong>
       </div>
     </div>
-    <form [formGroup]="vm.reconcileForm" (ngSubmit)="vm.submitReconcile()" class="form-grid">
+    <form [formGroup]="vm.reconcileForm" (ngSubmit)="vm.submitReconcile()" class="form-grid" appFormValidation>
       <label>Physical counted quantity *
         <input type="number" min="0" step="0.001" formControlName="physicalQuantity">
         @if ((vm.reconcileForm.controls.physicalQuantity.dirty || vm.reconcileForm.controls.physicalQuantity.touched) && vm.reconcileForm.controls.physicalQuantity.invalid) {

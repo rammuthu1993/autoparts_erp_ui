@@ -7,6 +7,7 @@ import { debounceTime, distinctUntilChanged, finalize, Subject } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 
 type TaxTab = 'rates' | 'products' | 'bulk';
 type PeriodStatusFilter = 'ALL' | 'CURRENT' | 'UPCOMING' | 'EXPIRED' | 'INACTIVE';
@@ -92,7 +93,7 @@ export interface BulkAssignResponse {
 @Component({
   selector: 'app-tax-setup',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, AppFormValidationDirective],
   templateUrl: './tax-setup.component.html',
   styleUrl: './tax-setup.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

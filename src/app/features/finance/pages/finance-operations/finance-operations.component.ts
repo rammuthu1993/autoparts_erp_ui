@@ -7,6 +7,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { AppSearchableSelectComponent } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
 import { catchError, finalize, of } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
@@ -17,7 +18,7 @@ type Section = 'sales-returns' | 'purchase-returns' | 'expenses' | 'ledgers';
 @Component({
   selector: 'app-finance-operations',
   standalone: true,
-  imports: [CommonModule, FormsModule, SalesReturnDetailDialogComponent, SalesReturnDialogComponent, PurchaseReturnDetailDialogComponent, SupplierCreditDialogComponent],
+  imports: [CommonModule, FormsModule, SalesReturnDetailDialogComponent, SalesReturnDialogComponent, PurchaseReturnDetailDialogComponent, SupplierCreditDialogComponent, AppSearchableSelectComponent],
   templateUrl: './finance-operations.component.html',
   styleUrl: './finance-operations.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -43,6 +44,18 @@ export class FinanceOperationsComponent {
   readonly ledgerPartyUuid=signal('');
   readonly customers=signal<any[]>([]); readonly suppliers=signal<any[]>([]);
   readonly paymentMethods=['CASH','UPI','CARD','BANK'];
+  readonly saleValue = (sale: any) => sale?.uuid ?? '';
+  readonly saleDisplay = (sale: any) => sale?.invoiceNumber || 'Unknown invoice';
+  readonly saleDetail = (sale: any) => sale?.customerName || 'Walk-in customer';
+  readonly saleMeta = (sale: any) => `₹${Number(sale?.grandTotal ?? 0).toLocaleString('en-IN')}`;
+  readonly purchaseValue = (purchase: any) => purchase?.uuid ?? '';
+  readonly purchaseDisplay = (purchase: any) => purchase?.purchaseNumber || purchase?.supplierInvoiceNo || 'Unknown purchase';
+  readonly purchaseDetail = (purchase: any) => purchase?.supplierName || '';
+  readonly purchaseMeta = (purchase: any) => `₹${Number(purchase?.grandTotal ?? 0).toLocaleString('en-IN')}`;
+  readonly eligiblePurchaseValue = (purchase: any) => purchase?.uuid ?? '';
+  readonly eligiblePurchaseDisplay = (purchase: any) => purchase?.purchaseNumber || 'Unknown purchase';
+  readonly eligiblePurchaseDetail = (purchase: any) => purchase?.supplierInvoiceNo ? `Invoice ${purchase.supplierInvoiceNo}` : '';
+  readonly eligiblePurchaseMeta = (purchase: any) => `₹${Number(purchase?.grandTotal ?? 0).toLocaleString('en-IN')}`;
   readonly canRefundSales=()=>this.auth.hasPermission('SALES_RETURNS.REFUND');
   readonly canCancelExpense=()=>this.auth.hasPermission('EXPENSES.CANCEL');
   readonly canCreateExpense=()=>this.auth.hasPermission('EXPENSES.CREATE');

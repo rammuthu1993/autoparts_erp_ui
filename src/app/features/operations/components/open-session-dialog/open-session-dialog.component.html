@@ -7,7 +7,7 @@
       </div>
       <button class="close" type="button" (click)="vm.showOpenSession.set(false)">×</button>
     </header>
-    <form [formGroup]="vm.openingForm" (ngSubmit)="vm.confirmOpenSession()" class="form-grid">
+    <form [formGroup]="vm.openingForm" (ngSubmit)="vm.confirmOpenSession()" class="form-grid" appFormValidation>
       <label class="wide-field">Opening cash balance (₹) *
         <input type="number" min="0" step="0.01" formControlName="openingBalance">
         @if (vm.openingForm.controls.openingBalance.invalid && (vm.openingForm.controls.openingBalance.dirty || vm.openingForm.controls.openingBalance.touched)) {

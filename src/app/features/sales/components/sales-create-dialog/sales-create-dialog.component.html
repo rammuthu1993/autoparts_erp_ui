@@ -8,18 +8,21 @@
       </div>
       <button class="close-button" type="button" (click)="vm.closeCreate()">×</button>
     </header>
-    <form [formGroup]="vm.form" (ngSubmit)="vm.createSale(false)">
+    <form [formGroup]="vm.form" (ngSubmit)="vm.createSale(false)" appFormValidation>
       <div class="form-grid">
         <label class="form-field"><span>Sale date *</span><input type="date" formControlName="saleDate">
           @if(vm.fieldError(vm.form.controls.saleDate); as error) { <small class="field-error">{{ error }}</small> }</label>
         <label class="form-field"><span>Customer</span>
-          <select formControlName="customerUuid">
-            <option value="">Walk-in customer</option>
-            @for(customer of vm.customers(); track customer.uuid) {
-            <option [value]="customer.uuid">{{ customer.customerName }} · {{ customer.phone || customer.customerCode }}
-            </option>
-            }
-          </select>
+          <app-searchable-select
+            formControlName="customerUuid"
+            placeholder="Walk-in or search customer"
+            emptyText="No matching customers"
+            [options]="vm.customers()"
+            [valueFn]="customerValue"
+            [displayFn]="customerDisplay"
+            [detailFn]="customerDetail"
+            [metaFn]="customerMeta"
+          />
         </label>
         <label class="form-field"><span>Supply type *</span>
           <select formControlName="supplyType">
@@ -40,13 +43,18 @@
         @for(line of vm.productLines.controls; track $index; let i = $index) {
         <div class="product-line" [formGroupName]="i">
           <label class="form-field product-select"><span>Product *</span>
-            <select formControlName="productUuid" (change)="vm.onProductSelected(i)">
-              <option value="">Select product</option>
-              @for(product of vm.products(); track product.uuid) {
-              <option [value]="product.uuid">{{ product.productCode }} · {{ product.partNo }} · {{ product.name }} · GST {{ product.gstRate ?? 'N/A' }}%
-              </option>
-              }
-            </select>
+            <app-searchable-select
+              formControlName="productUuid"
+              placeholder="Search name, code or part no."
+              emptyText="No matching products"
+              [options]="vm.products()"
+              [valueFn]="productValue"
+              [displayFn]="productDisplay"
+              [detailFn]="productDetail"
+              [metaFn]="productMeta"
+              (selectionChange)="vm.onProductSelected(i)"
+            />
+            <app-validation-message [control]="line.get('productUuid')" label="Product" requiredMessage="Product is required." />
           </label>
           <label class="form-field"><span>Qty *</span><input type="number" min="0.001" step="0.001"
               formControlName="quantity" (input)="vm.validateSaleLine(i)">

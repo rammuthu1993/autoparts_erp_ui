@@ -9,7 +9,7 @@
       </div>
       <button class="close-button" type="button" (click)="vm.closePayment()">×</button>
     </header>
-    <form [formGroup]="vm.paymentForm" (ngSubmit)="vm.recordPayment()">
+    <form [formGroup]="vm.paymentForm" (ngSubmit)="vm.recordPayment()" appFormValidation>
       <div class="form-grid">
         <label class="form-field"><span>Payment method *</span><select formControlName="paymentMethod">
             @for(method of vm.paymentMethods; track method) { <option [value]="method">{{ method }}</option> }

@@ -31,7 +31,7 @@
         </div>
       }
 
-      <form [formGroup]="vm.form" (ngSubmit)="vm.save()">
+      <form [formGroup]="vm.form" (ngSubmit)="vm.save()" appFormValidation>
         <div class="form-grid">
           @for(field of vm.fields(); track field.key) {
             @if((field.key !== 'taxRateUuid' && field.key !== 'hsnCode') || !vm.editingUuid()) {

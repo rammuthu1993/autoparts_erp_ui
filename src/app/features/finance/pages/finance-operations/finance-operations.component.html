@@ -5,12 +5,17 @@
     <article class="panel">
       <h2>Create customer return</h2>
       <label>Original sale / invoice
-        <select #saleSelect (change)="selectSale(saleSelect.value)">
-          <option value="">Select invoice</option>
-          @for (s of sales(); track s.uuid) {
-            <option [value]="s.uuid">{{s.invoiceNumber}} · {{s.customerName}} · {{s.grandTotal | currency:'INR'}}</option>
-          }
-        </select>
+        <app-searchable-select
+          [ngModel]="selectedSale()?.uuid || ''"
+          (ngModelChange)="selectSale($event)"
+          [options]="sales()"
+          placeholder="Search invoice, customer or amount"
+          emptyText="No matching sales"
+          [valueFn]="saleValue"
+          [displayFn]="saleDisplay"
+          [detailFn]="saleDetail"
+          [metaFn]="saleMeta"
+        />
       </label>
 
       @if (selectedSale(); as sale) {
@@ -74,12 +79,17 @@
     <article class="panel">
       <h2>Create supplier return</h2>
       <label>Original purchase
-        <select #purchaseSelect (change)="selectPurchase(purchaseSelect.value)">
-          <option value="">Select purchase</option>
-          @for (p of purchases(); track p.uuid) {
-            <option [value]="p.uuid">{{p.purchaseNumber}} · {{p.supplierName}} · {{p.grandTotal | currency:'INR'}}</option>
-          }
-        </select>
+        <app-searchable-select
+          [ngModel]="selectedPurchase()?.uuid || ''"
+          (ngModelChange)="selectPurchase($event)"
+          [options]="purchases()"
+          placeholder="Search purchase, supplier or invoice"
+          emptyText="No matching purchases"
+          [valueFn]="purchaseValue"
+          [displayFn]="purchaseDisplay"
+          [detailFn]="purchaseDetail"
+          [metaFn]="purchaseMeta"
+        />
       </label>
       @if (selectedPurchase(); as purchase) {
         <div class="table-wrap">

@@ -7,20 +7,24 @@
       </div>
       @if (!vm.purchaseEntryPage()) { <button class="close" type="button" (click)="vm.closePurchaseForm()">×</button> }
     </header>
-    <form [formGroup]="vm.purchaseForm" (ngSubmit)="vm.createPurchase()">
+    <form [formGroup]="vm.purchaseForm" (ngSubmit)="vm.createPurchase()" appFormValidation>
       <div class="form-grid">
         <label>Supplier *
-          <select formControlName="supplierId">
-            <option [ngValue]="null">Select supplier</option>
-            @for(s of vm.suppliers(); track s.id) { <option [ngValue]="s.id">{{ s.supplierName }}</option> }
-          </select>
-          @if (vm.purchaseForm.controls.supplierId.touched && vm.purchaseForm.controls.supplierId.invalid) {
+          <app-searchable-select
+            formControlName="supplierId"
+            placeholder="Search supplier"
+            emptyText="No matching suppliers"
+            [options]="vm.suppliers()"
+            [valueFn]="supplierValue"
+            [displayFn]="supplierDisplay"
+          />
+          @if (vm.purchaseForm.controls.supplierId.touched && vm.purchaseForm.controls.supplierId.hasError('required')) {
             <small class="field-error">Supplier is required.</small>
           }
         </label>
         <label>Supplier invoice no. *
           <input formControlName="supplierInvoiceNo" maxlength="100">
-          @if ((vm.purchaseForm.controls.supplierInvoiceNo.dirty || vm.purchaseForm.controls.supplierInvoiceNo.touched) && vm.purchaseForm.controls.supplierInvoiceNo.invalid) {
+          @if (vm.purchaseForm.controls.supplierInvoiceNo.touched && vm.purchaseForm.controls.supplierInvoiceNo.hasError('required')) {
             <small class="field-error">Supplier invoice number is required.</small>
           }
         </label>
@@ -39,17 +43,45 @@
         @for(line of vm.purchaseLines.controls; let i = $index; track i) {
           <div class="purchase-line" [formGroupName]="i">
             <label class="product-select">Product *
-              <select formControlName="productId" (change)="vm.onPurchaseProductSelected(i)">
-                <option [ngValue]="null">Select product</option>
-                @for(p of vm.products(); track p.id) {
-                  <option [ngValue]="p.id">{{ p.productCode }} · {{ p.name }} (Stock: {{ p.qty ?? 0 }} {{ p.unit }})</option>
-                }
-              </select>
+              <app-searchable-select
+                formControlName="productId"
+                placeholder="Search name, code or part no."
+                emptyText="No matching products"
+                [options]="vm.products()"
+                [valueFn]="purchaseProductValue"
+                [displayFn]="purchaseProductDisplay"
+                [detailFn]="purchaseProductDetail"
+                [metaFn]="purchaseProductMeta"
+                (selectionChange)="vm.onPurchaseProductSelected(i)"
+              />
+              @if (line.get('productId')?.touched && line.get('productId')?.value == null) {
+                <small class="field-error">Product is required.</small>
+              }
             </label>
-            <label>Qty *<input type="number" min="0.001" step="0.001" formControlName="quantity"></label>
-            <label>Unit cost *<input type="number" min="0" step="0.01" formControlName="purchasePrice"></label>
-            <label>Discount<input type="number" min="0" step="0.01" formControlName="discountAmount"></label>
-            <label>GST %<input type="number" min="0" max="100" step="0.01" formControlName="taxPercent"></label>
+            <label>Qty *
+              <input type="number" min="0.001" step="0.001" formControlName="quantity">
+              @if (line.get('quantity')?.touched && line.get('quantity')?.invalid) {
+                <small class="field-error">
+                  @if (line.get('quantity')?.hasError('required')) { Quantity is required. }
+                  @else if (line.get('quantity')?.hasError('min')) { Quantity must be greater than zero. }
+                </small>
+              }
+            </label>
+            <label>Unit cost *
+              <input type="number" min="0" step="0.01" formControlName="purchasePrice">
+              @if (line.get('purchasePrice')?.touched && (line.get('purchasePrice')?.value == null || line.get('purchasePrice')?.invalid)) {
+                <small class="field-error">
+                  @if (line.get('purchasePrice')?.value == null) { Unit cost is required. }
+                  @else if (line.get('purchasePrice')?.hasError('min')) { Unit cost cannot be negative. }
+                </small>
+              }
+            </label>
+            <label>Discount
+              <input type="number" min="0" step="0.01" formControlName="discountAmount">
+            </label>
+            <label>GST %
+              <input type="number" min="0" max="100" step="0.01" formControlName="taxPercent">
+            </label>
             <button type="button" class="remove" (click)="vm.removePurchaseLine(i)" [disabled]="vm.purchaseLines.length===1">×</button>
           </div>
         }
@@ -65,7 +97,7 @@
       }
       <footer>
         <button type="button" class="secondary" (click)="vm.closePurchaseForm()">Cancel</button>
-        <button type="submit" class="primary" [disabled]="vm.saving() || vm.purchaseForm.invalid">
+        <button type="submit" class="primary" [disabled]="vm.saving()">
           {{ vm.saving() ? 'Saving…' : (vm.editingPurchaseUuid() ? 'Update draft' : 'Create draft') }}
         </button>
       </footer>

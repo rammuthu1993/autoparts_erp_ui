@@ -81,6 +81,20 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
 
   const mockSalesService = {
     list: vi.fn().mockReturnValue(of({ content: [issuedSale], page: 0, size: 20, totalElements: 1, totalPages: 1, first: true, last: true })),
+    summary: vi.fn().mockReturnValue(of({
+      totalInvoices: 1,
+      draftCount: 0,
+      completedCount: 1,
+      cancelledCount: 0,
+      unpaidCount: 0,
+      partiallyPaidCount: 1,
+      paidCount: 0,
+      totalSalesAmount: 1000,
+      totalCollectedAmount: 400,
+      outstandingReceivables: 600,
+      totalReturnedAmount: 0,
+      totalRefundedAmount: 0
+    })),
     statusOptions: vi.fn().mockReturnValue(of([{ code: 'COMPLETED', label: 'Issued', sortOrder: 20 }, { code: 'CANCELLED', label: 'Cancelled', sortOrder: 30 }])),
     paymentStatusOptions: vi.fn().mockReturnValue(of([{ code: 'PARTIALLY_PAID', label: 'Partially Paid', sortOrder: 20 }])),
     products: vi.fn().mockReturnValue(of({ content: [], page: 0, size: 200, totalElements: 0, totalPages: 0, first: true, last: true })),

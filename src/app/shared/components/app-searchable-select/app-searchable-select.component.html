@@ -1,0 +1,44 @@
+<div class="searchable-select" [class.disabled]="disabled" [class.open]="open">
+  <input
+    #searchInput
+    type="text"
+    [value]="searchText"
+    [placeholder]="placeholder"
+    [disabled]="disabled"
+    autocomplete="off"
+    role="combobox"
+    aria-autocomplete="list"
+    [attr.aria-expanded]="open"
+    (input)="onInput($any($event.target).value)"
+    (focus)="onFocus()"
+    (blur)="onTouchedInput()"
+    (keydown)="onKeydown($event)"
+  />
+  @if (searchText && !disabled) {
+    <button class="clear-button" type="button" aria-label="Clear selection" (click)="clear($event)">×</button>
+  }
+  @if (open) {
+    <div class="suggestions" role="listbox">
+      @if (loading) {
+        <div class="suggestion-state">Loading options…</div>
+      } @else if (filteredOptions.length) {
+        @for (option of filteredOptions; track valueFn(option); let i = $index) {
+          <button
+            type="button"
+            role="option"
+            [attr.aria-selected]="activeIndex === i"
+            [class.active]="activeIndex === i"
+            (mouseenter)="activeIndex = i"
+            (mousedown)="selectOption(option)"
+          >
+            <span class="suggestion-main">{{ displayFn(option) }}</span>
+            @if (detailFn(option)) { <span class="suggestion-detail">{{ detailFn(option) }}</span> }
+            @if (metaFn(option)) { <span class="suggestion-meta">{{ metaFn(option) }}</span> }
+          </button>
+        }
+      } @else {
+        <div class="suggestion-state">{{ emptyText }}</div>
+      }
+    </div>
+  }
+</div>

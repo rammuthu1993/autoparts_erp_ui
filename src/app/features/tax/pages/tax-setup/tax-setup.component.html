@@ -355,7 +355,7 @@
         </table>
       </div>
 
-      <form class="bulk-form" [formGroup]="bulkFormGroup" (ngSubmit)="submitBulkAssign()">
+      <form class="bulk-form" [formGroup]="bulkFormGroup" (ngSubmit)="submitBulkAssign()" appFormValidation>
         <div class="form-grid">
           <label>GST rate *
             <select formControlName="taxRateUuid">
@@ -423,7 +423,7 @@
             <div><h2>Administer GST rate</h2><p>Tax percentages are immutable after creation.</p></div>
             <button class="icon-close" type="button" (click)="closeRateForm()">×</button>
           </div>
-          <form [formGroup]="statusFormGroup" (ngSubmit)="saveRateStatus()">
+          <form [formGroup]="statusFormGroup" (ngSubmit)="saveRateStatus()" appFormValidation>
             <label>Tax name *<input maxlength="50" formControlName="taxName"></label>
             <label class="toggle"><input type="checkbox" formControlName="active"> Active (new/future mappings only; historical lookups remain intact)</label>
             <label>Change reason<input maxlength="500" formControlName="changeReason" placeholder="Reason for rename or deactivation"></label>
@@ -446,7 +446,7 @@
               <strong>Existing period:</strong> {{ sup.taxName }} ({{ sup.gstRate }}%) from {{ sup.effectiveFrom | date:'dd MMM yyyy' }} to {{ sup.effectiveTo ? (sup.effectiveTo | date:'dd MMM yyyy') : 'Open-ended' }}
             </div>
           }
-          <form [formGroup]="rateFormGroup" (ngSubmit)="saveRate()">
+          <form [formGroup]="rateFormGroup" (ngSubmit)="saveRate()" appFormValidation>
             <div class="form-grid">
               <label class="wide">Tax name *<input maxlength="50" formControlName="taxName" placeholder="e.g. GST 18%"></label>
               <label>GST rate (%) *<input type="number" min="0" max="100" step="0.01" formControlName="gstRate" (input)="autoSplitGst($any($event.target).value)"></label>
@@ -487,7 +487,7 @@
           </div>
           <button class="icon-close" type="button" (click)="closingRate.set(null); closingMapping.set(null)">×</button>
         </div>
-        <form [formGroup]="closeFormGroup" (ngSubmit)="closingRate() ? confirmCloseRate() : confirmCloseMapping()">
+        <form [formGroup]="closeFormGroup" (ngSubmit)="closingRate() ? confirmCloseRate() : confirmCloseMapping()" appFormValidation>
           <label>Effective to (exclusive) *<input type="date" formControlName="effectiveTo"></label>
           <label>Reason *<input maxlength="500" formControlName="changeReason" placeholder="Explain why this period is being closed"></label>
           <div class="modal-actions">
@@ -517,7 +517,7 @@
           </div>
         }
 
-        <form [formGroup]="mappingFormGroup" (ngSubmit)="saveMapping()">
+        <form [formGroup]="mappingFormGroup" (ngSubmit)="saveMapping()" appFormValidation>
           <div class="form-grid">
             <label>Effective from *
               <input type="date" formControlName="effectiveFrom" (change)="onMappingEffectiveFromChange($any($event.target).value)">

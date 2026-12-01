@@ -61,7 +61,7 @@
         @if (vm.paymentForm.controls.paymentMethod.value === 'CASH' && !vm.myActiveCashSession()) {
           <p class="field-error">No active cash register session is open for your user. Open a cash session before recording a CASH payment.</p>
         }
-        <form [formGroup]="vm.paymentForm" (ngSubmit)="vm.recordPurchasePayment()" class="form-grid payment-form">
+        <form [formGroup]="vm.paymentForm" (ngSubmit)="vm.recordPurchasePayment()" class="form-grid payment-form" appFormValidation>
           <label>Payment method
             <select formControlName="paymentMethod">
               <option>CASH</option>

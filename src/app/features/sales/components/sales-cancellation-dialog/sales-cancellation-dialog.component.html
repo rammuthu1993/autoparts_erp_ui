@@ -67,7 +67,7 @@
       <div><span>Tax reversed</span><strong>{{ vm.money(preview.totalTaxReversed) }}</strong></div>
     </div>
 
-    <form class="modal-form" [formGroup]="vm.cancelForm" (ngSubmit)="vm.submitCancelIssued()">
+    <form class="modal-form" [formGroup]="vm.cancelForm" (ngSubmit)="vm.submitCancelIssued()" appFormValidation>
       <div class="form-grid">
         <label class="form-field full-width">
           <span>Cancellation reason *</span>
