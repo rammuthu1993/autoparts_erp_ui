@@ -76,6 +76,12 @@ export const routes: Routes = [
       { path: 'ai-assistant', canActivate: [permissionGuard], data: { permissions: ['AI_ASSISTANT.USE'] },
         loadComponent: () => import('./features/ai-assistant/pages/ai-assistant/ai-assistant.component').then(m => m.AiAssistantComponent) },
 
+      { path: 'admin/ai-evaluation', canActivate: [permissionGuard], data: { permissions: ['USERS.VIEW', 'AI_ASSISTANT.USE'] },
+        loadComponent: () => import('./features/ai-evaluation/pages/ai-evaluation/ai-evaluation.component').then(m => m.AiEvaluationComponent) },
+
+      { path: 'admin/ai-monitoring', canActivate: [permissionGuard], data: { permissions: ['USERS.VIEW', 'AI_ASSISTANT.USE'] },
+        loadComponent: () => import('./features/ai-monitoring/pages/ai-monitoring/ai-monitoring.component').then(m => m.AiMonitoringComponent) },
+
       { path: 'access-denied', loadComponent: () => import('./shared/pages/access-denied/access-denied.component').then(m => m.AccessDeniedComponent) },
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' }
     ]

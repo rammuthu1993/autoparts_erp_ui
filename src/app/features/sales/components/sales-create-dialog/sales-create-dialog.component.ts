@@ -15,7 +15,7 @@ import { AppValidationMessageComponent } from '../../../../shared/components/app
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, AppSearchableSelectComponent, AppFormValidationDirective, AppValidationMessageComponent],
   templateUrl: './sales-create-dialog.component.html',
-  styleUrl: '../../pages/sales-page/sales-page.component.scss',
+  styleUrls: ['../../pages/sales-page/sales-page.component.scss', './sales-create-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SalesCreateDialogComponent {
@@ -25,6 +25,11 @@ export class SalesCreateDialogComponent {
   readonly customerDisplay = (customer: any) => customer?.customerName || 'Walk-in customer';
   readonly customerDetail = (customer: any) => [customer?.customerCode, customer?.phone].filter(Boolean).join(' · ');
   readonly customerMeta = () => '';
+  readonly walkInCustomerOption = { uuid: '', customerName: 'Walk-in customer', customerCode: 'WALK-IN', phone: '' };
+
+  customerOptions(): any[] {
+    return [this.walkInCustomerOption, ...(this.vm.customers() ?? [])];
+  }
 
   readonly productValue = (product: any) => product?.uuid ?? null;
   readonly productDisplay = (product: any) => product?.name || '';

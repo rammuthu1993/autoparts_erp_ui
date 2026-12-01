@@ -20,6 +20,7 @@ type TrendMetric =
   | 'supplierPayments'
   | 'expenses'
   | 'netCashflow';
+type DatePreset = 'TODAY' | '7D' | '30D' | '90D' | 'WEEK' | 'MONTH' | 'YEAR' | 'CUSTOM';
 type ReportTab = 'overview' | 'inventory' | 'customers' | 'suppliers' | 'targets' | 'quality' | 'reconciliation' | 'scenario';
 @Component({ selector: 'app-reports-page', standalone: true, imports: [CommonModule, FormsModule, CurrencyPipe, DatePipe, DecimalPipe, SkeletonComponent], templateUrl: './reports-page.component.html', styleUrl: './reports-page.component.scss', changeDetection: ChangeDetectionStrategy.OnPush })
 export class ReportsPageComponent {
@@ -34,7 +35,17 @@ export class ReportsPageComponent {
   readonly trendLoading = signal(false);
   readonly trendError = signal<string | null>(null);
   private trendRequestSequence = 0;
-  readonly trendGroupBy = signal<'DAY'|'WEEK'|'MONTH'|'YEAR'>('DAY');
+  readonly trendGroupBy = signal<'DAY'|'WEEK'|'MONTH'|'YEAR'>('MONTH');
+  readonly activePreset = signal<DatePreset>('MONTH');
+  readonly datePresets: { key: Exclude<DatePreset, 'CUSTOM'>; label: string }[] = [
+    { key: 'TODAY', label: 'Today' },
+    { key: '7D', label: '7 days' },
+    { key: '30D', label: '30 days' },
+    { key: '90D', label: '90 days' },
+    { key: 'WEEK', label: 'This week' },
+    { key: 'MONTH', label: 'This month' },
+    { key: 'YEAR', label: 'This year' }
+  ];
   readonly trendMetric = signal<TrendMetric>('salesRevenue');
   readonly trends = signal<any>(null);
   readonly trendMetrics: {key:TrendMetric;label:string}[] = [
@@ -61,8 +72,30 @@ export class ReportsPageComponent {
   private monthStart(): string { const d=new Date(); return this.localDate(new Date(d.getFullYear(),d.getMonth(),1)); }
   private localDate(d:Date):string { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
   setTab(tab:ReportTab):void { this.activeTab.set(tab); this.load(); }
-  setFrom(v:string):void { this.fromDate.set(v); }
-  setTo(v:string):void { this.toDate.set(v); }
+  setFrom(v:string):void { this.fromDate.set(v); this.activePreset.set('CUSTOM'); }
+  setTo(v:string):void { this.toDate.set(v); this.activePreset.set('CUSTOM'); }
+  setPreset(preset: Exclude<DatePreset, 'CUSTOM'>): void {
+    const end = new Date(`${this.today()}T00:00:00`);
+    const start = new Date(end);
+    switch (preset) {
+      case 'TODAY': break;
+      case '7D': start.setDate(start.getDate() - 6); break;
+      case '30D': start.setDate(start.getDate() - 29); break;
+      case '90D': start.setDate(start.getDate() - 89); break;
+      case 'WEEK': {
+        const day = start.getDay();
+        const diff = day === 0 ? 6 : day - 1;
+        start.setDate(start.getDate() - diff);
+        break;
+      }
+      case 'MONTH': start.setDate(1); break;
+      case 'YEAR': start.setMonth(0, 1); break;
+    }
+    this.activePreset.set(preset);
+    this.fromDate.set(this.localDate(start));
+    this.toDate.set(this.today());
+    this.load();
+  }
   applyDates():void { if(this.fromDate()>this.toDate()){this.toast.warning('From date must be before or equal to To date.');return;} this.load(); }
   private params():HttpParams { return new HttpParams().set('fromDate',this.fromDate()).set('toDate',this.toDate()); }
   load():void {
@@ -198,35 +231,363 @@ export class ReportsPageComponent {
 
   exportExcel(): void {
     const tab = this.activeTab();
-    const book = XLSX.utils.book_new();
-    const add = (name: string, rows: any[]) => {
-      if (rows?.length) XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows), name.slice(0, 31));
-    };
-    const flatten = (value: any): any[] => Array.isArray(value) ? value : [];
-    const data: any = ({ overview:this.overview(), inventory:this.inventory(), customers:this.customers(), suppliers:this.suppliers(), targets:this.targets(), quality:this.quality(), reconciliation:this.reconciliation(), scenario:this.scenario() } as any)[tab];
+    const data = this.activeReportData(tab);
     if (!data) { this.toast.warning('Load a report before exporting.'); return; }
-    if (tab === 'overview') {
-      const r=data;
-      add('Sales', [r.sales ?? {}]); add('Purchases', [r.purchases ?? {}]); add('Expenses', [r.expenses ?? {}]);
-    } else {
-      const rows = data.products ?? data.customers ?? data.suppliers ?? data.targets ?? data.issues ?? data.discrepancies;
-      if (Array.isArray(rows)) add(tab, rows);
-      else add(tab, [data]);
+
+    const book = XLSX.utils.book_new();
+    const sheets = this.buildExportSheets(tab, data);
+    for (const sheet of sheets) {
+      if (sheet.rows.length) {
+        this.appendFormattedSheet(book, sheet.name, sheet.rows);
+      }
     }
-    if (!book.SheetNames.length) add('Report', [data]);
+    if (!book.SheetNames.length) {
+      this.appendFormattedSheet(book, 'Report', [data]);
+    }
     XLSX.writeFile(book, `autoparts-${tab}-${this.fromDate()}-to-${this.toDate()}.xlsx`, { compression: true });
   }
 
   exportCsv(): void {
-    const tab=this.activeTab();
-    const data:any=({overview:this.overview(),inventory:this.inventory(),customers:this.customers(),suppliers:this.suppliers(),targets:this.targets(),quality:this.quality(),reconciliation:this.reconciliation(),scenario:this.scenario()} as any)[tab];
-    if(!data){this.toast.warning('Load a report before exporting.');return;}
-    let rows:any[]=[];
-    if(tab==='overview') rows=[{section:'Sales',...(data.sales??{})},{section:'Purchases',...(data.purchases??{})},{section:'Expenses',...(data.expenses??{})}];
-    else rows=data.products??data.customers??data.suppliers??data.targets??data.issues??data.discrepancies??[data];
-    const csv=XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows));
-    const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'});
-    const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`autoparts-${tab}-${this.fromDate()}-to-${this.toDate()}.csv`; a.click(); URL.revokeObjectURL(url);
+    const tab = this.activeTab();
+    const data = this.activeReportData(tab);
+    if (!data) { this.toast.warning('Load a report before exporting.'); return; }
+
+    const sheets = this.buildExportSheets(tab, data);
+    const primarySheet = tab === 'overview'
+      ? (sheets.find(s => s.name === 'Trend Series' && s.rows.length) ?? sheets[0])
+      : (sheets.find(s => s.name !== 'Summary' && s.rows.length) ?? sheets[0]);
+    const rows = primarySheet?.rows?.length ? primarySheet.rows : [data];
+
+    const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows));
+    const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `autoparts-${tab}-${this.fromDate()}-to-${this.toDate()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private activeReportData(tab: ReportTab): any {
+    return ({
+      overview: this.overview(),
+      inventory: this.inventory(),
+      customers: this.customers(),
+      suppliers: this.suppliers(),
+      targets: this.targets(),
+      quality: this.quality(),
+      reconciliation: this.reconciliation(),
+      scenario: this.scenario()
+    } as Record<ReportTab, any>)[tab];
+  }
+
+  private appendFormattedSheet(book: XLSX.WorkBook, name: string, rows: Record<string, any>[]): void {
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const headers = Object.keys(rows[0] ?? {});
+    worksheet['!cols'] = headers.map(header => {
+      const maxLen = rows.reduce((max, row) => {
+        const len = String(row[header] ?? '').length;
+        return Math.max(max, len);
+      }, header.length);
+      return { wch: Math.min(44, Math.max(12, maxLen + 2)) };
+    });
+    XLSX.utils.book_append_sheet(book, worksheet, name.slice(0, 31));
+  }
+
+  private roundExport(value: any, decimals = 2): number {
+    const num = Number(value ?? 0);
+    if (!Number.isFinite(num)) return 0;
+    const factor = 10 ** decimals;
+    return Math.round((num + Number.EPSILON) * factor) / factor;
+  }
+
+  buildExportSheets(tab: ReportTab, data: any): { name: string; rows: Record<string, any>[] }[] {
+    const generatedAt = new Date().toISOString();
+    const tabLabel = this.tabs.find(t => t.key === tab)?.label ?? tab;
+    const metaRows = (extra: Record<string, any>[] = []): Record<string, any>[] => [
+      { Section: 'Report', Metric: 'Report Name', Value: `Autoparts ERP — ${tabLabel}` },
+      { Section: 'Report', Metric: 'From Date', Value: this.fromDate() },
+      { Section: 'Report', Metric: 'To Date', Value: this.toDate() },
+      { Section: 'Report', Metric: 'Generated At', Value: generatedAt },
+      ...extra
+    ];
+
+    switch (tab) {
+      case 'overview': {
+        const sales = data.sales ?? {};
+        const purchases = data.purchases ?? {};
+        const expenses = data.expenses ?? {};
+        const netMovement = this.roundExport(
+          Number(sales.collectionTotal || 0) - Number(purchases.paymentTotal || 0) - Number(expenses.expenseTotal || 0)
+        );
+        const summaryRows = metaRows([
+          { Section: 'Sales', Metric: 'Completed Sales Total (INR)', Value: this.roundExport(sales.invoiceTotal) },
+          { Section: 'Sales', Metric: 'Invoice Count', Value: Number(sales.invoiceCount ?? 0) },
+          { Section: 'Sales', Metric: 'Collections Received (INR)', Value: this.roundExport(sales.collectionTotal) },
+          { Section: 'Sales', Metric: 'Outstanding Receivable (INR)', Value: this.roundExport(sales.invoiceOutstandingAmount) },
+          { Section: 'Sales', Metric: 'Credit-Marked Amount (INR)', Value: this.roundExport(sales.creditCollections) },
+          { Section: 'Purchases', Metric: 'Received Purchases Total (INR)', Value: this.roundExport(purchases.purchaseTotal) },
+          { Section: 'Purchases', Metric: 'Purchase Record Count', Value: Number(purchases.purchaseCount ?? 0) },
+          { Section: 'Purchases', Metric: 'Supplier Payments Made (INR)', Value: this.roundExport(purchases.paymentTotal) },
+          { Section: 'Expenses', Metric: 'Total Expenses (INR)', Value: this.roundExport(expenses.expenseTotal) },
+          { Section: 'Expenses', Metric: 'Expense Record Count', Value: Number(expenses.expenseCount ?? 0) },
+          { Section: 'Cashflow Proxy', Metric: 'Net Payment Movement (INR)', Value: netMovement }
+        ]);
+        const paymentChannels = this.donutSegments().map(seg => ({
+          'Payment Method': seg.label,
+          'Collected Amount (INR)': this.roundExport(seg.value),
+          'Share (%)': this.roundExport(seg.percent, 1)
+        }));
+        if (Number(sales.creditCollections || 0) > 0) {
+          paymentChannels.push({
+            'Payment Method': 'Credit / Uncollected',
+            'Collected Amount (INR)': this.roundExport(sales.creditCollections),
+            'Share (%)': 0
+          });
+        }
+        const purchaseSplit = [
+          { Channel: 'Cash Purchases', 'Amount (INR)': this.roundExport(purchases.cashPayments) },
+          { Channel: 'UPI Purchases', 'Amount (INR)': this.roundExport(purchases.upiPayments) },
+          { Channel: 'Card Purchases', 'Amount (INR)': this.roundExport(purchases.cardPayments) },
+          { Channel: 'Bank Purchases', 'Amount (INR)': this.roundExport(purchases.bankPayments) },
+          { Channel: 'Total Expenses', 'Amount (INR)': this.roundExport(expenses.expenseTotal) }
+        ];
+        const trendRows = (this.trends()?.points ?? []).map((p: any) => ({
+          'Period Start': p.periodStart,
+          'Sales Value (INR)': this.roundExport(p.salesRevenue),
+          'Invoice Count': Number(p.invoiceCount ?? 0),
+          'Avg Invoice Value (INR)': this.roundExport(p.averageInvoiceValue),
+          'Collections (INR)': this.roundExport(p.collections),
+          'Refunds (INR)': this.roundExport(p.refunds),
+          'Purchase Value (INR)': this.roundExport(p.purchaseValue),
+          'Purchase Count': Number(p.purchaseCount ?? 0),
+          'Supplier Payments (INR)': this.roundExport(p.supplierPayments),
+          'Expenses (INR)': this.roundExport(p.expenses),
+          'Net Payment Movement (INR)': this.roundExport(p.netCashflow)
+        }));
+        return [
+          { name: 'Executive Summary', rows: summaryRows },
+          { name: 'Trend Series', rows: trendRows },
+          { name: 'Collections By Method', rows: paymentChannels },
+          { name: 'Purchases & Expenses', rows: purchaseSplit }
+        ];
+      }
+      case 'inventory': {
+        const products = data.products ?? [];
+        const totalRevenue = products.reduce((sum: number, p: any) => sum + Number(p?.salesRevenue || 0), 0);
+        const totalUnitsSold = products.reduce((sum: number, p: any) => sum + Number(p?.unitsSold || 0), 0);
+        const totalOnHand = products.reduce((sum: number, p: any) => sum + Number(p?.onHandQuantity || 0), 0);
+        return [
+          {
+            name: 'Summary',
+            rows: metaRows([
+              { Section: 'Inventory', Metric: 'Products Analyzed', Value: products.length },
+              { Section: 'Inventory', Metric: 'Total On-Hand Qty', Value: this.roundExport(totalOnHand) },
+              { Section: 'Inventory', Metric: 'Total Units Sold', Value: this.roundExport(totalUnitsSold) },
+              { Section: 'Inventory', Metric: 'Total Sales Revenue (INR)', Value: this.roundExport(totalRevenue) },
+              { Section: 'Notice', Metric: 'Valuation Method', Value: data.valuationNotice || 'Based on recorded movement and sales' }
+            ])
+          },
+          {
+            name: 'Inventory Analytics',
+            rows: products.map((p: any) => ({
+              'Product Code': p.productCode ?? '',
+              'Product Name': p.productName ?? '',
+              'Category': p.category || 'Uncategorized',
+              'Unit': p.unit || 'units',
+              'On-Hand Qty': this.roundExport(p.onHandQuantity),
+              'Units Sold': this.roundExport(p.unitsSold),
+              'Sales Revenue (INR)': this.roundExport(p.salesRevenue),
+              'ABC Class': p.abcClass ?? 'UNCLASSIFIED',
+              'XYZ Class': p.xyzClass ?? 'UNCLASSIFIED',
+              'Movement Class': p.movementClass ?? '',
+              'Last Sale Date': p.lastSaleDate ?? ''
+            }))
+          },
+          {
+            name: 'ABC Distribution',
+            rows: this.classCounts(products, 'abcClass').map(x => ({ 'ABC Class': x.label, 'Product Count': x.count }))
+          },
+          {
+            name: 'XYZ Distribution',
+            rows: this.classCounts(products, 'xyzClass').map(x => ({ 'XYZ Class': x.label, 'Product Count': x.count }))
+          }
+        ];
+      }
+      case 'customers': {
+        const customers = data.customers ?? [];
+        const totalMonetary = customers.reduce((sum: number, c: any) => sum + Number(c?.monetaryValue || 0), 0);
+        const totalInvoices = customers.reduce((sum: number, c: any) => sum + Number(c?.purchaseFrequency || 0), 0);
+        return [
+          {
+            name: 'Summary',
+            rows: metaRows([
+              { Section: 'Customers', Metric: 'Customers Analyzed', Value: customers.length },
+              { Section: 'Customers', Metric: 'Total Completed Invoices', Value: totalInvoices },
+              { Section: 'Customers', Metric: 'Total Net Sales (INR)', Value: this.roundExport(totalMonetary) }
+            ])
+          },
+          {
+            name: 'Customer RFM',
+            rows: customers.map((c: any) => ({
+              'Customer Code': c.customerCode ?? '',
+              'Customer Name': c.customerName ?? '',
+              'Recency (Days)': c.recencyDays ?? '',
+              'Invoices': Number(c.purchaseFrequency ?? 0),
+              'Net Sales (INR)': this.roundExport(c.monetaryValue),
+              'Average Order (INR)': this.roundExport(c.averageOrderValue),
+              'R Score': c.recencyScore ?? '',
+              'F Score': c.frequencyScore ?? '',
+              'M Score': c.monetaryScore ?? '',
+              'Segment': c.segment || 'Unclassified',
+              'Cohort Month': c.cohortMonth ? String(c.cohortMonth).slice(0, 7) : ''
+            }))
+          },
+          {
+            name: 'Segment Breakdown',
+            rows: this.segmentCounts(customers).map(x => ({ 'RFM Segment': x.label, 'Customer Count': x.count }))
+          },
+          {
+            name: 'Recency Buckets',
+            rows: this.customerRecencyCounts(customers).map(x => ({ 'Recency Bucket': x.label, 'Customer Count': x.count }))
+          }
+        ];
+      }
+      case 'suppliers': {
+        const suppliers = data.suppliers ?? [];
+        const totalPurchase = suppliers.reduce((sum: number, s: any) => sum + Number(s?.purchaseTotal || 0), 0);
+        const totalReturned = suppliers.reduce((sum: number, s: any) => sum + Number(s?.returnedAmount || 0), 0);
+        return [
+          {
+            name: 'Summary',
+            rows: metaRows([
+              { Section: 'Suppliers', Metric: 'Suppliers Analyzed', Value: suppliers.length },
+              { Section: 'Suppliers', Metric: 'Total Purchase Value (INR)', Value: this.roundExport(totalPurchase) },
+              { Section: 'Suppliers', Metric: 'Total Returned Amount (INR)', Value: this.roundExport(totalReturned) }
+            ])
+          },
+          {
+            name: 'Supplier Performance',
+            rows: suppliers.map((s: any) => ({
+              'Supplier Name': s.supplierName ?? '',
+              'Received Orders': Number(s.receivedPurchaseCount ?? 0),
+              'Purchase Total (INR)': this.roundExport(s.purchaseTotal),
+              'Payment Coverage (%)': this.roundExport(s.paymentCoveragePercentage, 1),
+              'Avg Lead Time (Days)': this.roundExport(s.averageLeadTimeDays, 1),
+              'Returned Amount (INR)': this.roundExport(s.returnedAmount),
+              'Return Rate (%)': this.roundExport(s.returnRatePercentage, 1),
+              'Purchase Concentration (%)': this.roundExport(s.purchaseConcentrationPercentage, 1)
+            }))
+          }
+        ];
+      }
+      case 'targets': {
+        const targets = data.targets ?? [];
+        return [
+          {
+            name: 'Summary',
+            rows: metaRows([
+              { Section: 'Targets', Metric: 'Configured Targets', Value: targets.length },
+              { Section: 'Targets', Metric: 'Forecast Definition', Value: data.forecastDefinition ?? '' }
+            ])
+          },
+          {
+            name: 'Targets vs Actual',
+            rows: targets.map((t: any) => ({
+              'Metric Key': t.metricKey ?? '',
+              'Dimension': t.dimensionName || 'All',
+              'Period Start': t.periodStart ?? '',
+              'Period End': t.periodEnd ?? '',
+              'Target (INR)': this.roundExport(t.target),
+              'Actual (INR)': this.roundExport(t.actual),
+              'Variance (INR)': this.roundExport(t.variance),
+              'Achievement (%)': t.achievementPercentage == null ? '' : this.roundExport(t.achievementPercentage, 1),
+              'Forecasted Achievement (INR)': this.roundExport(t.forecastedAchievement)
+            }))
+          }
+        ];
+      }
+      case 'quality': {
+        const issues = data.issues ?? [];
+        return [
+          {
+            name: 'Summary',
+            rows: metaRows([
+              { Section: 'Data Quality', Metric: 'Data Quality Score (%)', Value: this.roundExport(data.score) },
+              { Section: 'Data Quality', Metric: 'Records Checked', Value: Number(data.recordsChecked ?? 0) },
+              { Section: 'Data Quality', Metric: 'Affected Records', Value: Number(data.affectedRecordCount ?? 0) },
+              { Section: 'Data Quality', Metric: 'Issues Detected', Value: issues.length },
+              { Section: 'Data Quality', Metric: 'Definition', Value: data.metricDefinition ?? '' }
+            ])
+          },
+          {
+            name: 'Severity Breakdown',
+            rows: this.severityCounts(issues).map(x => ({ Severity: x.label, 'Issue Count': x.count }))
+          },
+          {
+            name: 'Data Quality Issues',
+            rows: issues.map((i: any) => ({
+              'Issue Key': i.issueKey ?? '',
+              'Category': i.category ?? '',
+              'Severity': i.severity ?? '',
+              'Entity Type': i.entityType ?? '',
+              'Reference': i.reference || i.recordId || '',
+              'Description': i.description ?? '',
+              'Resolution Status': i.resolutionStatus ?? 'OPEN',
+              'Resolution Notes': i.resolutionNotes ?? ''
+            }))
+          }
+        ];
+      }
+      case 'reconciliation': {
+        const discrepancies = data.discrepancies ?? [];
+        return [
+          {
+            name: 'Summary',
+            rows: metaRows([
+              { Section: 'Reconciliation', Metric: 'Discrepancies Identified', Value: discrepancies.length },
+              { Section: 'Reconciliation', Metric: 'Definition', Value: data.metricDefinition ?? '' }
+            ])
+          },
+          {
+            name: 'Severity Breakdown',
+            rows: this.severityCounts(discrepancies).map(x => ({ Severity: x.label, 'Discrepancy Count': x.count }))
+          },
+          {
+            name: 'Reconciliation Items',
+            rows: discrepancies.map((d: any) => ({
+              'Category': d.category ?? '',
+              'Severity': d.severity ?? '',
+              'Reference': d.reference || d.recordId || '',
+              'Source Amount (INR)': this.roundExport(d.sourceAmount),
+              'Compared Amount (INR)': this.roundExport(d.comparisonAmount),
+              'Difference (INR)': this.roundExport(d.difference),
+              'Details': d.description ?? ''
+            }))
+          }
+        ];
+      }
+      case 'scenario': {
+        const form = this.scenarioForm();
+        return [
+          {
+            name: 'Scenario Analysis',
+            rows: metaRows([
+              { Section: 'Assumptions', Metric: 'Selling Price Change (%)', Value: Number(form.sellingPriceChangePercent ?? 0) },
+              { Section: 'Assumptions', Metric: 'Sales Volume Change (%)', Value: Number(form.salesVolumeChangePercent ?? 0) },
+              { Section: 'Assumptions', Metric: 'Expense Change (%)', Value: Number(form.expenseChangePercent ?? 0) },
+              { Section: 'Results', Metric: 'Baseline Revenue (INR)', Value: this.roundExport(data.revenueBaseline) },
+              { Section: 'Results', Metric: 'Scenario Revenue (INR)', Value: this.roundExport(data.revenueScenario) },
+              { Section: 'Results', Metric: 'Revenue Difference (INR)', Value: this.roundExport(data.revenueDifference) },
+              { Section: 'Results', Metric: 'Revenue Change (%)', Value: this.roundExport(data.revenuePercentageChange, 1) },
+              { Section: 'Results', Metric: 'Baseline Expenses (INR)', Value: this.roundExport(data.expenseBaseline) },
+              { Section: 'Results', Metric: 'Scenario Expenses (INR)', Value: this.roundExport(data.expenseScenario) },
+              { Section: 'Notes', Metric: 'Definition', Value: `${data.metricDefinition ?? ''} ${data.grossProfitUnavailableReason ?? ''}`.trim() }
+            ])
+          }
+        ];
+      }
+    }
   }
 
   setIssueStatus(key:string,value:string):void { this.issueStatus.update(x=>({...x,[key]:value})); }
@@ -283,5 +644,45 @@ export class ReportsPageComponent {
     return [...(rows||[])].sort((a,b)=>Number(b?.[key]||0)-Number(a?.[key]||0)).slice(0,limit);
   }
   chartWidth(value:any,max:any):number { const v=Number(value||0),m=Number(max||0); return m>0?Math.max(0,Math.min(100,v/m*100)):0; }
+  maxSalesPurchaseTrend(): number {
+    const points = this.trends()?.points || [];
+    return Math.max(0, ...points.flatMap((p: any) => [Number(p?.salesRevenue || 0), Number(p?.purchaseValue || 0)]));
+  }
+  salesBarHeight(point: any): number {
+    const max = this.maxSalesPurchaseTrend();
+    return max > 0 ? (Number(point?.salesRevenue || 0) / max) * 100 : 0;
+  }
+  purchaseBarHeight(point: any): number {
+    const max = this.maxSalesPurchaseTrend();
+    return max > 0 ? (Number(point?.purchaseValue || 0) / max) * 100 : 0;
+  }
+  donutSegments(): { label: string; value: number; percent: number; color: string; dashArray: string; dashOffset: number }[] {
+    const sales = this.overview()?.sales;
+    const raw = [
+      { label: 'Cash', value: Number(sales?.cashCollections || 0), color: '#1677c8' },
+      { label: 'UPI', value: Number(sales?.upiCollections || 0), color: '#10b981' },
+      { label: 'Card', value: Number(sales?.cardCollections || 0), color: '#f59e0b' },
+      { label: 'Bank', value: Number(sales?.bankCollections || 0), color: '#6366f1' }
+    ];
+    const total = raw.reduce((sum, item) => sum + item.value, 0);
+    const circumference = 2 * Math.PI * 52;
+    let accumulated = 0;
+    return raw.map(item => {
+      const percent = total > 0 ? (item.value / total) * 100 : 0;
+      const sliceLength = total > 0 ? (item.value / total) * circumference : 0;
+      const segment = {
+        ...item,
+        percent,
+        dashArray: `${sliceLength} ${circumference}`,
+        dashOffset: -accumulated
+      };
+      accumulated += sliceLength;
+      return segment;
+    });
+  }
+  donutTotal(): number {
+    const sales = this.overview()?.sales;
+    return Number(sales?.cashCollections || 0) + Number(sales?.upiCollections || 0) + Number(sales?.cardCollections || 0) + Number(sales?.bankCollections || 0);
+  }
   trackByKey(_:number,item:any):any { return item.issueKey??item.productId??item.customerId??item.supplierId??item.reference??_; }
 }

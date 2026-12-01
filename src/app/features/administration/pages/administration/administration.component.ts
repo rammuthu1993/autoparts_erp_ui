@@ -10,6 +10,8 @@ import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
 type AdminTab = 'users' | 'roles' | 'audit' | 'settings';
 type SettingsSection =
@@ -172,7 +174,7 @@ const CRITICAL_ADMIN_PERMISSIONS = [
 @Component({
   selector: 'app-administration',
   standalone: true,
-  imports: [CommonModule, FormsModule, SkeletonComponent],
+  imports: [CommonModule, FormsModule, SkeletonComponent, AppIconComponent, AppTooltipDirective],
   templateUrl: './administration.component.html',
   styleUrl: './administration.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -55,7 +55,7 @@
       <span class="read-only-pill">READ-ONLY ACCESS</span>
     </div>
 
-    <div class="conversation-canvas">
+    <div class="conversation-canvas" #conversationCanvas>
       @if (loadingMessages()) {
         <div class="center-state"><span class="loader"></span><strong>Loading conversation…</strong></div>
       } @else if (messages().length === 0) {
@@ -73,6 +73,17 @@
           </div>
         </div>
       } @else {
+        @if (conversationSummary()) {
+          <div class="context-summary-banner">
+            <button type="button" class="summary-toggle" (click)="summaryExpanded.set(!summaryExpanded())">
+              <span>Context memory restored</span>
+              <span>{{ summaryExpanded() ? 'Hide' : 'Show summary' }}</span>
+            </button>
+            @if (summaryExpanded()) {
+              <p class="summary-body">{{ conversationSummary() }}</p>
+            }
+          </div>
+        }
         <div class="messages">
           @for (message of messages(); track trackMessage($index, message)) {
             <article class="message" [class.from-user]="message.role === 'USER'">
@@ -83,6 +94,20 @@
                   <time>{{ message.createdAt | date:'h:mm a' }}</time>
                 </div>
                 <div class="message-text">{{ message.content }}</div>
+                @if (message.citations?.length) {
+                  <div class="message-citations">
+                    @for (cite of message.citations; track $index) {
+                      <div class="citation-item">
+                        <button type="button" class="citation-pill" (click)="toggleCitation(message.id, $index)">
+                          <span>{{ cite.title }} v{{ cite.version }} · §{{ cite.sectionTitle }}@if (cite.pageNumber) { · p. {{ cite.pageNumber }} }</span>
+                        </button>
+                        @if (isCitationExpanded(message.id, $index) && cite.excerpt) {
+                          <p class="citation-excerpt">{{ cite.excerpt }}</p>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
               </div>
             </article>
           }
@@ -101,7 +126,25 @@
 
     @if (errorMessage()) {
       <div class="error-message" role="alert">
-        <span>{{ errorMessage() }}</span><button type="button" (click)="errorMessage.set('')">Dismiss</button>
+        <span>{{ errorMessage() }}</span>
+        <div class="error-actions">
+          @if (failedSubmission()?.retryable) {
+            <button
+              type="button"
+              class="retry-button"
+              [disabled]="!canRetry()"
+              (click)="retryLastMessage()">
+              @if (retryAfterSeconds() > 0) {
+                Retry in {{ retryAfterSeconds() }}s
+              } @else if (sending()) {
+                Retrying…
+              } @else {
+                Retry
+              }
+            </button>
+          }
+          <button type="button" (click)="dismissError()">Dismiss</button>
+        </div>
       </div>
     }
 

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 
 @Component({
@@ -18,6 +18,7 @@ export class LoginComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly showPassword = signal(false);
 
@@ -56,7 +57,11 @@ export class LoginComponent {
     this.authService.login({ username, password }).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        void this.router.navigate(['/dashboard']);
+        const returnUrl = this.route?.snapshot?.queryParamMap?.get('returnUrl');
+        const target = returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/auth/')
+          ? returnUrl
+          : '/dashboard';
+        void this.router.navigateByUrl(target);
       },
       error: (error: { error?: { message?: string } }) => {
         this.isSubmitting.set(false);

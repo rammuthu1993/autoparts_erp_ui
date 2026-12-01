@@ -1,8 +1,21 @@
 import { inject } from '@angular/core';
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { catchError, throwError } from 'rxjs';
+import { HttpContext, HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { catchError, switchMap, throwError } from 'rxjs';
+import { AuthService } from '../../auth/services/auth.service';
 import { AuthStateService } from '../../auth/services/auth-state.service';
 import { ToastService } from '../../notifications/toast.service';
+
+export const SKIP_AUTH_ERROR_HANDLING = new HttpContextToken<boolean>(() => false);
+export const RETRY_AFTER_REFRESH = new HttpContextToken<boolean>(() => false);
+
+const EXCLUDED_REFRESH_PATHS = [
+  '/api/v1/auth/login',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/logout',
+  '/api/v1/auth/forgot-password/',
+  '/api/v1/auth/verify-email/confirm'
+];
 
 function errorMessage(error: HttpErrorResponse): string {
   if (error.status === 0) return 'Unable to reach the server. Check that the ERP backend is running.';
@@ -21,16 +34,65 @@ function errorMessage(error: HttpErrorResponse): string {
 }
 
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {
+  const authService = inject(AuthService);
   const authState = inject(AuthStateService);
   const toast = inject(ToastService);
+  const router = inject(Router);
+
+  const isExcludedAuthRequest = EXCLUDED_REFRESH_PATHS.some(path => request.url.includes(path));
+  const skipAuthHandling = request.context.get(SKIP_AUTH_ERROR_HANDLING);
+  const alreadyRetried = request.context.get(RETRY_AFTER_REFRESH);
 
   return next(request).pipe(
     catchError((error: HttpErrorResponse) => {
-      const isLoginRequest = request.url.includes('/api/v1/auth/login');
-      if (error.status === 401 && !isLoginRequest) {
+      if (skipAuthHandling) {
+        return throwError(() => error);
+      }
+
+      if (error.status === 401 && !isExcludedAuthRequest && !alreadyRetried) {
+        return authService.refresh().pipe(
+          switchMap(refreshed => {
+            const retriedContext = new HttpContext();
+            for (const key of request.context.keys()) {
+              retriedContext.set(key, request.context.get(key));
+            }
+            retriedContext.set(RETRY_AFTER_REFRESH, true);
+            const retriedRequest = request.clone({
+              context: retriedContext,
+              setHeaders: {
+                Authorization: `Bearer ${refreshed.accessToken}`
+              }
+            });
+            return next(retriedRequest);
+          }),
+          catchError((refreshError: HttpErrorResponse) => {
+            if (refreshError?.status === 401 || refreshError?.status === 403) {
+              authState.clearSession();
+              toast.error('Your session has expired. Please sign in again.', 'Session expired');
+              const currentUrl = router.url;
+              if (!currentUrl.startsWith('/auth/login')) {
+                void router.navigate(['/auth/login'], {
+                  queryParams: currentUrl && currentUrl !== '/' ? { returnUrl: currentUrl } : undefined
+                });
+              }
+            } else {
+              toast.error(errorMessage(refreshError), 'Request failed');
+            }
+            return throwError(() => refreshError);
+          })
+        );
+      }
+
+      if (error.status === 401 && !isExcludedAuthRequest) {
         authState.clearSession();
         toast.error('Your session has expired. Please sign in again.', 'Session expired');
-      } else if (!isLoginRequest) {
+        const currentUrl = router.url;
+        if (!currentUrl.startsWith('/auth/login')) {
+          void router.navigate(['/auth/login'], {
+            queryParams: currentUrl && currentUrl !== '/' ? { returnUrl: currentUrl } : undefined
+          });
+        }
+      } else if (!isExcludedAuthRequest) {
         toast.error(errorMessage(error), error.status === 403 ? 'Access denied' : 'Request failed');
       }
       return throwError(() => error);

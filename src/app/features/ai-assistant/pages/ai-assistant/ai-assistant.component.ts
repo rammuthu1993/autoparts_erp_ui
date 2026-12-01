@@ -1,9 +1,18 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Subscription } from 'rxjs';
 import { AiAssistantService } from '../../services/ai-assistant.service';
-import { AiConversation, AiMessage } from '../../models/ai-assistant.model';
+import { AiCitation, AiConversation, AiMessage } from '../../models/ai-assistant.model';
+
+interface FailedSubmission {
+  conversationId: string | null;
+  message: string;
+  idempotencyKey: string;
+  optimisticMessageId: number;
+  retryable: boolean;
+}
 
 @Component({
   selector: 'app-ai-assistant',
@@ -15,20 +24,35 @@ import { AiConversation, AiMessage } from '../../models/ai-assistant.model';
 })
 export class AiAssistantComponent implements OnInit {
   private readonly ai = inject(AiAssistantService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly conversationCanvas = viewChild<ElementRef<HTMLElement>>('conversationCanvas');
 
   readonly conversations = signal<AiConversation[]>([]);
   readonly historyOpen = signal(false);
   readonly messages = signal<AiMessage[]>([]);
   readonly draft = signal('');
   readonly activeConversationId = signal<string | null>(null);
+  readonly conversationSummary = signal<string | null>(null);
+  readonly summaryExpanded = signal(false);
+  readonly expandedCitationKey = signal<string | null>(null);
   readonly loadingHistory = signal(false);
   readonly loadingMessages = signal(false);
   readonly sending = signal(false);
   readonly cancelling = signal(false);
   readonly errorMessage = signal('');
+  readonly retryAfterSeconds = signal(0);
+  readonly failedSubmission = signal<FailedSubmission | null>(null);
+  readonly canRetry = computed(() => {
+    const failed = this.failedSubmission();
+    return !!failed && failed.retryable && !this.sending() && this.retryAfterSeconds() <= 0;
+  });
   readonly page = signal(0);
   readonly totalPages = signal(0);
   readonly totalConversations = signal(0);
+
+  private activeChatSub: Subscription | null = null;
+  private countdownTimer: ReturnType<typeof setInterval> | null = null;
+  private userCancelledActiveRequest = false;
 
   readonly suggestions = [
     'Which products are running low on stock?',
@@ -39,8 +63,30 @@ export class AiAssistantComponent implements OnInit {
     'Compare sales and purchases for this month'
   ];
 
+  constructor() {
+    effect(() => {
+      this.messages();
+      this.sending();
+      this.scrollToBottom();
+    });
+    this.destroyRef.onDestroy(() => {
+      this.clearCountdown();
+      this.activeChatSub?.unsubscribe();
+    });
+  }
+
   ngOnInit(): void {
     this.loadConversations();
+  }
+
+  private scrollToBottom(): void {
+    if (typeof requestAnimationFrame === 'undefined') return;
+    requestAnimationFrame(() => {
+      const el = this.conversationCanvas()?.nativeElement;
+      if (el && typeof el.scrollTo === 'function') {
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      }
+    });
   }
 
   toggleHistory(): void { this.historyOpen.update(open => !open); }
@@ -57,34 +103,40 @@ export class AiAssistantComponent implements OnInit {
       },
       error: error => {
         this.loadingHistory.set(false);
-        this.showError(error, 'Unable to load conversation history.');
+        this.showNonChatError(error, 'Unable to load conversation history.');
       }
     });
   }
 
   newConversation(): void {
+    if (this.sending()) return;
     this.historyOpen.set(false);
     this.activeConversationId.set(null);
+    this.conversationSummary.set(null);
+    this.summaryExpanded.set(false);
     this.messages.set([]);
     this.draft.set('');
-    this.errorMessage.set('');
+    this.clearErrorState();
   }
 
   openConversation(conversation: AiConversation): void {
     if (this.sending()) return;
     this.historyOpen.set(false);
     this.activeConversationId.set(conversation.id);
+    this.conversationSummary.set(null);
+    this.summaryExpanded.set(false);
     this.messages.set([]);
-    this.errorMessage.set('');
+    this.clearErrorState();
     this.loadingMessages.set(true);
     this.ai.getMessages(conversation.id).subscribe({
       next: result => {
         this.messages.set(result.messages ?? []);
+        this.conversationSummary.set(result.conversationSummary ?? null);
         this.loadingMessages.set(false);
       },
       error: error => {
         this.loadingMessages.set(false);
-        this.showError(error, 'Unable to load this conversation.');
+        this.showNonChatError(error, 'Unable to load this conversation.');
       }
     });
   }
@@ -102,6 +154,8 @@ export class AiAssistantComponent implements OnInit {
       return;
     }
 
+    this.clearErrorState();
+
     const optimistic: AiMessage = {
       id: Date.now(),
       role: 'USER',
@@ -110,50 +164,115 @@ export class AiAssistantComponent implements OnInit {
     };
     this.messages.update(items => [...items, optimistic]);
     this.draft.set('');
-    this.errorMessage.set('');
-    this.sending.set(true);
 
-    this.ai.chat({
-      conversationId: this.activeConversationId(),
-      message
+    const idempotencyKey = this.generateIdempotencyKey();
+    this.executeChatSubmission(
+      this.activeConversationId(),
+      message,
+      idempotencyKey,
+      optimistic.id
+    );
+  }
+
+  retryLastMessage(): void {
+    const failed = this.failedSubmission();
+    if (!failed || !failed.retryable || this.sending() || this.retryAfterSeconds() > 0) {
+      return;
+    }
+    this.errorMessage.set('');
+    this.executeChatSubmission(
+      failed.conversationId,
+      failed.message,
+      failed.idempotencyKey,
+      failed.optimisticMessageId
+    );
+  }
+
+  dismissError(): void {
+    this.clearErrorState();
+  }
+
+  private executeChatSubmission(
+    conversationId: string | null,
+    message: string,
+    idempotencyKey: string,
+    optimisticMessageId: number
+  ): void {
+    this.sending.set(true);
+    this.userCancelledActiveRequest = false;
+    this.activeChatSub?.unsubscribe();
+
+    this.activeChatSub = this.ai.chat({
+      conversationId,
+      message,
+      idempotencyKey
     }).subscribe({
       next: response => {
+        if (this.userCancelledActiveRequest) {
+          return;
+        }
         this.activeConversationId.set(response.conversationId);
         const answer: AiMessage = {
           id: Date.now() + 1,
           role: 'ASSISTANT',
           content: response.response || 'The assistant returned an empty response. Please try again.',
-          createdAt: response.timestamp || new Date().toISOString()
+          createdAt: response.timestamp || new Date().toISOString(),
+          citations: response.citations ?? []
         };
         this.messages.update(items => [...items, answer]);
+        this.failedSubmission.set(null);
         this.sending.set(false);
         this.loadConversations();
       },
       error: error => {
         this.sending.set(false);
-        this.showError(error, 'The AI request could not be completed.');
-        this.messages.update(items => items.filter(item => item.id !== optimistic.id));
-        this.draft.set(message);
+        if (this.userCancelledActiveRequest) {
+          this.failedSubmission.set(null);
+          this.errorMessage.set('The AI request was cancelled.');
+          return;
+        }
+        this.handleChatError(error, {
+          conversationId,
+          message,
+          idempotencyKey,
+          optimisticMessageId
+        });
       }
     });
   }
 
   cancelGeneration(): void {
+    if (!this.sending() || this.cancelling()) return;
     const id = this.activeConversationId();
+    this.userCancelledActiveRequest = true;
+
     if (!id) {
-      this.errorMessage.set('This new conversation is still being created. Cancellation becomes available after the server returns its conversation ID.');
+      this.activeChatSub?.unsubscribe();
+      this.activeChatSub = null;
+      this.sending.set(false);
+      this.cancelling.set(false);
+      this.failedSubmission.set(null);
+      this.errorMessage.set('The AI request was cancelled.');
       return;
     }
-    if (!id || !this.sending() || this.cancelling()) return;
+
     this.cancelling.set(true);
     this.ai.cancel(id).subscribe({
       next: () => {
+        this.activeChatSub?.unsubscribe();
+        this.activeChatSub = null;
         this.cancelling.set(false);
         this.sending.set(false);
+        this.failedSubmission.set(null);
+        this.errorMessage.set('The AI request was cancelled.');
       },
       error: error => {
         this.cancelling.set(false);
-        this.showError(error, 'The request could not be cancelled.');
+        this.sending.set(false);
+        this.activeChatSub?.unsubscribe();
+        this.activeChatSub = null;
+        this.failedSubmission.set(null);
+        this.showNonChatError(error, 'The request could not be cancelled.');
       }
     });
   }
@@ -170,7 +289,7 @@ export class AiAssistantComponent implements OnInit {
       next: updated => {
         this.conversations.update(items => items.map(item => item.id === updated.id ? updated : item));
       },
-      error: error => this.showError(error, 'Unable to rename conversation.')
+      error: error => this.showNonChatError(error, 'Unable to rename conversation.')
     });
   }
 
@@ -182,7 +301,7 @@ export class AiAssistantComponent implements OnInit {
         this.conversations.update(items => items.filter(item => item.id !== conversation.id));
         if (this.activeConversationId() === conversation.id) this.newConversation();
       },
-      error: error => this.showError(error, 'Unable to archive conversation.')
+      error: error => this.showNonChatError(error, 'Unable to archive conversation.')
     });
   }
 
@@ -203,17 +322,150 @@ export class AiAssistantComponent implements OnInit {
 
   trackMessage(_index: number, message: AiMessage): number { return message.id; }
 
-  private showError(error: unknown, fallback: string): void {
+  toggleCitation(messageId: number, index: number): void {
+    const key = `${messageId}-${index}`;
+    this.expandedCitationKey.set(this.expandedCitationKey() === key ? null : key);
+  }
+
+  isCitationExpanded(messageId: number, index: number): boolean {
+    return this.expandedCitationKey() === `${messageId}-${index}`;
+  }
+
+  private handleChatError(
+    error: unknown,
+    submission: Omit<FailedSubmission, 'retryable'>
+  ): void {
     const httpError = error as HttpErrorResponse;
-    const backendMessage = httpError?.error?.message || httpError?.error?.detail;
-    if (httpError?.status === 403) {
+    const status = httpError?.status;
+
+    if (status === 429) {
+      const waitSeconds = this.parseRetryAfterSeconds(httpError);
+      this.failedSubmission.set({ ...submission, retryable: true });
+      this.startCountdown(waitSeconds);
+      return;
+    }
+
+    if (status === 504 || (error as { name?: string })?.name === 'TimeoutError') {
+      this.failedSubmission.set({ ...submission, retryable: true });
+      this.errorMessage.set('The AI assistant timed out waiting for a response. You can retry your message.');
+      return;
+    }
+
+    if (status === 502 || status === 503 || status === 500) {
+      this.failedSubmission.set({ ...submission, retryable: true });
+      this.errorMessage.set('The AI provider is temporarily unavailable. Please try again.');
+      return;
+    }
+
+    if (status === 0) {
+      this.failedSubmission.set({ ...submission, retryable: true });
+      this.errorMessage.set('Network connection failed. Check your connection and retry.');
+      return;
+    }
+
+    if (status === 401) {
+      this.failedSubmission.set({ ...submission, retryable: false });
+      this.errorMessage.set('Your session has expired. Please sign in again.');
+      return;
+    }
+
+    if (status === 403) {
+      this.failedSubmission.set({ ...submission, retryable: false });
+      this.errorMessage.set('Your account does not have permission to use the AI Assistant (AI_ASSISTANT.USE).');
+      return;
+    }
+
+    if (status === 400 || status === 422) {
+      this.failedSubmission.set({ ...submission, retryable: false });
+      this.errorMessage.set('Your request could not be validated. Please check your message and try again.');
+      return;
+    }
+
+    if (status === 409) {
+      this.failedSubmission.set({ ...submission, retryable: false });
+      this.errorMessage.set('Another AI request is already running for this conversation.');
+      return;
+    }
+
+    this.failedSubmission.set({ ...submission, retryable: true });
+    this.errorMessage.set('The AI request could not be completed. You can retry your message.');
+  }
+
+  private showNonChatError(error: unknown, fallback: string): void {
+    const httpError = error as HttpErrorResponse;
+    if (httpError?.status === 401) {
+      this.errorMessage.set('Your session has expired. Please sign in again.');
+    } else if (httpError?.status === 403) {
       this.errorMessage.set('Your account does not have permission to use the AI Assistant (AI_ASSISTANT.USE).');
     } else if (httpError?.status === 429) {
-      this.errorMessage.set('The AI service is busy or the request limit was reached. Please wait and try again.');
+      const waitSeconds = this.parseRetryAfterSeconds(httpError);
+      this.errorMessage.set(`You're sending messages too quickly. Try again in ${waitSeconds} seconds.`);
     } else if (httpError?.status === 409) {
       this.errorMessage.set('Another AI request is already running for this conversation.');
     } else {
-      this.errorMessage.set(typeof backendMessage === 'string' ? backendMessage : fallback);
+      this.errorMessage.set(fallback);
     }
+  }
+
+  private parseRetryAfterSeconds(httpError: HttpErrorResponse): number {
+    const raw = httpError?.headers?.get?.('Retry-After');
+    if (raw) {
+      const numeric = Number(raw.trim());
+      if (Number.isFinite(numeric) && numeric > 0) {
+        return Math.ceil(numeric);
+      }
+      const parsedDate = Date.parse(raw);
+      if (!Number.isNaN(parsedDate)) {
+        const diffSeconds = Math.ceil((parsedDate - Date.now()) / 1000);
+        if (diffSeconds > 0) {
+          return diffSeconds;
+        }
+      }
+    }
+    return 15;
+  }
+
+  private startCountdown(seconds: number): void {
+    this.clearCountdown();
+    const safeSeconds = Math.max(1, Math.ceil(seconds));
+    this.retryAfterSeconds.set(safeSeconds);
+    this.errorMessage.set(this.rateLimitText(safeSeconds));
+
+    this.countdownTimer = setInterval(() => {
+      const next = this.retryAfterSeconds() - 1;
+      if (next <= 0) {
+        this.clearCountdown();
+        this.retryAfterSeconds.set(0);
+        this.errorMessage.set('You can now retry your message.');
+      } else {
+        this.retryAfterSeconds.set(next);
+        this.errorMessage.set(this.rateLimitText(next));
+      }
+    }, 1000);
+  }
+
+  private rateLimitText(seconds: number): string {
+    return `You're sending messages too quickly. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`;
+  }
+
+  private clearCountdown(): void {
+    if (this.countdownTimer !== null) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+    }
+  }
+
+  private clearErrorState(): void {
+    this.clearCountdown();
+    this.retryAfterSeconds.set(0);
+    this.errorMessage.set('');
+    this.failedSubmission.set(null);
+  }
+
+  private generateIdempotencyKey(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `ai-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
   }
 }

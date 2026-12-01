@@ -47,16 +47,36 @@
   --erp-input-height: 36px;
   --erp-btn-height: 36px;
   --erp-font: #{$font-family};
+  --erp-font-display: #{$font-display};
+  --erp-font-mono: #{$font-mono};
 }
 
 body {
   font-family: var(--erp-font);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.5;
   color: var(--erp-text-body);
   background: var(--erp-bg);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--erp-font-display);
+  color: var(--erp-text-primary);
+  letter-spacing: -0.02em;
+}
+
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+code,
+.mono {
+  font-family: var(--erp-font-mono);
 }
 
 input,

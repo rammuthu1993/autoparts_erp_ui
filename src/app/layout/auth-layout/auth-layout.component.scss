@@ -22,6 +22,20 @@
   border-right: 1px solid var(--erp-border);
 }
 
+.brand-bike-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(88%, 540px);
+  height: auto;
+  opacity: 0.085;
+  filter: blur(0.4px);
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
 .brand-content {
   position: relative;
   z-index: 1;
@@ -29,20 +43,8 @@
   max-width: 480px;
 }
 
-.brand-logo {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: var(--erp-radius-lg);
-  background: var(--erp-primary);
-  color: #ffffff;
-  font-size: 20px;
-  font-weight: 700;
-}
-
 .brand-title {
-  margin-top: 40px;
+  margin-top: 0;
 
   h1 {
     margin: 10px 0 12px;

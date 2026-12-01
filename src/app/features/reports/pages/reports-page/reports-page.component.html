@@ -1,9 +1,147 @@
 <section class="reports-page">
   <div class="page-heading"><div><span class="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports &amp; Analytics</h1><p>Review operational performance, monitor data quality and understand business trends.</p></div><div class="date-filter"><label>From <input type="date" [ngModel]="fromDate()" (ngModelChange)="setFrom($event)"></label><label>To <input type="date" [ngModel]="toDate()" (ngModelChange)="setTo($event)"></label><button class="primary-btn" (click)="applyDates()">Apply</button><button class="secondary-btn" (click)="exportExcel()" [disabled]="loading()">Export Excel</button><button class="secondary-btn" (click)="exportCsv()" [disabled]="loading()">CSV</button></div></div>
   <nav class="report-tabs" aria-label="Report sections"><button *ngFor="let tab of visibleTabs()" [class.active]="activeTab()===tab.key" (click)="setTab(tab.key)">{{tab.label}}</button></nav>
+  <div class="preset-toolbar" aria-label="Report date presets">
+    <button
+      *ngFor="let p of datePresets"
+      type="button"
+      class="preset-pill"
+      [class.active]="activePreset() === p.key"
+      (click)="setPreset(p.key)"
+    >{{ p.label }}</button>
+  </div>
   <app-skeleton variant="dashboard" *ngIf="loading()" />
   <ng-container [ngSwitch]="activeTab()">
-    <ng-container *ngSwitchCase="'overview'"><ng-container *ngIf="overview() as r"><div class="metric-grid"><article class="metric-card"><span>Sales invoices</span><strong>{{r.sales?.invoiceCount||0}}</strong><small>{{r.sales?.invoiceTotal|currency:'INR':'symbol':'1.0-0'}}</small></article><article class="metric-card"><span>Collections</span><strong>{{r.sales?.collectionTotal|currency:'INR':'symbol':'1.0-0'}}</strong><small>Cash, UPI, card and bank</small></article><article class="metric-card"><span>Outstanding</span><strong>{{r.sales?.invoiceOutstandingAmount|currency:'INR':'symbol':'1.0-0'}}</strong><small>Unpaid sales invoice amount</small></article><article class="metric-card"><span>Purchases</span><strong>{{r.purchases?.purchaseCount||0}}</strong><small>{{r.purchases?.purchaseTotal|currency:'INR':'symbol':'1.0-0'}}</small></article><article class="metric-card"><span>Purchase payments</span><strong>{{r.purchases?.paymentTotal|currency:'INR':'symbol':'1.0-0'}}</strong><small>Supplier payments</small></article><article class="metric-card"><span>Expenses</span><strong>{{r.expenses?.expenseTotal|currency:'INR':'symbol':'1.0-0'}}</strong><small>{{r.expenses?.expenseCount||0}} expense records</small></article></div>
+    <ng-container *ngSwitchCase="'overview'"><ng-container *ngIf="overview() as r">
+      <div class="overview-kpi-grid">
+        <article class="overview-kpi kpi-blue">
+          <div class="kpi-head">
+            <span class="kpi-dot blue"></span>
+            <span>Sales</span>
+          </div>
+          <strong>{{r.sales?.invoiceTotal|currency:'INR':'symbol':'1.0-0'}}</strong>
+          <small>{{r.sales?.invoiceCount||0}} invoices · {{r.sales?.collectionTotal|currency:'INR':'symbol':'1.0-0'}} collected</small>
+        </article>
+        <article class="overview-kpi kpi-green">
+          <div class="kpi-head">
+            <span class="kpi-dot green"></span>
+            <span>Purchases</span>
+          </div>
+          <strong>{{r.purchases?.purchaseTotal|currency:'INR':'symbol':'1.0-0'}}</strong>
+          <small>{{r.purchases?.purchaseCount||0}} records · {{r.purchases?.paymentTotal|currency:'INR':'symbol':'1.0-0'}} paid</small>
+        </article>
+        <article class="overview-kpi kpi-amber">
+          <div class="kpi-head">
+            <span class="kpi-dot amber"></span>
+            <span>Total Receivable</span>
+          </div>
+          <strong>{{r.sales?.invoiceOutstandingAmount|currency:'INR':'symbol':'1.0-0'}}</strong>
+          <small>Outstanding from customers</small>
+        </article>
+        <article class="overview-kpi kpi-red">
+          <div class="kpi-head">
+            <span class="kpi-dot red"></span>
+            <span>Expenses</span>
+          </div>
+          <strong>{{r.expenses?.expenseTotal|currency:'INR':'symbol':'1.0-0'}}</strong>
+          <small>{{r.expenses?.expenseCount||0}} expense records</small>
+        </article>
+      </div>
+
+      <div class="charts-overview-grid">
+        <article class="panel grouped-chart-panel">
+          <div class="trend-heading">
+            <div>
+              <h2>Sales &amp; Purchase Overview</h2>
+              <p>Compare sales revenue and received purchases</p>
+            </div>
+            <div class="chart-header-right">
+              <div class="chart-legend">
+                <span><i class="legend-dot sales"></i> Sales</span>
+                <span><i class="legend-dot purchase"></i> Purchase</span>
+              </div>
+              <div class="interval-pills" aria-label="Chart interval">
+                <button type="button" [class.active]="trendGroupBy()==='DAY'" (click)="setTrendGroupBy('DAY')">Day</button>
+                <button type="button" [class.active]="trendGroupBy()==='WEEK'" (click)="setTrendGroupBy('WEEK')">Week</button>
+                <button type="button" [class.active]="trendGroupBy()==='MONTH'" (click)="setTrendGroupBy('MONTH')">Month</button>
+              </div>
+            </div>
+          </div>
+
+          <app-skeleton variant="rect" height="200px" *ngIf="trendLoading()" />
+          <div class="trend-error" *ngIf="!trendLoading() && trendError()" role="alert">
+            <span>{{trendError()}}</span><button type="button" class="trend-retry" (click)="loadTrends()">Retry</button>
+          </div>
+          <div class="grouped-chart-body" *ngIf="!trendLoading() && !trendError() && trends()?.points?.length">
+            <div class="y-axis">
+              <span>{{maxSalesPurchaseTrend() | currency:'INR':'symbol':'1.0-0'}}</span>
+              <span>{{(maxSalesPurchaseTrend() / 2) | currency:'INR':'symbol':'1.0-0'}}</span>
+              <span>₹0</span>
+            </div>
+            <div class="grouped-columns-scroll">
+              <div class="grouped-columns" [style.--trend-count]="trends().points.length">
+                <div class="grouped-col" *ngFor="let point of trends().points; trackBy: trackByPeriod"
+                  [title]="trendLabel(point.periodStart) + ' — Sales: ' + (point.salesRevenue | currency:'INR':'symbol':'1.0-0') + ', Purchase: ' + (point.purchaseValue | currency:'INR':'symbol':'1.0-0')">
+                  <div class="grouped-bar-pair">
+                    <div class="g-bar sales" [style.height.%]="salesBarHeight(point)"></div>
+                    <div class="g-bar purchase" [style.height.%]="purchaseBarHeight(point)"></div>
+                  </div>
+                  <span class="grouped-x-label">{{trendLabel(point.periodStart)}}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="trend-empty" *ngIf="!trendLoading() && !trendError() && (!trends() || !trends()?.points?.length)">
+            No sales or purchase trend data for this period.
+          </div>
+        </article>
+
+        <article class="panel donut-panel">
+          <div class="panel-title">
+            <div>
+              <h2>Collections by Method</h2>
+              <p>Payment channel distribution</p>
+            </div>
+          </div>
+          <div class="donut-layout" *ngIf="donutTotal() > 0; else emptyDonut">
+            <div class="donut-wrap">
+              <svg viewBox="0 0 140 140" class="donut-svg" role="img" aria-label="Collections by payment method">
+                <circle cx="70" cy="70" r="52" fill="none" stroke="#f3f4f6" stroke-width="18"></circle>
+                <circle
+                  *ngFor="let seg of donutSegments()"
+                  cx="70" cy="70" r="52"
+                  fill="none"
+                  [attr.stroke]="seg.color"
+                  stroke-width="18"
+                  [attr.stroke-dasharray]="seg.dashArray"
+                  [attr.stroke-dashoffset]="seg.dashOffset"
+                  transform="rotate(-90 70 70)"
+                ></circle>
+              </svg>
+              <div class="donut-center">
+                <strong>{{donutTotal() | currency:'INR':'symbol':'1.0-0'}}</strong>
+                <span>Collected</span>
+              </div>
+            </div>
+            <div class="donut-legend">
+              <div class="donut-legend-row" *ngFor="let seg of donutSegments()">
+                <div class="donut-legend-label">
+                  <i [style.background]="seg.color"></i>
+                  <span>{{seg.label}}</span>
+                </div>
+                <div class="donut-legend-val">
+                  <b>{{seg.value | currency:'INR':'symbol':'1.0-0'}}</b>
+                  <small>{{seg.percent | number:'1.0-1'}}%</small>
+                </div>
+              </div>
+            </div>
+          </div>
+          <ng-template #emptyDonut>
+            <div class="trend-empty">No collections recorded for this period.</div>
+          </ng-template>
+          <div class="credit-note" *ngIf="r.sales?.creditCollections>0"><span>Credit-marked amount (not collected)</span><b>{{r.sales?.creditCollections|currency:'INR':'symbol':'1.0-0'}}</b></div>
+        </article>
+      </div>
       <article class="panel trend-panel">
         <div class="trend-heading">
           <div><h2>Business performance trends</h2><p>Compare day, week, month or year buckets across the selected reporting period.</p></div>

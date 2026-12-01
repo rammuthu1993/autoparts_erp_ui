@@ -8,6 +8,15 @@
       </div>
       <button class="close-button" type="button" (click)="vm.closeCreate()">×</button>
     </header>
+    @if (vm.cashRegisterLoaded() && !vm.hasActiveCashRegister()) {
+    <div class="cash-register-gate-banner" role="alert">
+      <div>
+        <strong>Cash register required for billing</strong>
+        <p>Create at least one active cash register before creating drafts or completing sales invoices.</p>
+      </div>
+      <button class="primary-button" type="button" (click)="vm.goToCashRegister()">Go to Cash Register</button>
+    </div>
+    }
     <form [formGroup]="vm.form" (ngSubmit)="vm.createSale(false)" appFormValidation>
       <div class="form-grid">
         <label class="form-field"><span>Sale date *</span><input type="date" formControlName="saleDate">
@@ -17,14 +26,14 @@
             formControlName="customerUuid"
             placeholder="Walk-in or search customer"
             emptyText="No matching customers"
-            [options]="vm.customers()"
+            [options]="customerOptions()"
             [valueFn]="customerValue"
             [displayFn]="customerDisplay"
             [detailFn]="customerDetail"
             [metaFn]="customerMeta"
           />
         </label>
-        <label class="form-field"><span>Supply type *</span>
+        <label class="form-field"><span>GST Supply Type *</span>
           <select formControlName="supplyType">
             <option value="INTRA_STATE">Intra-state (CGST + SGST)</option>
             <option value="INTER_STATE">Inter-state (IGST)</option>
@@ -36,45 +45,107 @@
         </label>
       </div>
       <div class="line-heading">
-        <div><strong>Products</strong><span>Search by part number, SKU, barcode or product name. Ten entry rows are ready.</span></div>
-        <span class="line-count">{{ vm.productLines.length }} entry rows · 5 more are added automatically</span>
-      </div>
-      <div class="product-lines" formArrayName="products">
-        @for(line of vm.productLines.controls; track $index; let i = $index) {
-        <div class="product-line" [formGroupName]="i">
-          <label class="form-field product-select"><span>Product *</span>
-            <app-searchable-select
-              formControlName="productUuid"
-              placeholder="Search name, code or part no."
-              emptyText="No matching products"
-              [options]="vm.products()"
-              [valueFn]="productValue"
-              [displayFn]="productDisplay"
-              [detailFn]="productDetail"
-              [metaFn]="productMeta"
-              (selectionChange)="vm.onProductSelected(i)"
-            />
-            <app-validation-message [control]="line.get('productUuid')" label="Product" requiredMessage="Product is required." />
-          </label>
-          <label class="form-field"><span>Qty *</span><input type="number" min="0.001" step="0.001"
-              formControlName="quantity" (input)="vm.validateSaleLine(i)">
-            @if(vm.fieldError(line.get('quantity')); as error) { <small class="field-error">{{ error }}</small> }
-            @if(vm.stockLoaded() && line.get('productUuid')?.value) {
-              <small class="field-hint">Available: {{ vm.availableQuantity(line.get('productUuid')?.value) ?? 0 }} {{ vm.products().find(p => p.uuid === line.get('productUuid')?.value)?.unit || 'units' }}</small>
-            }
-          </label>
-          <label class="form-field"><span>Unit price (₹) *</span><input type="number" min="0" step="0.01"
-              formControlName="unitPrice" (input)="vm.validateDiscount(i)">
-            @if(vm.fieldError(line.get('unitPrice')); as error) { <small class="field-error">{{ error }}</small> }
-          </label>
-          <label class="form-field"><span>Discount (₹)</span><input type="number" min="0" step="0.01"
-              formControlName="discountAmount" (input)="vm.validateDiscount(i)">
-            @if(vm.fieldError(line.get('discountAmount')); as error) { <small class="field-error">{{ error }}</small> }
-          </label>
-          <button class="remove-line" type="button" (click)="vm.removeLine(i)" [disabled]="vm.saving()"
-            aria-label="Remove product">×</button>
+        <div><strong>Products</strong><span>Search by part number, SKU, barcode or product name. A new row is added automatically as you bill.</span></div>
+        <div class="line-heading-actions">
+          <span class="line-count">{{ vm.selectedLinesCount() }} selected · {{ vm.productLines.length }} row(s)</span>
+          <button class="secondary-button add-rows-button" type="button" (click)="vm.addLine()" [disabled]="vm.saving()">+ Add row</button>
         </div>
-        }
+      </div>
+      <div class="billing-table-wrap" formArrayName="products">
+        <table class="billing-items-table">
+          <thead>
+            <tr>
+              <th class="col-index">#</th>
+              <th class="col-product">Product *</th>
+              <th class="col-qty">Qty *</th>
+              <th class="col-price">Unit price (₹) *</th>
+              <th class="col-discount">Discount (₹)</th>
+              <th class="col-gst">GST</th>
+              <th class="col-total">Line total (₹)</th>
+              <th class="col-action" aria-label="Remove"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for(line of vm.productLines.controls; track $index; let i = $index) {
+            @let selectedProduct = vm.selectedProductForLine(i);
+            <tr [formGroupName]="i" [class.is-active-row]="!!line.get('productUuid')?.value">
+              <td class="col-index">{{ i + 1 }}</td>
+              <td class="col-product">
+                <app-searchable-select
+                  formControlName="productUuid"
+                  placeholder="Search name, code or part no."
+                  emptyText="No matching products"
+                  [options]="vm.products()"
+                  [valueFn]="productValue"
+                  [displayFn]="productDisplay"
+                  [detailFn]="productDetail"
+                  [metaFn]="productMeta"
+                  (selectionChange)="vm.onProductSelected(i)"
+                />
+                <app-validation-message [control]="line.get('productUuid')" label="Product" requiredMessage="Product is required." />
+                @if (selectedProduct) {
+                <div class="product-row-meta">
+                  @if (selectedProduct.productCode) { <span>Code: {{ selectedProduct.productCode }}</span> }
+                  @if (selectedProduct.hsnCode) { <span>HSN: {{ selectedProduct.hsnCode }}</span> }
+                  @if (vm.stockLoaded()) {
+                  <span>Stock: {{ vm.availableQuantity(selectedProduct.uuid) ?? 0 }} {{ selectedProduct.unit || 'units' }}</span>
+                  }
+                </div>
+                }
+              </td>
+              <td class="col-qty">
+                <div class="qty-input-wrap">
+                  <input type="number" min="0.001" step="0.001" formControlName="quantity" (input)="vm.validateSaleLine(i)">
+                  @if (selectedProduct?.unit) { <span class="unit-pill">{{ selectedProduct?.unit }}</span> }
+                </div>
+                @if(vm.fieldError(line.get('quantity')); as error) { <small class="field-error">{{ error }}</small> }
+              </td>
+              <td class="col-price">
+                <input type="number" min="0" step="0.01" formControlName="unitPrice" (input)="vm.validateDiscount(i)">
+                @if(vm.fieldError(line.get('unitPrice')); as error) { <small class="field-error">{{ error }}</small> }
+              </td>
+              <td class="col-discount">
+                <input type="number" min="0" step="0.01" formControlName="discountAmount" (input)="vm.validateDiscount(i)">
+                @if(vm.fieldError(line.get('discountAmount')); as error) { <small class="field-error">{{ error }}</small> }
+              </td>
+              <td class="col-gst">
+                @if (selectedProduct) {
+                  @if (vm.lineHasEffectiveTax(selectedProduct)) {
+                    <span class="gst-rate-pill">{{ selectedProduct.gstRate }}%</span>
+                    <small class="line-sub-amount">₹{{ vm.lineTaxAmount(i) | number:'1.2-2' }}</small>
+                  } @else {
+                    <span class="gst-missing-pill">No tax</span>
+                  }
+                } @else {
+                  <span class="muted-dash">—</span>
+                }
+              </td>
+              <td class="col-total">
+                <strong class="line-total-value">₹{{ vm.lineTotalAmount(i) | number:'1.2-2' }}</strong>
+                @if (selectedProduct) {
+                <small class="line-sub-amount">Taxable ₹{{ vm.lineTaxableAmount(i) | number:'1.2-2' }}</small>
+                }
+              </td>
+              <td class="col-action">
+                <button class="remove-line" type="button" (click)="vm.removeLine(i)" [disabled]="vm.saving()"
+                  aria-label="Remove product">×</button>
+              </td>
+            </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" class="tfoot-summary">
+                <strong>{{ vm.selectedLinesCount() }}</strong> item(s) billed
+              </td>
+              <td class="tfoot-qty">Qty {{ vm.totalLineQuantity() | number:'1.0-3' }}</td>
+              <td colspan="2" class="tfoot-label">Taxable: ₹{{ vm.taxPreview().taxableAmount | number:'1.2-2' }}</td>
+              <td class="tfoot-tax">₹{{ (vm.taxPreview().cgstAmount + vm.taxPreview().sgstAmount + vm.taxPreview().igstAmount) | number:'1.2-2' }}</td>
+              <td class="tfoot-total">₹{{ (vm.taxPreview().taxableAmount + vm.taxPreview().cgstAmount + vm.taxPreview().sgstAmount + vm.taxPreview().igstAmount) | number:'1.2-2' }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
       <section class="live-tax-preview" aria-live="polite">
         <div class="preview-heading">
@@ -141,14 +212,30 @@
         <p class="payment-entry-note">Existing draft payment allocations are preserved while editing. Additional payments can be recorded after the invoice is completed.</p>
       }
       <footer class="modal-footer">
-        <button class="secondary-button" type="button" (click)="vm.closeCreate()" [disabled]="vm.saving() || vm.taxPreview().missingTaxProducts.length > 0">Cancel</button>
-        <button class="secondary-button" type="button" (click)="vm.createSale(false)" [disabled]="vm.saving() || vm.taxPreview().missingTaxProducts.length > 0">
-          {{ vm.saving() ? 'Saving...' : (vm.editingDraftUuid() ? 'Save changes' : 'Create draft') }}
-        </button>
-        <button class="primary-button" type="button" (click)="vm.createSale(true)" [disabled]="vm.saving() || !vm.canComplete() || vm.taxPreview().missingTaxProducts.length > 0">
-          @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
-          {{ vm.saving() ? 'Processing...' : (vm.editingDraftUuid() ? 'Save & complete' : 'Complete invoice') }}
-        </button>
+        <div class="footer-live-summary">
+          <div class="footer-summary-item">
+            <span>Taxable</span>
+            <strong>₹{{ vm.taxPreview().taxableAmount | number:'1.2-2' }}</strong>
+          </div>
+          <div class="footer-summary-item">
+            <span>GST</span>
+            <strong>₹{{ (vm.taxPreview().cgstAmount + vm.taxPreview().sgstAmount + vm.taxPreview().igstAmount) | number:'1.2-2' }}</strong>
+          </div>
+          <div class="footer-summary-item is-grand-total">
+            <span>Grand Total</span>
+            <strong>₹{{ vm.taxPreview().grandTotal | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+        <div class="footer-actions">
+          <button class="secondary-button" type="button" (click)="vm.closeCreate()" [disabled]="vm.saving() || vm.taxPreview().missingTaxProducts.length > 0">Cancel</button>
+          <button class="secondary-button" type="button" (click)="vm.createSale(false)" [disabled]="vm.saving() || (vm.cashRegisterLoaded() && !vm.hasActiveCashRegister()) || vm.taxPreview().missingTaxProducts.length > 0">
+            {{ vm.saving() ? 'Saving...' : (vm.editingDraftUuid() ? 'Save changes' : 'Create draft') }}
+          </button>
+          <button class="primary-button" type="button" (click)="vm.createSale(true)" [disabled]="vm.saving() || (vm.cashRegisterLoaded() && !vm.hasActiveCashRegister()) || !vm.canComplete() || vm.taxPreview().missingTaxProducts.length > 0">
+            @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
+            {{ vm.saving() ? 'Processing...' : (vm.editingDraftUuid() ? 'Save & complete' : 'Complete invoice') }}
+          </button>
+        </div>
       </footer>
     </form>
   </section>

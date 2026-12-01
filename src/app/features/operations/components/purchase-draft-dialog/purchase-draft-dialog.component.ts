@@ -14,7 +14,7 @@ import { AppFormValidationDirective } from '../../../../shared/directives/app-fo
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, AppSearchableSelectComponent, AppFormValidationDirective],
   templateUrl: './purchase-draft-dialog.component.html',
-  styleUrl: '../../pages/operations-page/operations-page.component.scss',
+  styleUrls: ['../../pages/operations-page/operations-page.component.scss', './purchase-draft-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PurchaseDraftDialogComponent {

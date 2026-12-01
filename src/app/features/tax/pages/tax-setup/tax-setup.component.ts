@@ -9,6 +9,8 @@ import { AuthStateService } from '../../../../core/auth/services/auth-state.serv
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
 type TaxTab = 'rates' | 'products' | 'bulk';
 type PeriodStatusFilter = 'ALL' | 'CURRENT' | 'UPCOMING' | 'EXPIRED' | 'INACTIVE';
@@ -94,7 +96,7 @@ export interface BulkAssignResponse {
 @Component({
   selector: 'app-tax-setup',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, AppFormValidationDirective, SkeletonComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective],
   templateUrl: './tax-setup.component.html',
   styleUrl: './tax-setup.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

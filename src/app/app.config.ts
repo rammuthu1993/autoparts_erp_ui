@@ -1,5 +1,7 @@
 import {
   ApplicationConfig,
+  inject,
+  provideAppInitializer,
   provideZoneChangeDetection
 } from '@angular/core';
 
@@ -23,6 +25,7 @@ import {
 } from './core/http/interceptors/error.interceptor';
 
 import { loadingInterceptor } from './core/http/interceptors/loading.interceptor';
+import { AuthService } from './core/auth/services/auth.service';
 
 export const appConfig: ApplicationConfig = {
 
@@ -31,6 +34,8 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({
       eventCoalescing: true
     }),
+
+    provideAppInitializer(() => inject(AuthService).initializeSession()),
 
     provideRouter(routes),
 

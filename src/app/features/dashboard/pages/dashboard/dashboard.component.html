@@ -25,13 +25,13 @@
 
   <div class="dashboard-toolbar">
     <div class="preset-list" aria-label="Dashboard date presets">
-      <button type="button" (click)="setPreset('TODAY')">Today</button>
-      <button type="button" (click)="setPreset('7D')">7 days</button>
-      <button type="button" (click)="setPreset('30D')">30 days</button>
-      <button type="button" (click)="setPreset('90D')">90 days</button>
-      <button type="button" (click)="setPreset('WEEK')">This week</button>
-      <button type="button" (click)="setPreset('MONTH')">This month</button>
-      <button type="button" (click)="setPreset('YEAR')">This year</button>
+      <button type="button" [class.active]="activePreset() === 'TODAY'" (click)="setPreset('TODAY')">Today</button>
+      <button type="button" [class.active]="activePreset() === '7D'" (click)="setPreset('7D')">7 days</button>
+      <button type="button" [class.active]="activePreset() === '30D'" (click)="setPreset('30D')">30 days</button>
+      <button type="button" [class.active]="activePreset() === '90D'" (click)="setPreset('90D')">90 days</button>
+      <button type="button" [class.active]="activePreset() === 'WEEK'" (click)="setPreset('WEEK')">This week</button>
+      <button type="button" [class.active]="activePreset() === 'MONTH'" (click)="setPreset('MONTH')">This month</button>
+      <button type="button" [class.active]="activePreset() === 'YEAR'" (click)="setPreset('YEAR')">This year</button>
     </div>
     <label class="compare-toggle"><input type="checkbox" [checked]="compareEnabled()" (change)="compareEnabled.set($any($event.target).checked); loadDashboard()" /> Compare previous period</label>
   </div>
@@ -127,6 +127,106 @@
           <strong>{{ lowStockTotal() > 0 ? 'Attention needed' : 'No alerts' }}</strong>
         </div>
       </article>
+    </div>
+
+    <div class="charts-overview-grid">
+      <section class="panel grouped-chart-panel">
+        <div class="panel-heading trend-heading">
+          <div>
+            <h2>Sales &amp; Purchase Overview</h2>
+            <p>Compare sales revenue and received purchases</p>
+          </div>
+          <div class="chart-header-right">
+            <div class="chart-legend">
+              <span><i class="legend-dot sales"></i> Sales</span>
+              <span><i class="legend-dot purchase"></i> Purchase</span>
+            </div>
+            <div class="segmented-control" aria-label="Chart interval">
+              <button type="button" [class.active]="trendGroup() === 'DAY'" (click)="setTrendGroup('DAY')">Day</button>
+              <button type="button" [class.active]="trendGroup() === 'WEEK'" (click)="setTrendGroup('WEEK')">Week</button>
+              <button type="button" [class.active]="trendGroup() === 'MONTH'" (click)="setTrendGroup('MONTH')">Month</button>
+            </div>
+          </div>
+        </div>
+        @if (trendsError()) {
+          <div class="inline-error">{{ trendsError() }} <button type="button" (click)="setTrendGroup(trendGroup())">Retry</button></div>
+        } @else if (trendsLoading()) {
+          <app-skeleton variant="rect" height="200px" />
+        } @else if (trends()?.points?.length) {
+          <div class="grouped-chart-body">
+            <div class="y-axis">
+              <span>{{ maxSalesPurchaseTrend() | currency:'INR':'symbol':'1.0-0' }}</span>
+              <span>{{ (maxSalesPurchaseTrend() / 2) | currency:'INR':'symbol':'1.0-0' }}</span>
+              <span>₹0</span>
+            </div>
+            <div class="grouped-columns-scroll">
+              <div class="grouped-columns" [style.--trend-count]="trends()!.points.length">
+                @for (point of trends()!.points; track point.periodStart) {
+                  <div class="grouped-col" [title]="periodLabel(point.periodStart) + ' — Sales: ' + (point.salesRevenue | currency:'INR':'symbol':'1.0-0') + ', Purchase: ' + (point.purchaseValue | currency:'INR':'symbol':'1.0-0')">
+                    <div class="grouped-bar-pair">
+                      <div class="g-bar sales" [style.height.%]="salesBarHeight(point)"></div>
+                      <div class="g-bar purchase" [style.height.%]="purchaseBarHeight(point)"></div>
+                    </div>
+                    <span class="grouped-x-label">{{ periodLabel(point.periodStart) }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        } @else {
+          <div class="trend-empty">No sales or purchase trend data for this period.</div>
+        }
+      </section>
+
+      <section class="panel donut-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Collections by Method</h2>
+            <p>Actual receipts by payment channel</p>
+          </div>
+          <span class="panel-icon"><app-icon name="chart" [size]="18" /></span>
+        </div>
+        @if (donutTotal() > 0) {
+          <div class="donut-layout">
+            <div class="donut-wrap">
+              <svg viewBox="0 0 140 140" class="donut-svg" role="img" aria-label="Collections by payment method">
+                <circle cx="70" cy="70" r="52" fill="none" stroke="#f3f4f6" stroke-width="18"></circle>
+                @for (seg of donutSegments(); track seg.label) {
+                  <circle
+                    cx="70" cy="70" r="52"
+                    fill="none"
+                    [attr.stroke]="seg.color"
+                    stroke-width="18"
+                    [attr.stroke-dasharray]="seg.dashArray"
+                    [attr.stroke-dashoffset]="seg.dashOffset"
+                    transform="rotate(-90 70 70)"
+                  ></circle>
+                }
+              </svg>
+              <div class="donut-center">
+                <strong>{{ donutTotal() | currency:'INR':'symbol':'1.0-0' }}</strong>
+                <span>Collected</span>
+              </div>
+            </div>
+            <div class="donut-legend">
+              @for (seg of donutSegments(); track seg.label) {
+                <div class="donut-legend-row">
+                  <div class="donut-legend-label">
+                    <i [style.background]="seg.color"></i>
+                    <span>{{ seg.label }}</span>
+                  </div>
+                  <div class="donut-legend-val">
+                    <b>{{ seg.value | currency:'INR':'symbol':'1.0-0' }}</b>
+                    <small>{{ seg.percent | number:'1.0-1' }}%</small>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="trend-empty">No collection data for this period.</div>
+        }
+      </section>
     </div>
 
     <section class="panel trend-panel">

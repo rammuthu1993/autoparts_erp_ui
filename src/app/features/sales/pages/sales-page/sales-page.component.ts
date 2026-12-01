@@ -28,11 +28,13 @@ interface SalesTaxPreview {
 }
 import { SalesService } from '../../services/sales.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
 @Component({
   selector: 'app-sales-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, SalesCancellationDialogComponent, SalesPaymentDialogComponent, SalesDetailsDialogComponent, SalesCreateDialogComponent, SkeletonComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, SalesCancellationDialogComponent, SalesPaymentDialogComponent, SalesDetailsDialogComponent, SalesCreateDialogComponent, SkeletonComponent, AppIconComponent, AppTooltipDirective],
   templateUrl: './sales-page.component.html',
   styleUrl: './sales-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -49,6 +51,9 @@ export class SalesPageComponent implements OnInit {
   readonly products = signal<ProductLookup[]>([]);
   readonly availableStock = signal<Record<string, number>>({});
   readonly stockLoaded = signal(false);
+  readonly cashRegisterLoaded = signal(false);
+  readonly cashRegisterCheckLoading = signal(false);
+  readonly hasActiveCashRegister = signal(true);
   readonly customers = signal<CustomerLookup[]>([]);
   readonly statusOptions = signal<SalesStatusOption[]>([]);
   readonly paymentStatusOptions = signal<SalesStatusOption[]>([]);
@@ -108,7 +113,7 @@ export class SalesPageComponent implements OnInit {
     notes: ['', Validators.maxLength(1000)],
     paymentMethod: ['CREDIT' as PaymentMethod, Validators.required],
     amountReceived: [0 as number, [Validators.min(0)]],
-    products: this.fb.array(Array.from({ length: 10 }, () => this.createLine()))
+    products: this.fb.array([this.createLine()])
   });
 
   readonly paymentForm = this.fb.group({
@@ -133,6 +138,7 @@ export class SalesPageComponent implements OnInit {
     this.isBillingPage.set(billingRoute);
     if (billingRoute) {
       if (!this.canCreate()) { this.router.navigate(['/operations/sales']); return; }
+      this.loadCashRegisterEligibility();
       const editUuid = this.router.parseUrl(this.router.url).queryParams['edit'];
       if (typeof editUuid === 'string' && editUuid.trim()) {
         this.openSaleEditor(editUuid);
@@ -161,13 +167,13 @@ export class SalesPageComponent implements OnInit {
     });
   }
 
-  addLine(): void {
-    for (let i = 0; i < 5; i++) this.productLines.push(this.createLine());
+  addLine(count = 1): void {
+    for (let i = 0; i < count; i++) this.productLines.push(this.createLine());
     this.refreshTaxPreview();
   }
 
   removeLine(index: number): void {
-    if (this.productLines.length > 10) this.productLines.removeAt(index);
+    if (this.productLines.length > 1) this.productLines.removeAt(index);
     else this.productLines.at(index).reset({ productUuid: '', quantity: 1, unitPrice: 0, discountAmount: 0 });
     this.refreshTaxPreview();
   }
@@ -178,7 +184,7 @@ export class SalesPageComponent implements OnInit {
     if (product) {
       line.patchValue({ unitPrice: product.sellingPrice, discountAmount: 0 });
       this.validateSaleLine(index);
-      if (index === this.productLines.length - 1) this.addLine();
+      if (index === this.productLines.length - 1) this.addLine(1);
     }
     this.refreshTaxPreview();
   }
@@ -186,6 +192,90 @@ export class SalesPageComponent implements OnInit {
   availableQuantity(productUuid: string | null | undefined): number | null {
     if (!productUuid || !this.stockLoaded()) return null;
     return this.availableStock()[productUuid] ?? 0;
+  }
+
+  selectedProductForLine(index: number): ProductLookup | undefined {
+    const productUuid = this.productLines.at(index)?.get('productUuid')?.value;
+    if (!productUuid) return undefined;
+    return this.products().find(item => item.uuid === productUuid);
+  }
+
+  lineHasEffectiveTax(product: ProductLookup | undefined): boolean {
+    if (!product) return false;
+    const saleDate = this.form.controls.saleDate.value || this.todayLocal();
+    const startsAfter = !!product.taxEffectiveFrom && saleDate < product.taxEffectiveFrom;
+    const endedBefore = !!product.taxEffectiveTo && saleDate >= product.taxEffectiveTo;
+    return product.gstRate !== null && product.gstRate !== undefined
+      && product.cgstRate !== null && product.cgstRate !== undefined
+      && product.sgstRate !== null && product.sgstRate !== undefined
+      && product.igstRate !== null && product.igstRate !== undefined
+      && !startsAfter && !endedBefore;
+  }
+
+  lineTaxableAmount(index: number): number {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value) return 0;
+    const quantity = Math.max(0, Number(line.get('quantity')?.value ?? 0));
+    const unitPrice = this.roundMoney(Math.max(0, Number(line.get('unitPrice')?.value ?? 0)));
+    const discount = this.roundMoney(Math.max(0, Number(line.get('discountAmount')?.value ?? 0)));
+    return this.roundMoney(Math.max(0, this.roundMoney(quantity * unitPrice) - discount));
+  }
+
+  lineTaxAmount(index: number): number {
+    const product = this.selectedProductForLine(index);
+    if (!this.lineHasEffectiveTax(product) || !product) return 0;
+    const taxable = this.lineTaxableAmount(index);
+    if (taxable <= 0) return 0;
+    const supplyType = this.form.controls.supplyType.value;
+    if (supplyType === 'INTRA_STATE') {
+      return this.roundMoney(
+        this.calculateTaxAmount(taxable, Number(product.cgstRate))
+        + this.calculateTaxAmount(taxable, Number(product.sgstRate))
+      );
+    }
+    return this.calculateTaxAmount(taxable, Number(product.igstRate));
+  }
+
+  lineTotalAmount(index: number): number {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value) return 0;
+    return this.roundMoney(this.lineTaxableAmount(index) + this.lineTaxAmount(index));
+  }
+
+  selectedLinesCount(): number {
+    return this.productLines.controls.filter(line => !!line.get('productUuid')?.value).length;
+  }
+
+  totalLineQuantity(): number {
+    return this.productLines.controls
+      .filter(line => !!line.get('productUuid')?.value)
+      .reduce((sum, line) => sum + Math.max(0, Number(line.get('quantity')?.value ?? 0)), 0);
+  }
+
+  goToCashRegister(): void {
+    this.router.navigate(['/operations/cash-register']);
+  }
+
+  private loadCashRegisterEligibility(): void {
+    if (typeof this.service.cashRegisters !== 'function') {
+      this.hasActiveCashRegister.set(true);
+      this.cashRegisterLoaded.set(true);
+      return;
+    }
+    this.cashRegisterCheckLoading.set(true);
+    this.service.cashRegisters().subscribe({
+      next: registers => {
+        const activeExists = Array.isArray(registers) && registers.some(register => register?.active !== false);
+        this.hasActiveCashRegister.set(activeExists);
+        this.cashRegisterLoaded.set(true);
+        this.cashRegisterCheckLoading.set(false);
+      },
+      error: () => {
+        // Keep backend validation as authoritative fallback if register check fails transiently.
+        this.cashRegisterLoaded.set(false);
+        this.cashRegisterCheckLoading.set(false);
+      }
+    });
   }
 
   validateSaleLine(index: number): void {
@@ -434,6 +524,7 @@ export class SalesPageComponent implements OnInit {
     if (!this.canCreate()) return;
     this.editingDraftUuid.set(null);
     this.editingInitialPayments.set([]);
+    this.loadCashRegisterEligibility();
     this.loadStock();
     this.form.reset({
       customerUuid: '', saleDate: this.todayLocal(),
@@ -441,7 +532,7 @@ export class SalesPageComponent implements OnInit {
       paymentMethod: 'CREDIT', amountReceived: 0
     });
     this.productLines.clear();
-    for (let i = 0; i < 10; i++) this.productLines.push(this.createLine());
+    this.productLines.push(this.createLine());
     this.showCreate.set(true);
     this.refreshTaxPreview();
   }
@@ -508,7 +599,7 @@ export class SalesPageComponent implements OnInit {
             discountAmount: [Number(line.discountAmount || 0), [Validators.min(0)]]
           }));
         }
-        while (this.productLines.length < 10) this.productLines.push(this.createLine());
+        this.productLines.push(this.createLine());
         this.showCreate.set(true);
         this.refreshTaxPreview();
       },
@@ -526,6 +617,10 @@ export class SalesPageComponent implements OnInit {
   }
 
   createSale(completeAfterCreate = false): void {
+    if (this.cashRegisterLoaded() && !this.hasActiveCashRegister()) {
+      this.toast.error('Create an active cash register in Cash Register before billing.');
+      return;
+    }
     this.refreshTaxPreview();
     if (this.taxPreview().missingTaxProducts.length) {
       this.toast.error('A selected product has no tax mapping effective on the sale date. Refresh products or correct its tax mapping.');

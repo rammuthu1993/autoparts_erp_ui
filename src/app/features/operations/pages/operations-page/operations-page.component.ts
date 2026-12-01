@@ -17,10 +17,12 @@ import { AuthStateService } from '../../../../core/auth/services/auth-state.serv
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
 type OperationType = 'purchases' | 'inventory' | 'cash-register' | 'daily-closing';
 interface Page<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number; }
-interface Product { id: number; uuid: string; productCode: string; name: string; partNo: string; purchasePrice: number; sellingPrice: number; minimumStock: number; qty?: number; unit: string; active: boolean; }
+interface Product { id: number; uuid: string; productCode: string; name: string; partNo: string; purchasePrice: number; sellingPrice: number; minimumStock: number; qty?: number; unit: string; active: boolean; gstRate?: number | null; hsnCode?: string | null; }
 interface Supplier { id: number; uuid: string; supplierName: string; active: boolean; }
 interface Purchase { id: number; uuid: string; purchaseNumber: string; supplierId: number; supplierName: string; supplierInvoiceNo: string; purchaseDate: string; status: string; grandTotal: number; notes?: string; products: any[]; }
 interface Stock { productUuid: string; productCode: string; partNo: string; productName: string; quantity: number; minimumStock: number; unit: string; lowStock: boolean; }
@@ -31,7 +33,7 @@ interface Closing { uuid: string; businessDate: string; closedAt: string; notes?
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -114,7 +116,7 @@ export class OperationsPageComponent implements OnInit {
     supplierInvoiceNo: ['', [Validators.required, Validators.maxLength(100)]],
     purchaseDate: [this.today, Validators.required],
     notes: [''],
-    products: this.fb.array(Array.from({ length: 10 }, () => this.purchaseLine()))
+    products: this.fb.array([this.purchaseLine()])
   });
   readonly adjustmentForm = this.fb.group({
     quantityChange: [null as number | null, Validators.required],
@@ -211,7 +213,7 @@ export class OperationsPageComponent implements OnInit {
     for (let i = 0; i < count; i++) this.purchaseLines.push(this.purchaseLine());
   }
   removePurchaseLine(i: number): void {
-    if (this.purchaseLines.length <= 10) {
+    if (this.purchaseLines.length <= 1) {
       this.purchaseLines.at(i).reset({ productId: null, quantity: 1, purchasePrice: null, discountAmount: 0, taxPercent: 0 });
       return;
     }
@@ -222,9 +224,57 @@ export class OperationsPageComponent implements OnInit {
     const productId = line.get('productId')?.value;
     const product = this.products().find(p => p.id === Number(productId));
     if (product) {
-      line.patchValue({ purchasePrice: product.purchasePrice, taxPercent: 0, discountAmount: 0 });
-      if (i === this.purchaseLines.length - 1) this.addPurchaseLine(5);
+      line.patchValue({
+        purchasePrice: product.purchasePrice,
+        taxPercent: product.gstRate ?? 0,
+        discountAmount: 0
+      });
+      if (i === this.purchaseLines.length - 1) this.addPurchaseLine(1);
     }
+  }
+
+  private roundPurchaseMoney(value: number): number {
+    return Math.round(((Number(value) || 0) + Number.EPSILON) * 100) / 100;
+  }
+
+  selectedPurchaseProduct(index: number): Product | undefined {
+    const productId = this.purchaseLines.at(index)?.get('productId')?.value;
+    if (productId == null) return undefined;
+    return this.products().find(p => p.id === Number(productId));
+  }
+
+  purchaseLineTaxable(index: number): number {
+    const line = this.purchaseLines.at(index);
+    if (!line || line.get('productId')?.value == null) return 0;
+    const quantity = Math.max(0, Number(line.get('quantity')?.value ?? 0));
+    const unitCost = this.roundPurchaseMoney(Math.max(0, Number(line.get('purchasePrice')?.value ?? 0)));
+    const discount = this.roundPurchaseMoney(Math.max(0, Number(line.get('discountAmount')?.value ?? 0)));
+    return this.roundPurchaseMoney(Math.max(0, this.roundPurchaseMoney(quantity * unitCost) - discount));
+  }
+
+  purchaseLineTax(index: number): number {
+    const line = this.purchaseLines.at(index);
+    if (!line || line.get('productId')?.value == null) return 0;
+    const taxable = this.purchaseLineTaxable(index);
+    if (taxable <= 0) return 0;
+    const taxPercent = Math.max(0, Number(line.get('taxPercent')?.value ?? 0));
+    return this.roundPurchaseMoney((taxable * taxPercent) / 100);
+  }
+
+  purchaseLineTotal(index: number): number {
+    const line = this.purchaseLines.at(index);
+    if (!line || line.get('productId')?.value == null) return 0;
+    return this.roundPurchaseMoney(this.purchaseLineTaxable(index) + this.purchaseLineTax(index));
+  }
+
+  selectedPurchaseLinesCount(): number {
+    return this.purchaseLines.controls.filter(line => line.get('productId')?.value != null).length;
+  }
+
+  totalPurchaseQuantity(): number {
+    return this.purchaseLines.controls
+      .filter(line => line.get('productId')?.value != null)
+      .reduce((sum, line) => sum + Math.max(0, Number(line.get('quantity')?.value ?? 0)), 0);
   }
   private loadPurchaseLookups(): void {
     this.http.get<Page<Supplier>>(`${this.base}/suppliers/paged`, { params: new HttpParams().set('page', '0').set('size', '200').set('sortBy', 'supplierName').set('sortDir', 'asc') })
@@ -249,7 +299,7 @@ export class OperationsPageComponent implements OnInit {
   openPurchaseForm(): void {
     this.editingPurchaseUuid.set(null);
     this.purchaseForm.reset({ supplierId: null, supplierInvoiceNo: '', purchaseDate: this.today, notes: '' });
-    this.purchaseLines.clear(); this.addPurchaseLine(10); this.showForm.set(true);
+    this.purchaseLines.clear(); this.addPurchaseLine(1); this.showForm.set(true);
   }
   closePurchaseForm(): void {
     this.showForm.set(false);
@@ -289,7 +339,7 @@ export class OperationsPageComponent implements OnInit {
           });
           this.purchaseLines.push(grp);
         }
-        while (this.purchaseLines.length < 10) this.purchaseLines.push(this.purchaseLine());
+        this.purchaseLines.push(this.purchaseLine());
         this.showForm.set(true);
       },
       error: () => {

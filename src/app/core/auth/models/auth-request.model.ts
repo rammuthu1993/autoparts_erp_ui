@@ -4,5 +4,5 @@ export interface LoginRequest {
 }
 
 export interface RefreshTokenRequest {
-  refreshToken: string;
+  refreshToken?: string | null;
 }

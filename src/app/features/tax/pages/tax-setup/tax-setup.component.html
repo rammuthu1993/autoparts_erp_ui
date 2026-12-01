@@ -46,7 +46,7 @@
       <div class="panel-heading">
         <div>
           <h2>GST rate master ({{ totalRates() }})</h2>
-          <p>Effective periods use half-open intervals <code>[effectiveFrom, effectiveTo)</code> — <strong>Effective to</strong> is exclusive.</p>
+          <p>Each GST rate applies from its <strong>Effective From</strong> date up to (but not including) its <strong>Effective To</strong> date.</p>
         </div>
         <div class="filter-bar">
           <input class="search" type="search" placeholder="Search tax name" [ngModel]="search()" (ngModelChange)="setSearch($event)">
@@ -103,14 +103,24 @@
                   </span>
                 </td>
                 <td class="row-actions">
-                  <button class="text-action" type="button" (click)="viewingRate.set(r)">View</button>
-                  @if (canUpdateRate()) {
-                    <button class="text-action" type="button" (click)="openEditRate(r)">Edit</button>
-                    <button class="text-action" type="button" (click)="openCloseRate(r)">Close period</button>
-                    @if (r.active) {
-                      <button class="text-action" type="button" (click)="openSupersedeRate(r)">Supersede</button>
+                  <div class="erp-action-group">
+                    <button class="erp-icon-btn" type="button" appTooltip="View GST rate" aria-label="View GST rate" (click)="viewingRate.set(r)">
+                      <app-icon name="eye" [size]="15" />
+                    </button>
+                    @if (canUpdateRate()) {
+                      <button class="erp-icon-btn" type="button" appTooltip="Edit GST rate" aria-label="Edit GST rate" (click)="openEditRate(r)">
+                        <app-icon name="edit" [size]="15" />
+                      </button>
+                      <button class="erp-icon-btn danger" type="button" appTooltip="Close period" aria-label="Close period" (click)="openCloseRate(r)">
+                        <app-icon name="x-circle" [size]="15" />
+                      </button>
+                      @if (r.active) {
+                        <button class="erp-icon-btn" type="button" appTooltip="Supersede rate" aria-label="Supersede rate" (click)="openSupersedeRate(r)">
+                          <app-icon name="rotate-cw" [size]="15" />
+                        </button>
+                      }
                     }
-                  }
+                  </div>
                 </td>
               </tr>
             } @empty {
@@ -289,11 +299,19 @@
                   </td>
                   <td>{{ m.createdBy || '—' }}</td>
                   <td class="row-actions">
-                    <button class="text-action" type="button" (click)="viewingMapping.set(m)">View</button>
-                    @if (canManageMapping()) {
-                      <button class="text-action" type="button" (click)="openCloseMapping(m)">Close</button>
-                      <button class="text-action" type="button" (click)="openSupersedeMapping(m)">Supersede</button>
-                    }
+                    <div class="erp-action-group">
+                      <button class="erp-icon-btn" type="button" appTooltip="View mapping" aria-label="View mapping" (click)="viewingMapping.set(m)">
+                        <app-icon name="eye" [size]="15" />
+                      </button>
+                      @if (canManageMapping()) {
+                        <button class="erp-icon-btn danger" type="button" appTooltip="Close mapping" aria-label="Close mapping" (click)="openCloseMapping(m)">
+                          <app-icon name="x-circle" [size]="15" />
+                        </button>
+                        <button class="erp-icon-btn" type="button" appTooltip="Supersede mapping" aria-label="Supersede mapping" (click)="openSupersedeMapping(m)">
+                          <app-icon name="rotate-cw" [size]="15" />
+                        </button>
+                      }
+                    </div>
                   </td>
                 </tr>
               } @empty {

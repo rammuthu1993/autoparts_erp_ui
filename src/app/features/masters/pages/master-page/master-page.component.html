@@ -97,29 +97,47 @@
               }
               @if (config().type === 'products' || supportsStatusAndExport() || canUpdate() || canDeactivate()) {
                 <td class="row-actions">
-                  @if (config().type === 'products' && row.uuid) {
-                    <button class="icon-action" type="button" [attr.data-tooltip]="'View product details'" aria-label="View product details" (click)="openProductView(row)">◉</button>
-                    <button class="icon-action" type="button" [attr.data-tooltip]="'View barcode'" aria-label="View barcode" (click)="openBarcode(row)">▥</button>
-                  }
-                  @if (isCategoryOrBrand() && row.uuid) {
-                    <button class="icon-action" type="button" [attr.data-tooltip]="'View ' + config().singular.toLowerCase() + ' details'" aria-label="View details" (click)="openMasterDetails(row)">◉</button>
-                  }
-                  @if (isCustomerOrSupplier() && row.uuid) {
-                    <button class="icon-action" type="button" [attr.data-tooltip]="'View ' + config().singular.toLowerCase() + ' details'" aria-label="View details" (click)="openPartyDetails(row, 'overview')">◉</button>
-                    @if (canViewLedger()) {
-                      <button class="icon-action" type="button" [attr.data-tooltip]="'View ledger'" aria-label="View ledger" (click)="openPartyDetails(row, 'ledger')">☰</button>
-                    }
-                  }
                   @if (row.uuid) {
-                    @if (canUpdate() && (!supportsStatusAndExport() || row.active !== false)) {
-                      <button class="icon-action" type="button" [attr.data-tooltip]="'Edit ' + config().singular.toLowerCase()" aria-label="Edit" (click)="openEdit(row)">✎</button>
-                    }
-                    @if (canDeactivate() && row.active !== false) {
-                      <button class="icon-action danger-text" type="button" [attr.data-tooltip]="'Deactivate ' + config().singular.toLowerCase()" aria-label="Deactivate" (click)="deactivate(row)">⊘</button>
-                    }
-                    @if (supportsStatusAndExport() && canReactivate() && row.active === false) {
-                      <button class="icon-action success-text" type="button" [attr.data-tooltip]="'Reactivate ' + config().singular.toLowerCase()" aria-label="Reactivate" (click)="reactivate(row)">↻</button>
-                    }
+                    <div class="erp-action-group">
+                      @if (config().type === 'products') {
+                        <button class="erp-icon-btn" type="button" appTooltip="View product details" aria-label="View product details" (click)="openProductView(row)">
+                          <app-icon name="eye" [size]="15" />
+                        </button>
+                        <button class="erp-icon-btn" type="button" appTooltip="View barcode" aria-label="View barcode" (click)="openBarcode(row)">
+                          <app-icon name="barcode" [size]="15" />
+                        </button>
+                      }
+                      @if (isCategoryOrBrand()) {
+                        <button class="erp-icon-btn" type="button" [appTooltip]="'View ' + config().singular.toLowerCase() + ' details'" aria-label="View details" (click)="openMasterDetails(row)">
+                          <app-icon name="eye" [size]="15" />
+                        </button>
+                      }
+                      @if (isCustomerOrSupplier()) {
+                        <button class="erp-icon-btn" type="button" [appTooltip]="'View ' + config().singular.toLowerCase() + ' details'" aria-label="View details" (click)="openPartyDetails(row, 'overview')">
+                          <app-icon name="eye" [size]="15" />
+                        </button>
+                        @if (canViewLedger()) {
+                          <button class="erp-icon-btn" type="button" appTooltip="View ledger" aria-label="View ledger" (click)="openPartyDetails(row, 'ledger')">
+                            <app-icon name="ledger" [size]="15" />
+                          </button>
+                        }
+                      }
+                      @if (canUpdate() && (!supportsStatusAndExport() || row.active !== false)) {
+                        <button class="erp-icon-btn" type="button" [appTooltip]="'Edit ' + config().singular.toLowerCase()" aria-label="Edit" (click)="openEdit(row)">
+                          <app-icon name="edit" [size]="15" />
+                        </button>
+                      }
+                      @if (canDeactivate() && row.active !== false) {
+                        <button class="erp-icon-btn danger" type="button" [appTooltip]="'Deactivate ' + config().singular.toLowerCase()" aria-label="Deactivate" (click)="deactivate(row)">
+                          <app-icon name="ban" [size]="15" />
+                        </button>
+                      }
+                      @if (supportsStatusAndExport() && canReactivate() && row.active === false) {
+                        <button class="erp-icon-btn success" type="button" [appTooltip]="'Reactivate ' + config().singular.toLowerCase()" aria-label="Reactivate" (click)="reactivate(row)">
+                          <app-icon name="rotate-cw" [size]="15" />
+                        </button>
+                      }
+                    </div>
                   } @else {
                     <span class="unavailable-action">Unavailable</span>
                   }

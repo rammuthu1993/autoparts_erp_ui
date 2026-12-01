@@ -39,7 +39,8 @@ export class DashboardComponent {
   readonly trendsError = signal<string | null>(null);
   readonly lastUpdated = signal<Date | null>(null);
   readonly trends = signal<DashboardTrends | null>(null);
-  readonly trendGroup = signal<DashboardTrendGroup>('DAY');
+  readonly trendGroup = signal<DashboardTrendGroup>('MONTH');
+  readonly activePreset = signal<string>('MONTH');
   readonly trendMetric = signal<TrendMetric>('salesRevenue');
   readonly compareEnabled = signal(true);
 
@@ -106,12 +107,59 @@ export class DashboardComponent {
   });
   readonly trendTotal = computed(() => this.trendBars().reduce((sum, point) => sum + point.value, 0));
 
+  readonly maxSalesPurchaseTrend = computed(() => {
+    const points = this.trends()?.points ?? [];
+    return Math.max(0, ...points.flatMap(p => [Number(p.salesRevenue ?? 0), Number(p.purchaseValue ?? 0)]));
+  });
+
+  readonly donutSegments = computed(() => {
+    const sales = this.sales();
+    const raw = [
+      { label: 'Cash', value: Number(sales?.cashCollections ?? 0), color: '#1677c8' },
+      { label: 'UPI', value: Number(sales?.upiCollections ?? 0), color: '#10b981' },
+      { label: 'Card', value: Number(sales?.cardCollections ?? 0), color: '#f59e0b' },
+      { label: 'Bank', value: Number(sales?.bankCollections ?? 0), color: '#6366f1' }
+    ];
+    const total = raw.reduce((sum, item) => sum + item.value, 0);
+    const circumference = 2 * Math.PI * 52;
+    let accumulated = 0;
+    return raw.map(item => {
+      const percent = total > 0 ? (item.value / total) * 100 : 0;
+      const sliceLength = total > 0 ? (item.value / total) * circumference : 0;
+      const segment = {
+        ...item,
+        percent,
+        dashArray: `${sliceLength} ${circumference}`,
+        dashOffset: -accumulated
+      };
+      accumulated += sliceLength;
+      return segment;
+    });
+  });
+
+  readonly donutTotal = computed(() => {
+    const sales = this.sales();
+    return Number(sales?.cashCollections ?? 0) + Number(sales?.upiCollections ?? 0) +
+      Number(sales?.cardCollections ?? 0) + Number(sales?.bankCollections ?? 0);
+  });
+
+  salesBarHeight(point: any): number {
+    const max = this.maxSalesPurchaseTrend();
+    return max > 0 ? (Number(point?.salesRevenue ?? 0) / max) * 100 : 0;
+  }
+
+  purchaseBarHeight(point: any): number {
+    const max = this.maxSalesPurchaseTrend();
+    return max > 0 ? (Number(point?.purchaseValue ?? 0) / max) * 100 : 0;
+  }
+
   constructor() { this.loadDashboard(); }
 
-  onFromDateChange(event: Event): void { this.fromDate.set((event.target as HTMLInputElement).value); }
-  onToDateChange(event: Event): void { this.toDate.set((event.target as HTMLInputElement).value); }
+  onFromDateChange(event: Event): void { this.fromDate.set((event.target as HTMLInputElement).value); this.activePreset.set('CUSTOM'); }
+  onToDateChange(event: Event): void { this.toDate.set((event.target as HTMLInputElement).value); this.activePreset.set('CUSTOM'); }
 
   setPreset(preset: string): void {
+    this.activePreset.set(preset);
     const end = new Date();
     const start = new Date(end);
     if (preset === 'TODAY') {
@@ -213,7 +261,7 @@ export class DashboardComponent {
     });
   }
 
-  private periodLabel(value: string): string {
+  periodLabel(value: string): string {
     const date = new Date(`${value}T00:00:00`);
     if (this.trendGroup() === 'YEAR') return date.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
     if (this.trendGroup() === 'MONTH') return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });

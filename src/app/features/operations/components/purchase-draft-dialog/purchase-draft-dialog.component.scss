@@ -1,0 +1,299 @@
+.line-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 18px 0 10px;
+  flex-wrap: wrap;
+}
+
+.line-title strong {
+  display: block;
+  font-size: 14px;
+  color: var(--erp-text-primary);
+}
+
+.line-title span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--erp-text-secondary);
+}
+
+.line-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.line-count {
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.add-rows-button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--erp-border-strong);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.add-rows-button:hover:not(:disabled) {
+  background: var(--erp-surface-subtle);
+}
+
+.billing-table-wrap {
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+  overflow: visible;
+}
+
+.billing-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.billing-items-table thead th {
+  padding: 10px;
+  background: var(--erp-surface-subtle);
+  border-bottom: 1px solid var(--erp-border);
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.billing-items-table tbody td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--erp-border);
+  vertical-align: top;
+}
+
+.billing-items-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.billing-items-table tbody tr.is-active-row {
+  background: rgba(37, 99, 235, 0.025);
+}
+
+.billing-items-table input[type='number'] {
+  width: 100%;
+  min-width: 72px;
+  height: var(--erp-input-height);
+  padding: 0 10px;
+  border: 1px solid var(--erp-border-strong);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+.billing-items-table .col-index {
+  width: 36px;
+  padding-top: 16px;
+  color: var(--erp-text-secondary);
+  font-weight: 600;
+  text-align: center;
+}
+
+.billing-items-table .col-product {
+  min-width: 250px;
+}
+
+.billing-items-table .col-qty {
+  width: 118px;
+}
+
+.billing-items-table .col-price,
+.billing-items-table .col-discount {
+  width: 118px;
+}
+
+.billing-items-table .col-gst {
+  width: 108px;
+}
+
+.billing-items-table .col-total {
+  width: 132px;
+  text-align: right;
+  padding-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-items-table thead th.col-total {
+  text-align: right;
+}
+
+.billing-items-table .col-action {
+  width: 44px;
+  text-align: center;
+}
+
+.qty-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.unit-pill {
+  flex-shrink: 0;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--erp-surface-subtle);
+  border: 1px solid var(--erp-border);
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.product-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 5px;
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+}
+
+.line-total-value {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--erp-text-primary);
+}
+
+.line-sub-amount {
+  display: block;
+  margin-top: 3px;
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.remove-line {
+  width: 34px;
+  height: var(--erp-input-height);
+  border: 1px solid var(--erp-danger-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-danger-soft);
+  color: var(--erp-danger);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.remove-line:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.billing-items-table tfoot td {
+  padding: 10px;
+  background: var(--erp-surface-subtle);
+  border-top: 1px solid var(--erp-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--erp-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-items-table tfoot .tfoot-label,
+.billing-items-table tfoot .tfoot-tax,
+.billing-items-table tfoot .tfoot-total {
+  text-align: right;
+}
+
+.billing-items-table tfoot .tfoot-total {
+  color: var(--erp-text-primary);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+:host ::ng-deep .purchase-entry-modal footer,
+.modal footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: var(--erp-surface);
+  padding-top: 14px;
+  padding-bottom: 14px;
+  border-top: 1px solid var(--erp-border);
+  box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.footer-live-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.footer-summary-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface-subtle);
+  border: 1px solid var(--erp-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.footer-summary-item span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--erp-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.footer-summary-item strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--erp-text-primary);
+}
+
+.footer-summary-item.is-grand-total {
+  background: var(--erp-primary-soft);
+  border-color: var(--erp-primary-border);
+}
+
+.footer-summary-item.is-grand-total strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--erp-primary);
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 960px) {
+  .billing-table-wrap {
+    overflow-x: auto;
+  }
+}

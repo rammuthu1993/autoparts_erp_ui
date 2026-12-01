@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" fill="none">
+  <!-- Ground shadow -->
+  <ellipse cx="320" cy="336" rx="235" ry="14" fill="#0f172a" opacity="0.18"/>
+  <!-- Rear wheel -->
+  <circle cx="152" cy="258" r="68" stroke="#0f172a" stroke-width="16"/>
+  <circle cx="152" cy="258" r="50" stroke="#0f172a" stroke-width="3"/>
+  <circle cx="152" cy="258" r="14" fill="#0f172a"/>
+  <g stroke="#0f172a" stroke-width="2" opacity="0.75">
+    <line x1="152" y1="208" x2="152" y2="308"/>
+    <line x1="102" y1="258" x2="202" y2="258"/>
+    <line x1="117" y1="223" x2="187" y2="293"/>
+    <line x1="187" y1="223" x2="117" y2="293"/>
+  </g>
+  <!-- Front wheel -->
+  <circle cx="496" cy="258" r="68" stroke="#0f172a" stroke-width="16"/>
+  <circle cx="496" cy="258" r="50" stroke="#0f172a" stroke-width="3"/>
+  <circle cx="496" cy="258" r="14" fill="#0f172a"/>
+  <g stroke="#0f172a" stroke-width="2" opacity="0.75">
+    <line x1="496" y1="208" x2="496" y2="308"/>
+    <line x1="446" y1="258" x2="546" y2="258"/>
+    <line x1="461" y1="223" x2="531" y2="293"/>
+    <line x1="531" y1="223" x2="461" y2="293"/>
+  </g>
+  <!-- Rear fender & swingarm -->
+  <path d="M84 232 C98 176, 152 162, 212 178" stroke="#0f172a" stroke-width="14" stroke-linecap="round"/>
+  <path d="M152 258 L266 254 L238 190" stroke="#0f172a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Peashooter exhaust pipe -->
+  <path d="M362 246 C362 276, 336 284, 286 284 L118 282 L94 274 L94 290 L118 286" fill="#0f172a"/>
+  <!-- Classic Bullet engine block & cooling fins -->
+  <rect x="262" y="182" width="102" height="84" rx="14" fill="#0f172a"/>
+  <g stroke="#ffffff" stroke-width="2.5" opacity="0.55">
+    <line x1="274" y1="196" x2="348" y2="196"/>
+    <line x1="274" y1="206" x2="348" y2="206"/>
+    <line x1="274" y1="216" x2="348" y2="216"/>
+    <line x1="274" y1="226" x2="348" y2="226"/>
+  </g>
+  <!-- Classic teardrop fuel tank -->
+  <path d="M272 152 C292 120, 382 114, 412 146 C420 156, 408 174, 388 176 L278 176 C266 176, 264 164, 272 152 Z" fill="#0f172a"/>
+  <!-- Dual cruiser seat -->
+  <path d="M158 166 C188 158, 232 164, 274 166 C284 166, 286 180, 272 184 L166 182 C152 182, 150 170, 158 166 Z" fill="#0f172a"/>
+  <!-- Front fork & fender -->
+  <path d="M406 112 L496 258" stroke="#0f172a" stroke-width="12" stroke-linecap="round"/>
+  <path d="M430 222 C454 182, 514 176, 558 210" stroke="#0f172a" stroke-width="12" stroke-linecap="round"/>
+  <!-- Classic round Bullet headlamp & visor -->
+  <circle cx="436" cy="134" r="22" fill="#0f172a"/>
+  <path d="M444 114 L462 118 L458 150 L442 154 Z" fill="#0f172a"/>
+  <!-- Upright handlebars & mirror -->
+  <path d="M406 112 L386 84 L356 84" stroke="#0f172a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="378" y1="84" x2="368" y2="62" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="364" cy="58" rx="12" ry="7" fill="#0f172a"/>
+</svg>

@@ -94,4 +94,37 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     expect(previewCard.textContent).toContain('5 invoices');
     expect(mockToast.success).toHaveBeenCalled();
   });
+
+  it('computes purchase line taxable, GST and line total dynamically based on quantity', () => {
+    component.products.set([
+      {
+        id: 101,
+        uuid: 'prod-101',
+        productCode: 'OIL-01',
+        name: 'Engine Oil 5W-30',
+        partNo: 'EO-530',
+        purchasePrice: 400,
+        sellingPrice: 520,
+        minimumStock: 5,
+        qty: 12,
+        unit: 'LTR',
+        active: true,
+        gstRate: 18,
+        hsnCode: '27101980'
+      }
+    ]);
+    component.purchaseLines.at(0).patchValue({
+      productId: 101,
+      quantity: 4,
+      purchasePrice: 400,
+      discountAmount: 100,
+      taxPercent: 18
+    });
+
+    expect(component.purchaseLineTaxable(0)).toBe(1500);
+    expect(component.purchaseLineTax(0)).toBe(270);
+    expect(component.purchaseLineTotal(0)).toBe(1770);
+    expect(component.selectedPurchaseLinesCount()).toBe(1);
+    expect(component.totalPurchaseQuantity()).toBe(4);
+  });
 });

@@ -121,6 +121,13 @@ h1 {
   background: var(--erp-primary-soft);
 }
 
+.preset-list button.active {
+  color: var(--erp-primary);
+  border-color: var(--erp-primary);
+  background: var(--erp-primary-soft);
+  font-weight: 600;
+}
+
 .compare-toggle {
   display: inline-flex;
   align-items: center;
@@ -807,5 +814,225 @@ td {
     flex: 1;
     padding: 6px;
     font-size: 11px;
+  }
+}
+
+/* 2-column grouped bar + donut charts */
+.charts-overview-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.grouped-chart-panel,
+.donut-panel {
+  padding: 18px 20px;
+}
+
+.chart-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--erp-text-secondary);
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.legend-dot.sales { background: #1677c8; }
+.legend-dot.purchase { background: #10b981; }
+
+.grouped-chart-body {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  margin-top: 14px;
+}
+
+.y-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 0 28px;
+  color: var(--erp-text-muted);
+  font-size: 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.grouped-columns-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.grouped-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(42px, 1fr);
+  align-items: end;
+  gap: 12px;
+  min-width: max(100%, calc(var(--trend-count, 1) * 54px));
+  height: 210px;
+}
+
+.grouped-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 100%;
+}
+
+.grouped-bar-pair {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 175px;
+  border-bottom: 1px solid var(--erp-border);
+  background: linear-gradient(to bottom, transparent 49.5%, var(--erp-surface-hover) 50%, transparent 50.5%);
+}
+
+.g-bar {
+  width: 14px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  transition: height 0.25s ease;
+}
+
+.g-bar.sales { background: #1677c8; }
+.g-bar.purchase { background: #10b981; }
+
+.grouped-x-label {
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.donut-layout {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 0 6px;
+}
+
+.donut-wrap {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  flex-shrink: 0;
+}
+
+.donut-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.donut-center strong {
+  color: var(--erp-text-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.donut-center span {
+  color: var(--erp-text-muted);
+  font-size: 10px;
+}
+
+.donut-legend {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.donut-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.donut-legend-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--erp-text-body);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.donut-legend-label i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.donut-legend-val {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-align: right;
+}
+
+.donut-legend-val b {
+  color: var(--erp-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.donut-legend-val small {
+  color: var(--erp-text-muted);
+  font-size: 11px;
+  min-width: 36px;
+}
+
+@media (max-width: 1100px) {
+  .charts-overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .donut-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .donut-wrap {
+    margin: 0 auto;
   }
 }

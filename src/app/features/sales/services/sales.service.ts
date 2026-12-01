@@ -116,4 +116,10 @@ export class SalesService {
     if (search) params = params.set('search', search);
     return this.http.get<PageResponse<CustomerLookup>>(`${this.base}/customers/paged`, { params });
   }
+
+  cashRegisters(): Observable<{ uuid: string; registerCode: string; name: string; active: boolean }[]> {
+    return this.http.get<{ uuid: string; registerCode: string; name: string; active: boolean }[]>(
+      `${this.base}/cash-registers`
+    );
+  }
 }

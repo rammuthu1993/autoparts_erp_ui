@@ -1,11 +1,13 @@
-<div class="erp-shell">
-  <aside class="sidebar" [class.mobile-expanded]="mobileExpanded()" aria-label="Main navigation">
+<div class="erp-shell" [class.sidebar-pinned]="sidebarPinned()">
+  <aside
+    class="sidebar"
+    [class.pinned]="sidebarPinned()"
+    [class.mobile-expanded]="mobileExpanded()"
+    aria-label="Main navigation"
+  >
     <div class="sidebar-brand">
-      <div class="brand-mark">AP</div>
-      <div class="brand-copy">
-        <strong>AutoParts ERP</strong>
-        <span>Business workspace</span>
-      </div>
+      <img class="brand-logo-icon" src="/images/autoparts-erp-icon.jpg" alt="AutoParts ERP" />
+      <img class="brand-logo-full" src="/images/autoparts-erp-logo.jpg" alt="AutoParts ERP" />
       <button class="mobile-close" type="button" (click)="closeMobileSidebar()" aria-label="Close navigation">
         <app-icon name="chevron-down" [size]="18" />
       </button>
@@ -13,66 +15,139 @@
 
     <nav class="sidebar-navigation">
       @for (group of visibleNavigation(); track group.label) {
-      <section class="nav-group">
-        <div class="nav-group-label">{{ group.label }}</div>
-        @for (item of group.items; track item.label) {
-        @if (item.implemented && item.route) {
-        <a class="nav-item" [routerLink]="item.route" routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: true }" [attr.title]="item.label" (click)="closeMobileSidebar()">
-          <span class="nav-icon"><app-icon [name]="item.icon" [size]="20" /></span>
-          <span class="nav-label">{{ item.label }}</span>
-          @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
-        </a>
-        } @else {
-        <span class="nav-item nav-item-disabled" [attr.title]="item.label + ' — coming soon'" aria-disabled="true">
-          <span class="nav-icon"><app-icon [name]="item.icon" [size]="20" /></span>
-          <span class="nav-label">{{ item.label }}</span>
-          @if (item.badge) { <span class="nav-badge">{{ item.badge }}</span> }
-        </span>
-        }
-        }
-      </section>
+        <section class="nav-group">
+          <div class="nav-group-label">{{ group.label }}</div>
+          @for (item of group.items; track item.label) {
+            @if (item.implemented && item.route) {
+              <a
+                class="nav-item"
+                [routerLink]="item.route"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: true }"
+                [attr.title]="item.label"
+                (click)="closeMobileSidebar()"
+              >
+                <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
+                <span class="nav-label">{{ item.label }}</span>
+                @if (item.badge) {
+                  <span class="nav-badge">{{ item.badge }}</span>
+                }
+              </a>
+            } @else {
+              <span class="nav-item nav-item-disabled" [attr.title]="item.label + ' — coming soon'" aria-disabled="true">
+                <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
+                <span class="nav-label">{{ item.label }}</span>
+                @if (item.badge) {
+                  <span class="nav-badge">{{ item.badge }}</span>
+                }
+              </span>
+            }
+          }
+        </section>
       }
     </nav>
 
     <div class="sidebar-bottom">
-      <div class="workspace-status">
-        <span class="status-dot"></span>
-        <span class="nav-label">Local ERP workspace</span>
-      </div>
-      <button class="nav-item logout-item" type="button" (click)="logout()" [disabled]="isLoggingOut()"
-        title="Sign out">
-        <span class="nav-icon"><app-icon name="logout" [size]="20" /></span>
+      <button
+        class="nav-item logout-item"
+        type="button"
+        (click)="logout()"
+        [disabled]="isLoggingOut()"
+        title="Sign out"
+      >
+        <span class="nav-icon"><app-icon name="logout" [size]="18" /></span>
         <span class="nav-label">{{ isLoggingOut() ? 'Signing out…' : 'Sign out' }}</span>
       </button>
     </div>
   </aside>
 
   @if (mobileExpanded()) {
-  <button class="mobile-backdrop" type="button" aria-label="Close navigation" (click)="closeMobileSidebar()"></button>
+    <button class="mobile-backdrop" type="button" aria-label="Close navigation" (click)="closeMobileSidebar()"></button>
   }
 
   <div class="main-area">
     <header class="topbar">
       <div class="topbar-left">
-        <button class="mobile-menu-button" type="button" (click)="toggleMobileSidebar()" aria-label="Toggle navigation">
-          <app-icon name="menu" [size]="21" />
+        <button
+          class="sidebar-toggle-btn"
+          type="button"
+          (click)="toggleSidebar()"
+          [attr.aria-expanded]="sidebarPinned() || mobileExpanded()"
+          aria-label="Toggle navigation sidebar"
+        >
+          <app-icon name="menu" [size]="19" />
         </button>
-        <div class="breadcrumb">
-          <span>Workspace</span>
-          <span class="breadcrumb-separator">/</span>
-          <strong>{{ pageTitle }}</strong>
-        </div>
+
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          @for (crumb of breadcrumbs(); track crumb.label; let last = $last) {
+            @if (crumb.route && !last) {
+              <a class="breadcrumb-link" [routerLink]="crumb.route">{{ crumb.label }}</a>
+            } @else {
+              <span [class.breadcrumb-current]="last">{{ crumb.label }}</span>
+            }
+            @if (!last) {
+              <span class="breadcrumb-separator" aria-hidden="true">/</span>
+            }
+          }
+        </nav>
       </div>
 
       <div class="topbar-actions">
-        <div class="system-indicator"><span class="status-dot"></span> System online</div>
-        <div class="user-profile" [attr.title]="displayName">
-          <div class="avatar">{{ initials }}</div>
-          <div class="user-meta">
-            <strong>{{ displayName }}</strong>
-            <span>{{ roles().join(' · ') || 'Authenticated user' }}</span>
-          </div>
+        @if (canAccessAi()) {
+          <a class="header-action-link" routerLink="/ai-assistant" title="AI Assistant">
+            <app-icon name="brain" [size]="16" />
+            <span>AI Assistant</span>
+          </a>
+        }
+        @if (canAccessSettings()) {
+          <a class="header-icon-link" routerLink="/admin/settings" title="Settings" aria-label="Settings">
+            <app-icon name="settings" [size]="17" />
+          </a>
+        }
+
+        <div class="user-menu-wrapper">
+          <button
+            class="user-profile-btn"
+            type="button"
+            (click)="toggleUserMenu()"
+            [attr.aria-expanded]="userMenuOpen()"
+            aria-haspopup="menu"
+            [attr.title]="displayName"
+          >
+            <div class="avatar">{{ initials }}</div>
+            <div class="user-meta">
+              <strong>{{ displayName }}</strong>
+              <span>{{ formattedRoles() }}</span>
+            </div>
+            <span class="user-chevron" [class.open]="userMenuOpen()">
+              <app-icon name="chevron-down" [size]="14" />
+            </span>
+          </button>
+
+          @if (userMenuOpen()) {
+            <div class="user-dropdown" role="menu">
+              <div class="user-dropdown-header">
+                <strong>{{ displayName }}</strong>
+                <span>{{ formattedRoles() }}</span>
+              </div>
+              @if (canAccessSettings()) {
+                <a class="dropdown-item" role="menuitem" routerLink="/admin/settings" (click)="closeUserMenu()">
+                  <app-icon name="settings" [size]="15" />
+                  <span>Workspace settings</span>
+                </a>
+              }
+              <button
+                class="dropdown-item dropdown-danger"
+                role="menuitem"
+                type="button"
+                (click)="logout()"
+                [disabled]="isLoggingOut()"
+              >
+                <app-icon name="logout" [size]="15" />
+                <span>{{ isLoggingOut() ? 'Signing out…' : 'Sign out' }}</span>
+              </button>
+            </div>
+          }
         </div>
       </div>
     </header>

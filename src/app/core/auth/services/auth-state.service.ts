@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 
 interface AuthSession {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string | null;
   username: string;
   roles: string[];
   permissions: string[];
@@ -13,31 +13,43 @@ interface AuthSession {
 @Injectable({ providedIn: 'root' })
 export class AuthStateService {
   private readonly sessionState = signal<AuthSession | null>(null);
+  private readonly initializedState = signal(false);
 
   readonly currentUser = computed(() => {
     const session = this.sessionState();
     return session ? { username: session.username } : null;
   });
   readonly isAuthenticated = computed(() => this.sessionState() !== null);
+  readonly authInitialized = computed(() => this.initializedState());
   readonly roles = computed(() => this.sessionState()?.roles ?? []);
   readonly permissions = computed(() => this.sessionState()?.permissions ?? []);
   readonly permissionsLoaded = computed(() => this.sessionState()?.permissionsLoaded ?? false);
 
   setSession(response: {
     accessToken: string;
-    refreshToken: string;
+    refreshToken?: string | null;
     username: string;
     expiresInSeconds: number;
   }): void {
     this.sessionState.set({
       accessToken: response.accessToken,
-      refreshToken: response.refreshToken,
+      refreshToken: response.refreshToken ?? null,
       username: response.username,
       roles: this.extractRoles(response.accessToken),
       permissions: [],
       permissionsLoaded: false,
       expiresAt: Date.now() + response.expiresInSeconds * 1000
     });
+  }
+
+  markInitialized(): void {
+    this.initializedState.set(true);
+  }
+
+  isAccessTokenExpiringSoon(leewaySeconds = 10): boolean {
+    const session = this.sessionState();
+    if (!session) return true;
+    return session.expiresAt <= Date.now() + leewaySeconds * 1000;
   }
 
   setPermissions(permissions: string[]): void {

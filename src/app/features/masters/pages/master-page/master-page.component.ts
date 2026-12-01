@@ -17,6 +17,8 @@ import { AuthStateService } from '../../../../core/auth/services/auth-state.serv
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { MastersService } from '../../services/masters.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 import {
   CustomerDuplicateWarning,
   MasterColumn,
@@ -87,7 +89,9 @@ const REQUIRED_PHONE_PATTERN = '^[0-9+\\- ()]{7,20}$';
     MasterDetailsDialogComponent,
     MasterConfirmDialogComponent,
     PartyDetailsDialogComponent,
-    SkeletonComponent
+    SkeletonComponent,
+    AppIconComponent,
+    AppTooltipDirective
   ],
   templateUrl: './master-page.component.html',
   styleUrl: './master-page.component.scss',
@@ -413,18 +417,18 @@ export class MasterPageComponent implements OnInit {
         type, title: 'Suppliers', singular: 'Supplier',
         view: 'SUPPLIERS.VIEW', create: 'SUPPLIERS.CREATE', update: 'SUPPLIERS.UPDATE', deactivate: 'SUPPLIERS.DEACTIVATE',
         columns: [
-          { key: 'supplierCode', label: 'Code', sortable: true, sortKey: 'supplierCode' },
-          { key: 'supplierName', label: 'Supplier', sortable: true, sortKey: 'supplierName' },
-          { key: 'contactPerson', label: 'Contact person', sortable: true, sortKey: 'contactPerson' },
+          { key: 'supplierCode', label: 'Supplier Code', sortable: true, sortKey: 'supplierCode' },
+          { key: 'supplierName', label: 'Supplier Name', sortable: true, sortKey: 'supplierName' },
+          { key: 'contactPerson', label: 'Contact Person', sortable: true, sortKey: 'contactPerson' },
           { key: 'phone', label: 'Phone', sortable: true, sortKey: 'phone' },
           { key: 'gstin', label: 'GSTIN' },
-          { key: 'outstandingBalance', label: 'Payable' },
+          { key: 'outstandingBalance', label: 'Payable Balance (₹)' },
           { key: 'active', label: 'Status', sortable: true, sortKey: 'active' }
         ],
         fields: [
-          { ...commonText('supplierName', 'Supplier name', true), maxLength: 200 },
+          { ...commonText('supplierName', 'Supplier Name', true), maxLength: 200 },
           {
-            key: 'supplierType', label: 'Supplier type', type: 'select',
+            key: 'supplierType', label: 'Supplier Type', type: 'select',
             options: [
               { id: 'MANUFACTURER', name: 'Manufacturer' },
               { id: 'DISTRIBUTOR', name: 'Distributor' },
@@ -433,14 +437,14 @@ export class MasterPageComponent implements OnInit {
               { id: 'OTHER', name: 'Other' }
             ]
           },
-          { ...commonText('contactPerson', 'Contact person'), maxLength: 150 },
+          { ...commonText('contactPerson', 'Contact Person'), maxLength: 150 },
           {
             key: 'phone', label: 'Phone', type: 'tel', required: true,
             pattern: REQUIRED_PHONE_PATTERN, maxLength: 20,
             patternMessage: 'Phone must be 7-20 digits or phone characters.'
           },
           {
-            key: 'alternatePhone', label: 'Alternate phone', type: 'tel',
+            key: 'alternatePhone', label: 'Alternate Phone', type: 'tel',
             pattern: PHONE_PATTERN, maxLength: 20,
             patternMessage: 'Alternate phone must be 7-20 digits or phone characters.'
           },
@@ -452,10 +456,10 @@ export class MasterPageComponent implements OnInit {
             patternMessage: 'Enter a valid 15-character Indian GSTIN (e.g. 29ABCDE1234F1Z5).',
             placeholder: 'e.g. 29ABCDE1234F1Z5'
           },
-          { key: 'gstRegistrationType', label: 'GST registration', type: 'select', options: gstRegOptions },
+          { key: 'gstRegistrationType', label: 'GST Registration Type', type: 'select', options: gstRegOptions },
           ...commonAddress,
-          { key: 'paymentTermsDays', label: 'Payment terms (days)', type: 'number', min: 0, step: '1' },
-          { key: 'creditLimit', label: 'Credit limit (₹)', type: 'number', min: 0, step: '0.01' }
+          { key: 'paymentTermsDays', label: 'Payment Terms (Days)', type: 'number', min: 0, step: '1' },
+          { key: 'creditLimit', label: 'Credit Limit (₹)', type: 'number', min: 0, step: '0.01' }
         ]
       }
     };

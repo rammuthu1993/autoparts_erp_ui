@@ -13,22 +13,17 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
         [attr.aria-label]="label || 'Preparing your workspace...'"
       >
         <div class="ring-stack">
-          @if (brandImageUrl) {
-            <img class="brand-image" [src]="brandImageUrl" alt="" />
-          }
-
-          <!-- Previous orbiting-dot loader (commented out per request)
-          <div class="orbit-loader" [class]="'orbit-loader orbit-' + size" aria-hidden="true">
-            <svg viewBox="0 0 64 64" class="orbit-svg">
-              <circle class="orbit-ring" cx="32" cy="32" r="24" />
-              <circle class="orbit-dot-cutout" cx="49" cy="15" r="7.5" />
-              <circle class="orbit-dot" cx="49" cy="15" r="4.8" />
-            </svg>
-          </div>
-          -->
-
-          <div class="zoho-ring-badge" [class]="'zoho-ring-badge badge-' + size" aria-hidden="true">
-            <span class="zoho-ring-spinner"></span>
+          <div class="brand-ring-loader" [class]="'brand-ring-loader ring-' + size" aria-hidden="true">
+            <span class="brand-ring-track"></span>
+            <span class="brand-ring-arc"></span>
+            <span class="brand-ring-arc-secondary"></span>
+            <div class="brand-icon-frame">
+              <img
+                class="brand-center-image"
+                [src]="brandImageUrl || defaultBrandImageUrl"
+                alt=""
+              />
+            </div>
           </div>
 
           @if (label) {
@@ -70,8 +65,8 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
       z-index: 2500;
       display: grid;
       place-items: center;
-      background: rgba(247, 248, 250, 0.88);
-      backdrop-filter: blur(2px);
+      background: rgba(247, 248, 250, 0.84);
+      backdrop-filter: blur(4px);
       animation: loader-fade-in 140ms ease-out;
     }
 
@@ -84,30 +79,95 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 16px;
       text-align: center;
     }
 
-    .brand-image {
-      max-height: 40px;
-      width: auto;
-      object-fit: contain;
+    .brand-ring-loader {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      filter: drop-shadow(0 6px 18px rgba(15, 23, 42, 0.08));
     }
+
+    .ring-xs { width: 44px; height: 44px; }
+    .ring-sm { width: 58px; height: 58px; }
+    .ring-md { width: 72px; height: 72px; }
+    .ring-lg { width: 84px; height: 84px; }
+
+    .brand-ring-track,
+    .brand-ring-arc,
+    .brand-ring-arc-secondary {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .brand-ring-track {
+      border: 3px solid rgba(22, 119, 200, 0.14);
+    }
+
+    .brand-ring-arc {
+      border: 3px solid transparent;
+      border-top-color: var(--erp-primary, #1677c8);
+      border-right-color: #0ea5e9;
+      animation: erp-loader-spin 0.95s cubic-bezier(0.55, 0.25, 0.35, 0.75) infinite;
+    }
+
+    .brand-ring-arc-secondary {
+      inset: 4px;
+      border: 2px solid transparent;
+      border-bottom-color: rgba(249, 115, 22, 0.85);
+      animation: erp-loader-spin-reverse 1.6s linear infinite;
+    }
+
+    .brand-icon-frame {
+      position: relative;
+      z-index: 1;
+      width: calc(100% - 16px);
+      height: calc(100% - 16px);
+      border-radius: 50%;
+      padding: 3px;
+      background: #ffffff;
+      box-shadow:
+        inset 0 0 0 1px rgba(15, 23, 42, 0.08),
+        0 2px 8px rgba(15, 23, 42, 0.08);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .brand-center-image {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+    }
+
+    .ring-xs .brand-ring-track,
+    .ring-xs .brand-ring-arc { border-width: 2px; }
+    .ring-xs .brand-ring-arc-secondary { inset: 3px; border-width: 1.5px; }
+    .ring-xs .brand-icon-frame { width: calc(100% - 10px); height: calc(100% - 10px); padding: 2px; }
+
+    .ring-sm .brand-ring-track,
+    .ring-sm .brand-ring-arc { border-width: 2.5px; }
+    .ring-sm .brand-icon-frame { width: calc(100% - 12px); height: calc(100% - 12px); padding: 2px; }
 
     .zoho-ring-badge {
       display: grid;
       place-items: center;
-      width: 56px;
-      height: 56px;
-      border: 3px solid #e2e8f0;
+      width: 40px;
+      height: 40px;
+      border: 2.5px solid #e2e8f0;
       border-radius: 50%;
       background: transparent;
     }
-
-    .badge-xs { width: 30px; height: 30px; border-width: 2px; }
-    .badge-sm { width: 40px; height: 40px; border-width: 2.5px; }
-    .badge-md { width: 48px; height: 48px; border-width: 3px; }
-    .badge-lg { width: 56px; height: 56px; border-width: 3px; }
 
     .zoho-ring-spinner {
       width: 46%;
@@ -121,9 +181,10 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 
     .ring-label {
       margin: 0;
-      color: var(--erp-text-secondary, #6b7280);
+      color: var(--erp-text-secondary, #475569);
       font-size: 13px;
-      font-weight: 400;
+      font-weight: 500;
+      letter-spacing: 0.01em;
     }
 
     /* Previous orbiting-dot loader styles (commented out per request)
@@ -180,12 +241,20 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
       }
     }
 
+    @keyframes erp-loader-spin-reverse {
+      to {
+        transform: rotate(-360deg);
+      }
+    }
+
     @keyframes loader-fade-in {
       from { opacity: 0; }
       to { opacity: 1; }
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .brand-ring-arc,
+      .brand-ring-arc-secondary,
       .zoho-ring-spinner,
       .spinner {
         animation: none;
@@ -199,6 +268,8 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LoaderComponent {
+  readonly defaultBrandImageUrl = '/images/autoparts-erp-icon.jpg';
+
   @Input() variant: 'inline' | 'block' | 'init' | 'overlay' = 'inline';
   @Input() size: 'xs' | 'sm' | 'md' | 'lg' = 'lg';
   @Input() tone: 'primary' | 'light' = 'primary';

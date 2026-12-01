@@ -1,0 +1,158 @@
+<div class="p-4 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold">AI Production Monitoring &amp; Cost Governance</h1>
+      <p class="text-sm text-gray-600">
+        Live Micrometer telemetry, provider health, token/cost estimates, ERP tool timings, RAG metrics, and alerts.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button type="button" class="px-3 py-1.5 border rounded" [class.font-semibold]="selectedWindow() === '24h'" (click)="selectWindow('24h')">24h</button>
+      <button type="button" class="px-3 py-1.5 border rounded" [class.font-semibold]="selectedWindow() === '7d'" (click)="selectWindow('7d')">7d</button>
+      <button type="button" class="px-3 py-1.5 border rounded" [class.font-semibold]="selectedWindow() === '30d'" (click)="selectWindow('30d')">30d</button>
+      <button type="button" class="px-3 py-1.5 bg-blue-600 text-white rounded" (click)="loadOverview()" [disabled]="loading()">
+        {{ loading() ? 'Refreshing...' : 'Refresh' }}
+      </button>
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="p-3 bg-red-50 border border-red-200 text-red-800 rounded">{{ errorMessage() }}</div>
+  }
+
+  @if (overview(); as data) {
+    <div class="text-xs text-gray-500">Generated at {{ data.generatedAt | date:'medium' }}</div>
+
+    <!-- Active Alerts -->
+    <section class="border rounded p-3 space-y-2">
+      <h2 class="font-semibold">Operational Alerts ({{ data.alerts.length }})</h2>
+      @if (data.alerts.length === 0) {
+        <p class="text-sm text-green-700">No active operational alerts.</p>
+      } @else {
+        <div class="space-y-2">
+          @for (alert of data.alerts; track alert.id) {
+            <div class="p-2 border rounded bg-amber-50">
+              <div class="font-medium">[{{ alert.severity }}] {{ alert.category }} — {{ alert.component }}</div>
+              <div class="text-sm">{{ alert.message }}</div>
+              <div class="text-xs text-gray-700">Action: {{ alert.recommendedAction }}</div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- AI Request Overview -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="p-3 border rounded">
+        <div class="text-xs text-gray-500">Total / Active Requests</div>
+        <div class="text-lg font-semibold">{{ data.requests.totalRequests }} / {{ data.requests.activeRequests }}</div>
+      </div>
+      <div class="p-3 border rounded">
+        <div class="text-xs text-gray-500">Success Rate</div>
+        <div class="text-lg font-semibold">{{ data.requests.successRate | percent:'1.1-1' }}</div>
+      </div>
+      <div class="p-3 border rounded">
+        <div class="text-xs text-gray-500">Avg / Max Latency</div>
+        <div class="text-lg font-semibold">{{ data.requests.avgLatencyMs | number:'1.0-0' }} / {{ data.requests.maxLatencyMs | number:'1.0-0' }} ms</div>
+      </div>
+      <div class="p-3 border rounded">
+        <div class="text-xs text-gray-500">Timeouts / Rate Limited</div>
+        <div class="text-lg font-semibold">{{ data.requests.timeoutRequests }} / {{ data.requests.rateLimitedRequests }}</div>
+      </div>
+    </section>
+
+    <!-- Token & Cost Analytics -->
+    <section class="border rounded p-3 space-y-1">
+      <h2 class="font-semibold">Token Usage &amp; Estimated Cost</h2>
+      <div class="text-sm">
+        Input: <strong>{{ data.tokenUsage.inputTokens }}</strong> |
+        Output: <strong>{{ data.tokenUsage.outputTokens }}</strong> |
+        Embedding: <strong>{{ data.tokenUsage.embeddingTokens }}</strong> |
+        Total: <strong>{{ data.tokenUsage.totalTokens }}</strong> |
+        Estimated Cost: <strong>{{ data.tokenUsage.estimatedCost | number:'1.4-6' }} {{ data.tokenUsage.currency }}</strong>
+      </div>
+      <div class="text-xs text-gray-600">
+        Provider-reported records: {{ data.tokenUsage.providerReportedUsageCount }} |
+        Estimated records: {{ data.tokenUsage.estimatedUsageCount }}
+      </div>
+    </section>
+
+    <!-- Provider Health -->
+    <section class="border rounded p-3 space-y-2">
+      <h2 class="font-semibold">AI Provider Health</h2>
+      @if (providers().length === 0) {
+        <p class="text-sm text-gray-600">No provider telemetry recorded yet.</p>
+      } @else {
+        <table class="w-full text-sm border-collapse">
+          <thead>
+            <tr class="text-left border-b">
+              <th class="py-1">Provider</th>
+              <th class="py-1">Status</th>
+              <th class="py-1">Success / Fail</th>
+              <th class="py-1">Consecutive Failures</th>
+              <th class="py-1">Avg Latency</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of providers(); track p.provider) {
+              <tr class="border-b">
+                <td class="py-1">{{ p.provider }}</td>
+                <td class="py-1">{{ p.status }}</td>
+                <td class="py-1">{{ p.successCount }} / {{ p.failureCount }}</td>
+                <td class="py-1">{{ p.consecutiveFailures }}</td>
+                <td class="py-1">{{ p.avgLatencyMs | number:'1.0-0' }} ms</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+
+    <!-- ERP Tool Analytics & System Pool -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="border rounded p-3 space-y-2">
+        <h2 class="font-semibold">ERP Tool Executions</h2>
+        @if (data.tools.length === 0) {
+          <p class="text-sm text-gray-600">No ERP tool executions recorded yet.</p>
+        } @else {
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="text-left border-b">
+                <th class="py-1">Operation</th>
+                <th class="py-1">Total (Fail)</th>
+                <th class="py-1">Avg Latency</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (tool of data.tools; track tool.operation) {
+                <tr class="border-b">
+                  <td class="py-1">{{ tool.operation }}</td>
+                  <td class="py-1">{{ tool.totalExecutions }} ({{ tool.failureCount }})</td>
+                  <td class="py-1">{{ tool.avgLatencyMs | number:'1.0-0' }} ms</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+
+      <div class="border rounded p-3 space-y-2">
+        <h2 class="font-semibold">RAG &amp; Database Pool Health</h2>
+        <div class="text-sm">
+          RAG Ingestions: <strong>{{ data.rag.ingestionCount }}</strong> |
+          Retrievals: <strong>{{ data.rag.retrievalCount }}</strong> |
+          Empty Rate: <strong>{{ data.rag.emptyRetrievalRate | percent:'1.1-1' }}</strong> |
+          Avg Retrieval: <strong>{{ data.rag.avgRetrievalLatencyMs | number:'1.0-0' }} ms</strong>
+        </div>
+        <div class="text-sm">
+          DB Pool (<strong>{{ data.system.dbPoolStatus }}</strong>):
+          Active {{ data.system.activeDbConnections }} /
+          Idle {{ data.system.idleDbConnections }} /
+          Total {{ data.system.totalDbConnections }}
+          (Awaiting: {{ data.system.threadsAwaitingDbConnection }})
+        </div>
+      </div>
+    </section>
+  }
+</div>

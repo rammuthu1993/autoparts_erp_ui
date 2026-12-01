@@ -14,12 +14,14 @@ import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
 type Section = 'sales-returns' | 'purchase-returns' | 'expenses' | 'ledgers';
 @Component({
   selector: 'app-finance-operations',
   standalone: true,
-  imports: [CommonModule, FormsModule, SalesReturnDetailDialogComponent, SalesReturnDialogComponent, PurchaseReturnDetailDialogComponent, SupplierCreditDialogComponent, AppSearchableSelectComponent, SkeletonComponent],
+  imports: [CommonModule, FormsModule, SalesReturnDetailDialogComponent, SalesReturnDialogComponent, PurchaseReturnDetailDialogComponent, SupplierCreditDialogComponent, AppSearchableSelectComponent, SkeletonComponent, AppIconComponent, AppTooltipDirective],
   templateUrl: './finance-operations.component.html',
   styleUrl: './finance-operations.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

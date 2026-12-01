@@ -1,12 +1,24 @@
 export interface AiChatRequest {
   conversationId: string | null;
   message: string;
+  idempotencyKey?: string;
+}
+
+export interface AiCitation {
+  documentId: string;
+  documentCode: string;
+  title: string;
+  version: number;
+  sectionTitle: string;
+  pageNumber?: number | null;
+  excerpt: string;
 }
 
 export interface AiChatResponse {
   conversationId: string;
   response: string;
   timestamp: string;
+  citations?: AiCitation[];
 }
 
 export interface AiConversation {
@@ -21,11 +33,13 @@ export interface AiMessage {
   role: 'USER' | 'ASSISTANT' | string;
   content: string;
   createdAt: string;
+  citations?: AiCitation[];
 }
 
 export interface AiConversationMessagesResponse {
   conversationId: string;
   messages: AiMessage[];
+  conversationSummary?: string | null;
 }
 
 export interface AiPageResponse<T> {

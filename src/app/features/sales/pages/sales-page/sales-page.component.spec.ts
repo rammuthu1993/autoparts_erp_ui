@@ -104,11 +104,14 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     get: vi.fn().mockReturnValue(of(issuedSale)),
     cancellationPreview: vi.fn().mockReturnValue(of(previewResponse)),
     cancel: vi.fn().mockReturnValue(of({ ...issuedSale, status: 'CANCELLED', balanceAmount: 0, paymentStatus: null, cancellationReason: 'Wrong part' })),
-    getCancellation: vi.fn().mockReturnValue(of(null))
+    getCancellation: vi.fn().mockReturnValue(of(null)),
+    cashRegisters: vi.fn().mockReturnValue(of([{ uuid: 'cr-1', registerCode: 'REG-1', name: 'Main Counter', active: true }]))
   };
 
   const mockAuth = {
-    hasPermission: vi.fn((perm: string) => perm === 'SALES.CANCEL_ISSUED' || perm === 'SALES.CANCEL' || perm === 'SALES.VIEW')
+    hasPermission: vi.fn((perm: string) =>
+      perm === 'SALES.CANCEL_ISSUED' || perm === 'SALES.CANCEL' || perm === 'SALES.VIEW' || perm === 'SALES.CREATE'
+    )
   };
 
   const mockToast = {
@@ -155,5 +158,55 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     );
     expect(component.showCancelDialog()).toBe(false);
     expect(mockToast.success).toHaveBeenCalled();
+  });
+
+  it('computes product-wise taxable, GST and line total based on quantity and discount', () => {
+    component.products.set([
+      {
+        uuid: 'prod-1',
+        productCode: 'BRK-01',
+        partNo: 'BP-100',
+        name: 'Brake Pad',
+        sellingPrice: 500,
+        unit: 'PCS',
+        active: true,
+        gstRate: 18,
+        cgstRate: 9,
+        sgstRate: 9,
+        igstRate: 18
+      }
+    ]);
+    component.openCreate();
+    expect(component.productLines.length).toBe(1);
+    component.productLines.at(0).patchValue({
+      productUuid: 'prod-1',
+      quantity: 3,
+      unitPrice: 500,
+      discountAmount: 100
+    });
+    component.onProductSelected(0);
+    expect(component.productLines.length).toBe(2);
+    component.productLines.at(0).patchValue({
+      quantity: 3,
+      unitPrice: 500,
+      discountAmount: 100
+    });
+
+    expect(component.lineTaxableAmount(0)).toBe(1400);
+    expect(component.lineTaxAmount(0)).toBe(252);
+    expect(component.lineTotalAmount(0)).toBe(1652);
+    expect(component.selectedLinesCount()).toBe(1);
+    expect(component.totalLineQuantity()).toBe(3);
+  });
+
+  it('blocks billing creation when no active cash register exists', () => {
+    mockSalesService.cashRegisters.mockReturnValueOnce(of([]));
+    component.openCreate();
+
+    expect(component.cashRegisterLoaded()).toBe(true);
+    expect(component.hasActiveCashRegister()).toBe(false);
+
+    component.createSale(false);
+    expect(mockToast.error).toHaveBeenCalledWith('Create an active cash register in Cash Register before billing.');
   });
 });

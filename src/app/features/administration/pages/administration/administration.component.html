@@ -85,22 +85,39 @@
                 </td>
                 <td>{{ u.createdAt | date:'dd MMM yyyy' }}</td>
                 <td>
-                  <div class="row-actions">
-                    <button type="button" (click)="openUserDetails(u)">Details</button>
+                  <div class="erp-action-group">
+                    <button class="erp-icon-btn" type="button" appTooltip="User details" aria-label="User details" (click)="openUserDetails(u)">
+                      <app-icon name="eye" [size]="15" />
+                    </button>
                     @if (canUpdateUser()) {
-                      <button type="button" (click)="editUser(u)">Edit</button>
+                      <button class="erp-icon-btn" type="button" appTooltip="Edit user" aria-label="Edit user" (click)="editUser(u)">
+                        <app-icon name="edit" [size]="15" />
+                      </button>
                     }
                     @if (canAssignRoles() && !isSelfUser(u)) {
-                      <button type="button" (click)="assignRoles(u)">Roles</button>
+                      <button class="erp-icon-btn" type="button" appTooltip="Assign roles" aria-label="Assign roles" (click)="assignRoles(u)">
+                        <app-icon name="shield" [size]="15" />
+                      </button>
                     }
                     @if (canResetPasswordFor(u)) {
-                      <button type="button" (click)="openPassword(u)">Reset password</button>
+                      <button class="erp-icon-btn" type="button" appTooltip="Reset password" aria-label="Reset password" (click)="openPassword(u)">
+                        <app-icon name="key" [size]="15" />
+                      </button>
                     }
                     @if (canUpdateStatus() && !isSelfUser(u)) {
-                      <button type="button" (click)="requestStatusChange(u, !u.enabled)">{{ u.enabled ? 'Disable' : 'Enable' }}</button>
+                      <button
+                        [class]="u.enabled ? 'erp-icon-btn danger' : 'erp-icon-btn success'"
+                        type="button"
+                        [appTooltip]="u.enabled ? 'Disable user' : 'Enable user'"
+                        [attr.aria-label]="u.enabled ? 'Disable user' : 'Enable user'"
+                        (click)="requestStatusChange(u, !u.enabled)">
+                        <app-icon [name]="u.enabled ? 'ban' : 'rotate-cw'" [size]="15" />
+                      </button>
                     }
                     @if (canUpdateStatus() && u.locked) {
-                      <button type="button" (click)="unlockUser(u)">Unlock</button>
+                      <button class="erp-icon-btn success" type="button" appTooltip="Unlock user" aria-label="Unlock user" (click)="unlockUser(u)">
+                        <app-icon name="check-circle" [size]="15" />
+                      </button>
                     }
                   </div>
                 </td>
@@ -293,7 +310,11 @@
                 <td>{{ a.description || '—' }}</td>
                 <td><span class="badge-change">{{ summarizeAuditChanges(a) }}</span></td>
                 <td>
-                  <button class="link-btn" type="button" (click)="openAuditViewer(a)">View</button>
+                  <div class="erp-action-group">
+                    <button class="erp-icon-btn" type="button" appTooltip="View audit details" aria-label="View audit details" (click)="openAuditViewer(a)">
+                      <app-icon name="eye" [size]="15" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             } @empty {
