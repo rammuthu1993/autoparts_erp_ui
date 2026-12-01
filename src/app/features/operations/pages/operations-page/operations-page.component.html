@@ -79,7 +79,13 @@
     </div>
   }
 
-  @if (loading()) { <div class="loading-state"><span class="spinner"></span> Loading {{ title().toLowerCase() }}…</div> }
+  @if (loading()) {
+    @if (type() === 'cash-register' && cashTab() === 'registers') {
+      <app-skeleton variant="cards" [count]="3" />
+    } @else {
+      <app-skeleton variant="table" [rows]="6" [columns]="6" />
+    }
+  }
 
   @if (!loading() && type() === 'purchases' && !purchaseEntryPage()) {
     <div class="table-card"><div class="table-scroll"><table>

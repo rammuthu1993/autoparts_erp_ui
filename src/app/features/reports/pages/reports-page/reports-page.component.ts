@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 
 type TrendMetric =
   | 'salesRevenue'
@@ -20,7 +21,7 @@ type TrendMetric =
   | 'expenses'
   | 'netCashflow';
 type ReportTab = 'overview' | 'inventory' | 'customers' | 'suppliers' | 'targets' | 'quality' | 'reconciliation' | 'scenario';
-@Component({ selector: 'app-reports-page', standalone: true, imports: [CommonModule, FormsModule, CurrencyPipe, DatePipe, DecimalPipe], templateUrl: './reports-page.component.html', styleUrl: './reports-page.component.scss', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'app-reports-page', standalone: true, imports: [CommonModule, FormsModule, CurrencyPipe, DatePipe, DecimalPipe, SkeletonComponent], templateUrl: './reports-page.component.html', styleUrl: './reports-page.component.scss', changeDetection: ChangeDetectionStrategy.OnPush })
 export class ReportsPageComponent {
   private readonly http = inject(HttpClient); private readonly auth = inject(AuthStateService); private readonly toast = inject(ToastService);
   readonly canAdvanced = computed(() => this.auth.hasPermission('REPORTS.ADVANCED_VIEW'));

@@ -67,6 +67,7 @@
         <footer class="modal-footer">
           <button class="secondary-button" type="button" (click)="vm.closeForm()" [disabled]="vm.submitting()" [attr.data-tooltip]="'Close without saving'">✕ Cancel</button>
           <button class="primary-button" type="submit" [disabled]="vm.submitting()">
+            @if (vm.submitting()) { <span class="btn-spinner" aria-hidden="true"></span> }
             {{ vm.submitting() ? 'Saving...' : (vm.editingUuid() ? 'Save changes' : 'Create ' + vm.config().singular) }}
           </button>
         </footer>

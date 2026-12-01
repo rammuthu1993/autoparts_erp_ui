@@ -1,10 +1,8 @@
 <router-outlet />
 <app-toast />
-@if (loading.isLoading()) {
-  <div class="global-loading" role="status" aria-live="polite" aria-label="Loading">
-    <div class="loading-panel">
-      <span class="loading-spinner"></span>
-      <span>Loading...</span>
-    </div>
-  </div>
+
+@if (loading.isInitializing()) {
+  <app-loader variant="init" size="lg" label="Preparing your workspace..." />
+} @else if (navigating() || loading.isVisible()) {
+  <app-loader variant="overlay" size="lg" label="Preparing your workspace..." />
 }

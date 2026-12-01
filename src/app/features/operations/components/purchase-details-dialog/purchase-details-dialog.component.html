@@ -28,7 +28,7 @@
               <button type="button" class="secondary" (click)="vm.editPurchaseDraft(purchase)">Edit draft</button>
             }
             @if (vm.canReceivePurchase) {
-              <button type="button" class="primary" [disabled]="vm.saving()" (click)="vm.receivePurchase(purchase)">Receive into inventory</button>
+              <button type="button" class="primary" [disabled]="vm.saving()" (click)="vm.receivePurchase(purchase)">@if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }Receive into inventory</button>
             }
             @if (vm.canCancelPurchase) {
               <button type="button" class="secondary warn" [disabled]="vm.saving()" (click)="vm.cancelPurchaseDraft(purchase)">Cancel draft</button>
@@ -83,6 +83,7 @@
           <label class="wide-field">Notes<input formControlName="notes" maxlength="500"></label>
           <footer class="wide-field">
             <button class="primary" type="submit" [disabled]="vm.saving() || vm.paymentForm.invalid || (vm.paymentForm.controls.paymentMethod.value === 'CASH' && !vm.myActiveCashSession()) || (vm.purchasePaymentSummary() && (vm.paymentForm.controls.amount.value ?? 0) > vm.purchasePaymentSummary()!.balanceAmount)">
+              @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
               {{ vm.saving() ? 'Saving…' : 'Record supplier payment' }}
             </button>
           </footer>

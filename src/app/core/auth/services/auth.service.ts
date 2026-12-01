@@ -1,8 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 
-import {
-  HttpClient
-} from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 
 import {
   Observable,
@@ -16,6 +14,7 @@ import { LoginResponse } from '../models/auth-response.model';
 import { AuthStateService } from './auth-state.service';
 
 import { AUTH_API } from '../../http/api/api-config';
+import { SKIP_GLOBAL_LOADING } from '../../http/interceptors/loading.interceptor';
 
 @Injectable({
   providedIn: 'root'
@@ -31,7 +30,8 @@ export class AuthService {
     return this.http
       .post<LoginResponse>(
         AUTH_API.login,
-        request
+        request,
+        { context: new HttpContext().set(SKIP_GLOBAL_LOADING, true) }
       )
       .pipe(
         tap(response => this.authState.setSession(response))

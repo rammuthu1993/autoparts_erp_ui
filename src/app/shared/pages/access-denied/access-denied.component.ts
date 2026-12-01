@@ -14,10 +14,10 @@ import { RouterLink } from '@angular/router';
     </section>
   `,
   styles: [`
-    .denied{min-height:55vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#172033}
-    .code{font-size:64px;font-weight:800;color:#cbd5e1;letter-spacing:-.06em}
-    h1{margin:0;font-size:24px}p{color:#64748b;font-size:13px}
-    a{margin-top:10px;color:#2457c5;font-size:13px;font-weight:700;text-decoration:none}
+    .denied{min-height:55vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--erp-text-primary)}
+    .code{font-size:56px;font-weight:700;color:var(--erp-border-strong);letter-spacing:-0.04em}
+    h1{margin:4px 0 6px;font-size:22px;font-weight:700}p{color:var(--erp-text-secondary);font-size:13px}
+    a{margin-top:12px;padding:8px 16px;border-radius:var(--erp-radius-sm);background:var(--erp-primary);color:#fff;font-size:13px;font-weight:600;text-decoration:none}
   `],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

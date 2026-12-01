@@ -33,6 +33,7 @@
       <footer class="wide-field">
         <button type="button" class="secondary" (click)="vm.showReconcile.set(false)">Cancel</button>
         <button type="submit" class="primary" [disabled]="vm.saving() || vm.reconcileForm.invalid || vm.reconcileDifference() === 0">
+          @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
           {{ vm.saving() ? 'Reconciling…' : 'Confirm reconciliation' }}
         </button>
       </footer>

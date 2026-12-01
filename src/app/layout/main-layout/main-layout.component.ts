@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { AuthStateService } from '../../core/auth/services/auth-state.service';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
@@ -29,7 +29,6 @@ export class MainLayoutComponent {
 
   readonly mobileExpanded = signal(false);
   readonly isLoggingOut = signal(false);
-  readonly navigating = signal(false);
   readonly currentUrl = signal(this.router.url);
 
   readonly navigation: NavigationGroup[] = [
@@ -86,13 +85,10 @@ export class MainLayoutComponent {
 
   constructor() {
     this.router.events.subscribe(event => {
-      if (event instanceof NavigationStart) this.navigating.set(true);
       if (event instanceof NavigationEnd) {
         this.currentUrl.set(event.urlAfterRedirects);
-        this.navigating.set(false);
         this.mobileExpanded.set(false);
       }
-      if (event instanceof NavigationCancel || event instanceof NavigationError) this.navigating.set(false);
     });
   }
 

@@ -1,7 +1,7 @@
 <section class="reports-page">
   <div class="page-heading"><div><span class="eyebrow">BUSINESS INTELLIGENCE</span><h1>Reports &amp; Analytics</h1><p>Review operational performance, monitor data quality and understand business trends.</p></div><div class="date-filter"><label>From <input type="date" [ngModel]="fromDate()" (ngModelChange)="setFrom($event)"></label><label>To <input type="date" [ngModel]="toDate()" (ngModelChange)="setTo($event)"></label><button class="primary-btn" (click)="applyDates()">Apply</button><button class="secondary-btn" (click)="exportExcel()" [disabled]="loading()">Export Excel</button><button class="secondary-btn" (click)="exportCsv()" [disabled]="loading()">CSV</button></div></div>
   <nav class="report-tabs" aria-label="Report sections"><button *ngFor="let tab of visibleTabs()" [class.active]="activeTab()===tab.key" (click)="setTab(tab.key)">{{tab.label}}</button></nav>
-  <div class="loading-line" *ngIf="loading()"><span></span>Loading report data…</div>
+  <app-skeleton variant="dashboard" *ngIf="loading()" />
   <ng-container [ngSwitch]="activeTab()">
     <ng-container *ngSwitchCase="'overview'"><ng-container *ngIf="overview() as r"><div class="metric-grid"><article class="metric-card"><span>Sales invoices</span><strong>{{r.sales?.invoiceCount||0}}</strong><small>{{r.sales?.invoiceTotal|currency:'INR':'symbol':'1.0-0'}}</small></article><article class="metric-card"><span>Collections</span><strong>{{r.sales?.collectionTotal|currency:'INR':'symbol':'1.0-0'}}</strong><small>Cash, UPI, card and bank</small></article><article class="metric-card"><span>Outstanding</span><strong>{{r.sales?.invoiceOutstandingAmount|currency:'INR':'symbol':'1.0-0'}}</strong><small>Unpaid sales invoice amount</small></article><article class="metric-card"><span>Purchases</span><strong>{{r.purchases?.purchaseCount||0}}</strong><small>{{r.purchases?.purchaseTotal|currency:'INR':'symbol':'1.0-0'}}</small></article><article class="metric-card"><span>Purchase payments</span><strong>{{r.purchases?.paymentTotal|currency:'INR':'symbol':'1.0-0'}}</strong><small>Supplier payments</small></article><article class="metric-card"><span>Expenses</span><strong>{{r.expenses?.expenseTotal|currency:'INR':'symbol':'1.0-0'}}</strong><small>{{r.expenses?.expenseCount||0}} expense records</small></article></div>
       <article class="panel trend-panel">
@@ -13,7 +13,7 @@
             <button type="button" class="trend-range-btn" (click)="applyRecommendedTrendWindow()" [disabled]="trendLoading()">Set recommended range</button>
           </div>
         </div>
-        <div class="trend-loading" *ngIf="trendLoading()" aria-live="polite">Loading trend data…</div>
+        <app-skeleton variant="rect" height="175px" *ngIf="trendLoading()" />
         <div class="trend-error" *ngIf="!trendLoading() && trendError()" role="alert">
           <span>{{trendError()}}</span><button type="button" class="trend-retry" (click)="loadTrends()">Retry</button>
         </div>

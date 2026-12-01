@@ -191,7 +191,7 @@
         }
 
         @if (rolePermissionsLoading()) {
-          <div class="empty">Loading role permissions…</div>
+          <app-skeleton variant="table" [rows]="4" [columns]="3" />
         } @else if (rolePermissionsError(); as err) {
           <div class="error-box">
             <span>{{ err }}</span>
@@ -350,7 +350,7 @@
         @if (settingsError()) {
           <div class="error-box">{{ settingsError() }}</div>
         } @else if (settingsLoading()) {
-          <div class="loading">Loading settings…</div>
+          <app-skeleton variant="kpi-grid" [count]="4" />
         } @else {
           <div class="panel-head">
             <div>
@@ -548,7 +548,7 @@
   }
 
   @if (loading()) {
-    <div class="loading">Loading administration data…</div>
+    <app-skeleton variant="table" [rows]="6" [columns]="5" />
   }
 
   @if (showUserForm()) {

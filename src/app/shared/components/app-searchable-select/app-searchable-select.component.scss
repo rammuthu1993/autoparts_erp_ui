@@ -1,69 +1,141 @@
-:host { display: block; min-width: 0; }
-:host(.ng-invalid.ng-touched) input {
-  border-color: #dc2626;
-  background-color: #fffafa;
-  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.08);
+:host {
+  display: block;
+  min-width: 0;
 }
-.searchable-select { position: relative; width: 100%; }
+
+:host(.ng-invalid.ng-touched) input {
+  border-color: var(--erp-danger);
+  background-color: #fffafa;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.1);
+}
+
+.searchable-select {
+  position: relative;
+  width: 100%;
+}
+
 .searchable-select input {
   width: 100%;
-  height: 38px;
+  height: var(--erp-input-height);
   box-sizing: border-box;
-  padding: 9px 34px 9px 10px;
-  border: 1px solid #dce3ed;
-  border-radius: 7px;
+  padding: 0 32px 0 11px;
+  border: 1px solid var(--erp-border-strong);
+  border-radius: var(--erp-radius-sm);
   outline: 0;
-  background: #fff;
-  color: #172033;
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
 }
-.searchable-select input:focus { border-color: #7ba1ed; box-shadow: 0 0 0 3px rgba(36,87,197,.09); }
-.searchable-select.disabled input { background: #f2f5f8; color: #94a3b8; }
+
+.searchable-select input:hover:not(:disabled):not(:focus) {
+  border-color: #9ca3af;
+}
+
+.searchable-select input:focus {
+  border-color: var(--erp-primary);
+  box-shadow: 0 0 0 3px rgba(22, 119, 200, 0.12);
+}
+
+.searchable-select.disabled input {
+  background: var(--erp-surface-hover);
+  color: var(--erp-text-muted);
+  border-color: var(--erp-border);
+  cursor: not-allowed;
+}
+
 .clear-button {
   position: absolute;
-  top: 7px;
+  top: 50%;
   right: 7px;
-  width: 24px;
-  height: 24px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #94a3b8;
-  font-size: 18px;
-  line-height: 20px;
+  color: var(--erp-text-muted);
+  font-size: 16px;
+  line-height: 1;
 }
-.clear-button:hover { background: #eef2f7; color: #526176; }
+
+.clear-button:hover {
+  background: var(--erp-surface-hover);
+  color: var(--erp-text-body);
+}
+
 .suggestions {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
   z-index: 1800;
   width: 100%;
+  min-width: 220px;
+  max-width: calc(100vw - 24px);
   max-height: 260px;
   overflow-y: auto;
-  border: 1px solid #dce5f0;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 12px 30px rgba(15,23,42,.14);
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+  box-shadow: var(--erp-shadow-dropdown);
 }
+
 .suggestions button {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(0,1fr) auto;
-  gap: 3px 10px;
-  padding: 9px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 9px 12px;
   border: 0;
-  border-bottom: 1px solid #f0f3f7;
-  background: #fff;
-  color: #334155;
+  border-bottom: 1px solid var(--erp-surface-hover);
+  background: var(--erp-surface);
+  color: var(--erp-text-body);
   text-align: left;
   cursor: pointer;
 }
-.suggestions button:last-child { border-bottom: 0; }
-.suggestions button:hover, .suggestions button.active { background: #f3f7fd; }
-.suggestion-main { overflow: hidden; grid-column: 1; color: #24344b; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.suggestion-detail { grid-column: 1; color: #718096; font-size: 10px; }
-.suggestion-meta { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: #526176; font-size: 10px; font-weight: 700; text-align: right; }
-.suggestion-state { padding: 14px 10px; color: #94a3b8; font-size: 11px; text-align: center; }
+
+.suggestions button:last-child {
+  border-bottom: 0;
+}
+
+.suggestions button:hover,
+.suggestions button.active {
+  background: var(--erp-primary-soft);
+}
+
+.suggestion-main {
+  overflow: hidden;
+  grid-column: 1;
+  color: var(--erp-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion-detail {
+  grid-column: 1;
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+}
+
+.suggestion-meta {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.suggestion-state {
+  padding: 14px 12px;
+  color: var(--erp-text-muted);
+  font-size: 12px;
+  text-align: center;
+}

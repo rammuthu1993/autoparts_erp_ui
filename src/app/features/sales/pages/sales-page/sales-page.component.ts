@@ -27,11 +27,12 @@ interface SalesTaxPreview {
   missingTaxProducts: string[];
 }
 import { SalesService } from '../../services/sales.service';
+import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 
 @Component({
   selector: 'app-sales-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, SalesCancellationDialogComponent, SalesPaymentDialogComponent, SalesDetailsDialogComponent, SalesCreateDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, SalesCancellationDialogComponent, SalesPaymentDialogComponent, SalesDetailsDialogComponent, SalesCreateDialogComponent, SkeletonComponent],
   templateUrl: './sales-page.component.html',
   styleUrl: './sales-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

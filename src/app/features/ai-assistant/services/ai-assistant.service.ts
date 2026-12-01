@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api/api-config';
+import { SKIP_GLOBAL_LOADING } from '../../../core/http/interceptors/loading.interceptor';
 import {
   AiChatRequest, AiChatResponse, AiConversation, AiConversationMessagesResponse,
   AiPageResponse
@@ -13,7 +14,9 @@ export class AiAssistantService {
   private readonly baseUrl = `${API_BASE_URL}/api/v1/ai`;
 
   chat(request: AiChatRequest): Observable<AiChatResponse> {
-    return this.http.post<AiChatResponse>(`${this.baseUrl}/chat`, request);
+    return this.http.post<AiChatResponse>(`${this.baseUrl}/chat`, request, {
+      context: new HttpContext().set(SKIP_GLOBAL_LOADING, true)
+    });
   }
 
   getConversations(page = 0, size = 20): Observable<AiPageResponse<AiConversation>> {
@@ -42,6 +45,10 @@ export class AiAssistantService {
   }
 
   cancel(conversationId: string): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/conversations/${conversationId}/cancel`, {});
+    return this.http.post<void>(
+      `${this.baseUrl}/conversations/${conversationId}/cancel`,
+      {},
+      { context: new HttpContext().set(SKIP_GLOBAL_LOADING, true) }
+    );
   }
 }

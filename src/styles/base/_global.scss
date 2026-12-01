@@ -1,10 +1,60 @@
-
 @use '../abstracts/variables' as *;
 
+:root {
+  --erp-bg: #{$background};
+  --erp-surface: #{$surface};
+  --erp-surface-subtle: #{$surface-subtle};
+  --erp-surface-hover: #{$surface-hover};
+
+  --erp-primary: #{$primary};
+  --erp-primary-hover: #{$primary-hover};
+  --erp-primary-soft: #{$primary-soft};
+  --erp-primary-border: #{$primary-border};
+
+  --erp-text-primary: #{$text-primary};
+  --erp-text-body: #{$text-body};
+  --erp-text-secondary: #{$text-secondary};
+  --erp-text-muted: #{$text-muted};
+
+  --erp-border: #{$border};
+  --erp-border-strong: #{$border-strong};
+
+  --erp-success: #15803d;
+  --erp-success-soft: #ecfdf5;
+  --erp-success-border: #a7f3d0;
+
+  --erp-warning: #b45309;
+  --erp-warning-soft: #fffbeb;
+  --erp-warning-border: #fde68a;
+
+  --erp-danger: #dc2626;
+  --erp-danger-soft: #fef2f2;
+  --erp-danger-border: #fecaca;
+
+  --erp-info: #1677c8;
+  --erp-info-soft: #ebf4fc;
+  --erp-info-border: #bfdbfe;
+
+  --erp-radius-sm: #{$radius-sm};
+  --erp-radius-md: #{$radius-md};
+  --erp-radius-lg: #{$radius-lg};
+
+  --erp-shadow-xs: #{$shadow-xs};
+  --erp-shadow-sm: #{$shadow-card};
+  --erp-shadow-dropdown: #{$shadow-dropdown};
+  --erp-shadow-modal: #{$shadow-modal};
+
+  --erp-input-height: 36px;
+  --erp-btn-height: 36px;
+  --erp-font: #{$font-family};
+}
+
 body {
-  font-family: $font-family;
-  color: $text-primary;
-  background: $background;
+  font-family: var(--erp-font);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--erp-text-body);
+  background: var(--erp-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -12,12 +62,14 @@ body {
 input,
 select,
 textarea {
-  transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
+  transition: border-color var(--erp-transition-fast, 140ms ease),
+              box-shadow var(--erp-transition-fast, 140ms ease),
+              background-color var(--erp-transition-fast, 140ms ease);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #a1abb9;
+  color: var(--erp-text-muted);
 }
 
 /* Shared touched-field validation presentation */
@@ -33,9 +85,9 @@ textarea[aria-invalid='true'],
 td input.invalid,
 td select.invalid,
 td textarea.invalid {
-  border-color: #dc2626 !important;
+  border-color: var(--erp-danger) !important;
   background-color: #fffafa;
-  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.08);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.1);
 }
 
 .field-error,
@@ -54,10 +106,10 @@ td textarea.invalid {
   margin-top: 4px;
   font-size: 11px;
   line-height: 1.35;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .app-surface {
   min-height: 100vh;
-  background: $background;
+  background: var(--erp-bg);
 }

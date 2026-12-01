@@ -23,7 +23,7 @@
       </div>
       <footer class="modal-footer"><button class="secondary-button" type="button"
           (click)="vm.closePayment()">Cancel</button>
-        <button class="primary-button" type="submit" [disabled]="vm.paymentSaving()">{{ vm.paymentSaving() ? 'Saving...' :
+        <button class="primary-button" type="submit" [disabled]="vm.paymentSaving()">@if (vm.paymentSaving()) { <span class="btn-spinner" aria-hidden="true"></span> }{{ vm.paymentSaving() ? 'Saving...' :
           'Record payment' }}</button>
       </footer>
     </form>

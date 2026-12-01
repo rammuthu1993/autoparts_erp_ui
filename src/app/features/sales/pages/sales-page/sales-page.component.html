@@ -74,6 +74,9 @@
     </div>
   </div>
 
+  @if (loading() && rows().length === 0) {
+    <app-skeleton variant="table" [rows]="6" [columns]="8" />
+  } @else {
   <div class="table-card">
     <div class="table-heading">
       <strong>Invoice register</strong><span>{{ totalElements() }} records</span>
@@ -171,6 +174,7 @@
       </div>
     </footer>
   </div>
+  }
 </section>
 
 

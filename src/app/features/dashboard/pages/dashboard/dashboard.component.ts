@@ -6,13 +6,14 @@ import {
   InventoryStock
 } from '../../models/dashboard.model';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 
 type TrendMetric = 'salesRevenue' | 'collections' | 'purchaseValue' | 'expenses' | 'refunds';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, AppIconComponent],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, AppIconComponent, SkeletonComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

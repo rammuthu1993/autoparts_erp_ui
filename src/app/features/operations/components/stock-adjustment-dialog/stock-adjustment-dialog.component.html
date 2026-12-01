@@ -48,6 +48,7 @@
       <footer class="wide-field">
         <button type="button" class="secondary" (click)="vm.showAdjust.set(false)">Cancel</button>
         <button type="submit" class="primary" [disabled]="vm.saving() || (!stock && !vm.selected()) || vm.stockOptionsLoading() || vm.adjustmentForm.invalid || vm.adjustmentForm.controls.quantityChange.value === 0 || (vm.selected() && vm.adjustmentPreviewQty() < 0)">
+          @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
           {{ vm.saving() ? 'Saving…' : 'Save adjustment' }}
         </button>
       </footer>

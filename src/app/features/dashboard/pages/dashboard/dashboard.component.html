@@ -13,8 +13,12 @@
         <input aria-label="To date" type="date" [value]="toDate()" (change)="onToDateChange($event)" />
       </div>
       <button class="refresh-button" type="button" (click)="loadDashboard()" [disabled]="loading()">
-        <app-icon name="refresh" [size]="16" />
-        <span>{{ loading() ? 'Loading' : 'Apply / Refresh' }}</span>
+        @if (loading()) {
+          <span class="btn-spinner" aria-hidden="true"></span>
+        } @else {
+          <app-icon name="refresh" [size]="16" />
+        }
+        <span>{{ loading() ? 'Loading…' : 'Apply / Refresh' }}</span>
       </button>
     </div>
   </div>
@@ -41,11 +45,7 @@
   }
 
   @if (loading() && !summary()) {
-    <div class="loading-panel">
-      <div class="loading-spinner"></div>
-      <strong>Loading your business overview</strong>
-      <span>Retrieving summary and stock information…</span>
-    </div>
+    <app-skeleton variant="dashboard" />
   } @else {
     <div class="section-caption">
       <span>PERFORMANCE SNAPSHOT</span>
@@ -154,7 +154,7 @@
       @if (trendsError()) {
         <div class="inline-error">{{ trendsError() }} <button type="button" (click)="setTrendGroup(trendGroup())">Retry</button></div>
       } @else if (trendsLoading()) {
-        <div class="trend-empty">Loading business trends…</div>
+        <app-skeleton variant="rect" height="175px" />
       } @else if (trendBars().length) {
         <div class="trend-summary">
           <strong>{{ trendMetricLabel() }}</strong>

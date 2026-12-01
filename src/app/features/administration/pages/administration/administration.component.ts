@@ -9,6 +9,7 @@ import * as XLSX from 'xlsx';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 
 type AdminTab = 'users' | 'roles' | 'audit' | 'settings';
 type SettingsSection =
@@ -171,7 +172,7 @@ const CRITICAL_ADMIN_PERMISSIONS = [
 @Component({
   selector: 'app-administration',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SkeletonComponent],
   templateUrl: './administration.component.html',
   styleUrl: './administration.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

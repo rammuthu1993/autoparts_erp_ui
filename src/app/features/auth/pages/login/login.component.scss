@@ -1,5 +1,3 @@
-@use '../../../../../styles/abstracts/variables' as *;
-
 :host {
   display: block;
   width: 100%;
@@ -7,26 +5,26 @@
 
 .login-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 400px;
   margin: auto;
 }
 
 .login-heading {
-  margin-bottom: 38px;
+  margin-bottom: 28px;
 
   h2 {
-    margin: 0 0 10px;
-    color: $color-text-primary;
-    font-size: 32px;
-    font-weight: 750;
-    letter-spacing: -1px;
+    margin: 0 0 8px;
+    color: var(--erp-text-primary);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
   p {
     margin: 0;
-    color: $color-text-secondary;
-    font-size: 14px;
-    line-height: 1.6;
+    color: var(--erp-text-secondary);
+    font-size: 13px;
+    line-height: 1.55;
   }
 }
 
@@ -35,77 +33,56 @@
 }
 
 .form-field {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 
   label {
     display: block;
-    margin-bottom: 9px;
-    color: $color-text-primary;
-    font-size: 13px;
-    font-weight: 650;
+    margin-bottom: 6px;
+    color: var(--erp-text-body);
+    font-size: 12px;
+    font-weight: 600;
   }
 
   input {
     width: 100%;
-    height: 48px;
-    padding: 0 14px;
-    border: 1px solid $color-border;
-    border-radius: $radius-md;
-    outline: none;
-    color: $color-text-primary;
-    background: white;
-    font-size: 14px;
-    transition: border-color $transition-fast,
-                box-shadow $transition-fast;
-
-    &::placeholder {
-      color: #9aa7b8;
-    }
-
-    &:hover {
-      border-color: #aabbd2;
-    }
-
-    &:focus {
-      border-color: $color-primary;
-      box-shadow: 0 0 0 3px rgba(36, 87, 167, 0.1);
-    }
-
-    &[aria-invalid='true'] {
-      border-color: $color-danger;
-    }
+    height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
   }
 }
 
 .required {
-  color: $color-danger;
+  color: var(--erp-danger);
 }
 
 .password-container {
   position: relative;
 
   input {
-    padding-right: 70px;
+    padding-right: 64px;
   }
 }
 
 .password-toggle {
   position: absolute;
   top: 50%;
-  right: 14px;
-  padding: 5px;
+  right: 12px;
+  padding: 4px 6px;
   transform: translateY(-50%);
   border: 0;
-  color: $color-primary;
+  border-radius: var(--erp-radius-sm);
+  color: var(--erp-primary);
   background: transparent;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
+
+  &:hover {
+    background: var(--erp-primary-soft);
+  }
 }
 
 .field-error {
-  display: block;
-  margin-top: 7px;
-  color: $color-danger;
+  margin-top: 6px;
   font-size: 12px;
 }
 
@@ -114,34 +91,33 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 8px 0 30px;
+  margin: 6px 0 24px;
 }
 
 .remember-option {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: $color-text-secondary;
+  color: var(--erp-text-secondary);
   font-size: 13px;
   cursor: pointer;
 
   input {
     width: 15px;
     height: 15px;
-    accent-color: $color-primary;
   }
 }
 
 .forgot-password {
   padding: 0;
   border: 0;
-  color: $color-primary;
+  color: var(--erp-primary);
   background: transparent;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 
   &:disabled {
-    color: #8b9ab0;
+    color: var(--erp-text-muted);
     cursor: not-allowed;
   }
 }
@@ -150,62 +126,57 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  height: 50px;
+  height: 42px;
   border: 0;
-  border-radius: $radius-md;
-  color: white;
-  background: $color-primary;
+  border-radius: var(--erp-radius-sm);
+  color: #ffffff;
+  background: var(--erp-primary);
   font-size: 14px;
-  font-weight: 700;
-  transition: background $transition-fast,
-              transform $transition-fast;
+  font-weight: 600;
+  transition: background-color 140ms ease;
 
   &:hover:not(:disabled) {
-    background: $color-primary-hover;
-  }
-
-  &:active:not(:disabled) {
-    transform: translateY(1px);
+    background: var(--erp-primary-hover);
   }
 
   &:disabled {
-    opacity: 0.7;
+    opacity: 0.65;
   }
 
   &:focus-visible {
-    outline: 3px solid rgba(36, 87, 167, 0.3);
-    outline-offset: 3px;
+    outline: 3px solid rgba(22, 119, 200, 0.25);
+    outline-offset: 2px;
   }
 }
 
 .button-spinner {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: white;
+  border-top-color: #ffffff;
   border-radius: 50%;
   animation: spin 700ms linear infinite;
 }
 
 .error-banner {
-  margin-bottom: 22px;
-  padding: 12px 14px;
-  border: 1px solid #fecaca;
-  border-radius: $radius-md;
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--erp-danger-border);
+  border-radius: var(--erp-radius-sm);
   color: #991b1b;
-  background: #fef2f2;
+  background: var(--erp-danger-soft);
   font-size: 13px;
 }
 
 .login-footer {
   display: flex;
   justify-content: space-between;
-  margin-top: 50px;
-  padding-top: 20px;
-  border-top: 1px solid #edf0f5;
-  color: #8a96a8;
+  margin-top: 36px;
+  padding-top: 16px;
+  border-top: 1px solid var(--erp-border);
+  color: var(--erp-text-muted);
   font-size: 11px;
 }
 
@@ -219,26 +190,27 @@
   .mobile-brand {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 55px;
-    font-size: 17px;
-    font-weight: 750;
+    gap: 10px;
+    margin-bottom: 36px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--erp-text-primary);
   }
 
   .mobile-logo {
     display: grid;
     place-items: center;
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    color: $color-primary;
-    background: #eaf1fc;
-    font-size: 17px;
-    font-weight: 800;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--erp-radius-md);
+    color: #ffffff;
+    background: var(--erp-primary);
+    font-size: 15px;
+    font-weight: 700;
   }
 
   .login-heading h2 {
-    font-size: 28px;
+    font-size: 24px;
   }
 }
 

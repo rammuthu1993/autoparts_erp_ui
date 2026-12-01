@@ -146,6 +146,7 @@
           {{ vm.saving() ? 'Saving...' : (vm.editingDraftUuid() ? 'Save changes' : 'Create draft') }}
         </button>
         <button class="primary-button" type="button" (click)="vm.createSale(true)" [disabled]="vm.saving() || !vm.canComplete() || vm.taxPreview().missingTaxProducts.length > 0">
+          @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
           {{ vm.saving() ? 'Processing...' : (vm.editingDraftUuid() ? 'Save & complete' : 'Complete invoice') }}
         </button>
       </footer>

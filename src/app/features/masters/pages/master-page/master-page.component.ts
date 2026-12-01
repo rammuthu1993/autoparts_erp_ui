@@ -16,6 +16,7 @@ import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { MastersService } from '../../services/masters.service';
+import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import {
   CustomerDuplicateWarning,
   MasterColumn,
@@ -85,7 +86,8 @@ const REQUIRED_PHONE_PATTERN = '^[0-9+\\- ()]{7,20}$';
     MasterFormDialogComponent,
     MasterDetailsDialogComponent,
     MasterConfirmDialogComponent,
-    PartyDetailsDialogComponent
+    PartyDetailsDialogComponent,
+    SkeletonComponent
   ],
   templateUrl: './master-page.component.html',
   styleUrl: './master-page.component.scss',

@@ -52,6 +52,9 @@
     <div class="alert error">{{ error }}</div>
   }
 
+  @if (loading() && rows().length === 0) {
+    <app-skeleton variant="table" [rows]="6" [columns]="config().columns.length + 1" />
+  } @else {
   <div class="table-card">
     <div class="table-scroll">
       <table>
@@ -146,6 +149,7 @@
       </div>
     </div>
   </div>
+  }
 </section>
 
 @if (showForm()) {

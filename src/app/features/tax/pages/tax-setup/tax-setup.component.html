@@ -69,7 +69,7 @@
           <button class="secondary" type="button" (click)="loadRates()">Retry</button>
         </div>
       } @else if (ratesLoading()) {
-        <div class="loading">Loading GST rates…</div>
+        <app-skeleton variant="table" [rows]="5" [columns]="6" />
       }
 
       <div class="table-wrap">
@@ -176,7 +176,7 @@
           <button class="secondary" type="button" (click)="loadProducts()">Retry</button>
         </div>
       } @else if (productsLoading()) {
-        <div class="loading">Loading products…</div>
+        <app-skeleton variant="table" [rows]="5" [columns]="5" />
       }
 
       <div class="table-wrap">
@@ -255,7 +255,7 @@
             <button class="secondary" type="button" (click)="loadMappings()">Retry</button>
           </div>
         } @else if (mappingsLoading()) {
-          <div class="loading">Loading mapping history…</div>
+          <app-skeleton variant="table" [rows]="4" [columns]="5" />
         }
 
         <div class="table-wrap">

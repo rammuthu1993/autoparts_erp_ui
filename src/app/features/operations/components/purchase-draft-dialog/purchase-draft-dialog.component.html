@@ -98,6 +98,7 @@
       <footer>
         <button type="button" class="secondary" (click)="vm.closePurchaseForm()">Cancel</button>
         <button type="submit" class="primary" [disabled]="vm.saving()">
+          @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
           {{ vm.saving() ? 'Saving…' : (vm.editingPurchaseUuid() ? 'Update draft' : 'Create draft') }}
         </button>
       </footer>

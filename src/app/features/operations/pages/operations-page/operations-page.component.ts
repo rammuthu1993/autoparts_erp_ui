@@ -16,6 +16,7 @@ import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
+import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 
 type OperationType = 'purchases' | 'inventory' | 'cash-register' | 'daily-closing';
 interface Page<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number; }
@@ -30,7 +31,7 @@ interface Closing { uuid: string; businessDate: string; closedAt: string; notes?
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
