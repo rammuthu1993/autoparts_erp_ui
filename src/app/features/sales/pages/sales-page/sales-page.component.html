@@ -103,10 +103,27 @@
             <td class="invoice-cell">{{ sale.invoiceNumber }}</td>
             <td>{{ sale.saleDate | date:'dd MMM yyyy' }}</td>
             <td>{{ sale.customerName || 'Walk-in customer' }}</td>
-            <td class="numeric amount">{{ money(sale.grandTotal) }}</td>
-            <td class="numeric">{{ sale.status === 'CANCELLED' ? '—' : money(sale.paidAmount) }}</td>
-            <td class="numeric" [class.balance-due]="sale.status === 'COMPLETED' && sale.balanceAmount > 0">
-              {{ sale.status === 'CANCELLED' ? '—' : money(sale.balanceAmount) }}
+            <td class="numeric amount">
+              {{ money(netInvoiceForSale(sale)) }}
+              @if (returnedAmountForSale(sale) > 0) {
+                <small class="muted" style="display:block;font-weight:400;">Orig: {{ money(sale.grandTotal) }}</small>
+              }
+            </td>
+            <td class="numeric">
+              {{ sale.status === 'CANCELLED' ? '—' : money(netPaidForSale(sale)) }}
+              @if (sale.status !== 'CANCELLED' && refundedAmountForSale(sale) > 0) {
+                <small class="muted" style="display:block;">Paid {{ money(sale.paidAmount) }} · Ref {{ money(refundedAmountForSale(sale)) }}</small>
+              }
+            </td>
+            <td class="numeric" [class.balance-due]="sale.status === 'COMPLETED' && netPayableForSale(sale) > 0">
+              @if (sale.status === 'CANCELLED') {
+                —
+              } @else if (excessPaidForSale(sale) > 0) {
+                <span>{{ money(0) }}</span>
+                <small style="display:block;color:#b45309;font-weight:600;">Excess {{ money(excessPaidForSale(sale)) }}</small>
+              } @else {
+                {{ money(netPayableForSale(sale)) }}
+              }
             </td>
             <td><span class="status-pill" [class.draft]="sale.status === 'DRAFT'"
                 [class.cancelled]="sale.status === 'CANCELLED'">{{ statusLabel(sale.status) }}</span></td>

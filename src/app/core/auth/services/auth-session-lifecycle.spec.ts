@@ -182,4 +182,30 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     await logoutPromise;
     expect(authState.isAuthenticated()).toBe(false);
   });
+
+  it('proactively refreshes expiring access token before sending API requests', async () => {
+    const expiredToken = makeJwt(['ROLE_ADMIN']);
+    const freshToken = makeJwt(['ROLE_ADMIN']) + '-fresh';
+    authState.setSession({ accessToken: expiredToken, refreshToken: null, username: 'alice', expiresInSeconds: 0 });
+
+    const refundPromise = firstValueFrom(
+      http.post<{ ok: boolean }>(`${API_BASE_URL}/api/v1/sales/returns/ret-1/refund`, { amount: 100 })
+    );
+
+    const refreshReq = httpMock.expectOne(AUTH_API.refresh);
+    refreshReq.flush({
+      accessToken: freshToken,
+      refreshToken: null,
+      tokenType: 'Bearer',
+      expiresInSeconds: 900,
+      refreshExpiresInSeconds: 604800,
+      username: 'alice'
+    });
+
+    const refundReq = httpMock.expectOne(`${API_BASE_URL}/api/v1/sales/returns/ret-1/refund`);
+    expect(refundReq.request.headers.get('Authorization')).toBe(`Bearer ${freshToken}`);
+    refundReq.flush({ ok: true });
+
+    expect(await refundPromise).toEqual({ ok: true });
+  });
 });

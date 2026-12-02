@@ -10,9 +10,30 @@
       <button class="close-button" type="button" (click)="vm.closeDetails()">×</button>
     </header>
     <div class="summary-grid">
-      <div><span>Grand total</span><strong>{{ vm.money(sale.grandTotal) }}</strong></div>
-      <div><span>Paid</span><strong>{{ sale.status === 'CANCELLED' ? '—' : vm.money(sale.paidAmount) }}</strong></div>
-      <div><span>Balance</span><strong [class.balance-due]="sale.status === 'COMPLETED' && sale.balanceAmount > 0">{{ sale.status === 'CANCELLED' ? '—' : vm.money(sale.balanceAmount) }}</strong></div>
+      <div>
+        <span>{{ vm.returnedAmountForSale(sale) > 0 ? 'Net bill (after returns)' : 'Grand total' }}</span>
+        <strong>{{ vm.money(vm.netInvoiceForSale(sale)) }}</strong>
+        @if (vm.returnedAmountForSale(sale) > 0) {
+          <small class="muted">Orig {{ vm.money(sale.grandTotal) }} − Return {{ vm.money(vm.returnedAmountForSale(sale)) }}</small>
+        }
+      </div>
+      <div>
+        <span>{{ vm.refundedAmountForSale(sale) > 0 ? 'Net paid' : 'Paid' }}</span>
+        <strong>{{ sale.status === 'CANCELLED' ? '—' : vm.money(vm.netPaidForSale(sale)) }}</strong>
+        @if (sale.status !== 'CANCELLED' && vm.refundedAmountForSale(sale) > 0) {
+          <small class="muted">Paid {{ vm.money(sale.paidAmount) }} − Refund {{ vm.money(vm.refundedAmountForSale(sale)) }}</small>
+        }
+      </div>
+      <div>
+        @if (sale.status !== 'CANCELLED' && vm.excessPaidForSale(sale) > 0) {
+          <span>Excess paid (Refundable)</span>
+          <strong style="color:#b45309;">{{ vm.money(vm.excessPaidForSale(sale)) }}</strong>
+          <small class="muted">Payable {{ vm.money(0) }}</small>
+        } @else {
+          <span>Payable balance</span>
+          <strong [class.balance-due]="sale.status === 'COMPLETED' && vm.netPayableForSale(sale) > 0">{{ sale.status === 'CANCELLED' ? '—' : vm.money(vm.netPayableForSale(sale)) }}</strong>
+        }
+      </div>
     </div>
     <h3>Invoice items</h3>
     <div class="table-scroll detail-table">
@@ -51,6 +72,18 @@
       <div><span>IGST</span><strong>{{ vm.money(sale.igstAmount) }}</strong></div>
       <div><span>Round off</span><strong>{{ vm.money(sale.roundOffAmount) }}</strong></div>
       <div class="grand-total"><span>Grand total</span><strong>{{ vm.money(sale.grandTotal) }}</strong></div>
+      @if (vm.returnedAmountForSale(sale) > 0) {
+        <div><span>Less: Return credit</span><strong>{{ vm.money(vm.negativeAmount(vm.returnedAmountForSale(sale))) }}</strong></div>
+        <div class="grand-total"><span>Net bill after returns</span><strong>{{ vm.money(vm.netInvoiceForSale(sale)) }}</strong></div>
+      }
+      @if (sale.status !== 'CANCELLED' && (vm.returnedAmountForSale(sale) > 0 || sale.paidAmount > 0)) {
+        <div><span>Less: Net paid</span><strong>{{ vm.money(vm.negativeAmount(vm.netPaidForSale(sale))) }}</strong></div>
+        @if (vm.excessPaidForSale(sale) > 0) {
+          <div class="grand-total"><span>Excess paid (Refundable to customer)</span><strong style="color:#b45309;">{{ vm.money(vm.excessPaidForSale(sale)) }}</strong></div>
+        } @else {
+          <div class="grand-total"><span>Final payable</span><strong [class.balance-due]="vm.netPayableForSale(sale) > 0">{{ vm.money(vm.netPayableForSale(sale)) }}</strong></div>
+        }
+      }
     </div>
     @if(vm.saleReturns().length) {
       <section class="return-history-box">
@@ -174,7 +207,7 @@
       }
       @if(sale.status === 'DRAFT' && vm.canComplete()) { <button class="primary-button" type="button"
         (click)="vm.completeSale(sale)">Complete invoice</button> }
-      @if((sale.status === 'DRAFT' || sale.status === 'COMPLETED') && sale.balanceAmount > 0 && vm.canPay()) {
+      @if((sale.status === 'DRAFT' || sale.status === 'COMPLETED') && vm.netPayableForSale(sale) > 0 && vm.canPay()) {
         <button class="primary-button" type="button" (click)="vm.openPayment(sale)">{{ sale.status === 'DRAFT' ? 'Record advance payment' : 'Record payment' }}</button>
       }  
       @if(sale.status === 'DRAFT' && vm.canCancel() && sale.paidAmount <= 0) {

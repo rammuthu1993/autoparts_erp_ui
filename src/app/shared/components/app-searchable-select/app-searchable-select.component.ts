@@ -55,6 +55,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
   open = false;
   activeIndex = -1;
   selectedOption: any = null;
+  dropdownStyle: Record<string, string> = {};
   private value: any = null;
   private focused = false;
   private onChange: (value: any) => void = () => {};
@@ -68,8 +69,10 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
 
   get filteredOptions(): any[] {
     const query = this.searchText.trim();
-    if (!query) return this.options.slice(0, 30);
-    return this.options.filter(option => this.searchFn(option, query)).slice(0, 30);
+    if (!query || (this.selectedOption && query === this.displayFn(this.selectedOption).trim())) {
+      return this.options.slice(0, 100);
+    }
+    return this.options.filter(option => this.searchFn(option, query)).slice(0, 100);
   }
 
   writeValue(value: any): void {
@@ -88,6 +91,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     if (!this.disabled) {
       this.focused = true;
       this.open = true;
+      this.updateDropdownPosition();
     }
   }
 
@@ -98,6 +102,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     this.selectedOption = null;
     this.value = null;
     this.onChange(null);
+    this.updateDropdownPosition();
   }
 
   selectOption(option: any): void {
@@ -118,6 +123,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     this.value = null;
     this.onChange(null);
     this.open = true;
+    this.updateDropdownPosition();
     queueMicrotask(() => this.searchInput?.nativeElement.focus());
   }
 
@@ -147,6 +153,46 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
       this.selectOption(this.filteredOptions[this.activeIndex]);
       event.preventDefault();
     }
+  }
+
+  @HostListener('window:resize')
+  @HostListener('window:scroll')
+  onViewportChange(): void {
+    if (this.open) {
+      this.updateDropdownPosition();
+    }
+  }
+
+  private updateDropdownPosition(): void {
+    const input = this.searchInput?.nativeElement;
+    if (!input || typeof input.getBoundingClientRect !== 'function') return;
+    const rect = input.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(120, Math.min(260, openAbove ? spaceAbove : spaceBelow));
+    const width = Math.max(rect.width, 220);
+    const left = Math.min(rect.left, Math.max(8, window.innerWidth - width - 8));
+
+    this.dropdownStyle = openAbove
+      ? {
+          position: 'fixed',
+          left: `${left}px`,
+          bottom: `${window.innerHeight - rect.top + 4}px`,
+          top: 'auto',
+          width: `${width}px`,
+          maxHeight: `${maxHeight}px`
+        }
+      : {
+          position: 'fixed',
+          left: `${left}px`,
+          top: `${rect.bottom + 4}px`,
+          bottom: 'auto',
+          width: `${width}px`,
+          maxHeight: `${maxHeight}px`
+        };
   }
 
   @HostListener('document:pointerdown', ['$event'])

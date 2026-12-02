@@ -195,6 +195,12 @@ tbody tr:hover {
   font-size: 12px;
 }
 
+.table-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .stock-summary {
   display: flex;
   gap: 12px;
@@ -278,6 +284,12 @@ tbody tr:hover {
   margin: 0;
   color: var(--erp-text-secondary);
   font-size: 12px;
+}
+
+.register-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .session-box {

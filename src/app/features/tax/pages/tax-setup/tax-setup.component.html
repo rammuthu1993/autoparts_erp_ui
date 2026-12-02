@@ -213,10 +213,18 @@
                 <td>{{ p.brandName || '—' }}</td>
                 <td>{{ p.gstRate !== undefined && p.gstRate !== null ? (p.gstRate + '%') : 'Unmapped' }}</td>
                 <td class="mono">{{ p.hsnCode || '—' }}</td>
-                <td>
-                  <button class="text-action" type="button" (click)="selectProduct(p)">
-                    {{ selectedProduct()?.uuid === p.uuid ? 'Selected' : 'Inspect tax' }}
-                  </button>
+                <td class="row-actions">
+                  <div class="erp-action-group">
+                    <button
+                      class="erp-icon-btn"
+                      [class.primary]="selectedProduct()?.uuid === p.uuid"
+                      type="button"
+                      [appTooltip]="selectedProduct()?.uuid === p.uuid ? 'Selected product' : 'Inspect tax'"
+                      aria-label="Inspect tax"
+                      (click)="selectProduct(p)">
+                      <app-icon [name]="selectedProduct()?.uuid === p.uuid ? 'check' : 'eye'" [size]="15" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             } @empty {

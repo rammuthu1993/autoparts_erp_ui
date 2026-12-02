@@ -18,7 +18,7 @@
     <button class="clear-button" type="button" aria-label="Clear selection" (click)="clear($event)">×</button>
   }
   @if (open) {
-    <div class="suggestions" role="listbox">
+    <div class="suggestions" role="listbox" [ngStyle]="dropdownStyle">
       @if (loading) {
         <div class="suggestion-state">Loading options…</div>
       } @else if (filteredOptions.length) {

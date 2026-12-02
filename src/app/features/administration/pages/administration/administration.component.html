@@ -418,7 +418,7 @@
                 <input [disabled]="!settingsEditMode()" [ngModel]="businessProfileForm().pan" (ngModelChange)="businessProfileForm.update(f => ({ ...f, pan: $event }))" />
               </label>
               <label>Phone
-                <input [disabled]="!settingsEditMode()" [ngModel]="businessProfileForm().phone" (ngModelChange)="businessProfileForm.update(f => ({ ...f, phone: $event }))" />
+                <input type="tel" placeholder="e.g. 9876543210 or 044-23456789" [disabled]="!settingsEditMode()" [ngModel]="businessProfileForm().phone" (ngModelChange)="businessProfileForm.update(f => ({ ...f, phone: $event }))" />
               </label>
               <label>Email
                 <input type="email" [disabled]="!settingsEditMode()" [ngModel]="businessProfileForm().email" (ngModelChange)="businessProfileForm.update(f => ({ ...f, email: $event }))" />

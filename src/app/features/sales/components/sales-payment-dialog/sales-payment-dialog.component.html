@@ -5,7 +5,7 @@
       <div>
         <div class="eyebrow">{{ sale.status === 'DRAFT' ? 'ADVANCE COLLECTION' : 'PAYMENT COLLECTION' }}</div>
         <h2>{{ sale.status === 'DRAFT' ? 'Record advance payment' : 'Record payment' }}</h2>
-        <p>{{ sale.invoiceNumber }} · Outstanding {{ vm.money(sale.balanceAmount) }}</p>
+        <p>{{ sale.invoiceNumber }} · Payable {{ vm.money(vm.netPayableForSale(sale)) }}</p>
       </div>
       <button class="close-button" type="button" (click)="vm.closePayment()">×</button>
     </header>

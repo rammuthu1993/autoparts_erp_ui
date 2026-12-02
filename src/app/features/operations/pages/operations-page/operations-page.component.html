@@ -187,13 +187,23 @@
           @if (activeSessions()[r.uuid]; as session) {
             <div class="session-box"><div><span>Session status</span><strong>{{ session.status }}</strong></div><div><span>Opening balance</span><strong>{{ money(session.openingBalance) }}</strong></div><div><span>Expected cash</span><strong>{{ money(session.expectedClosingBalance) }}</strong></div></div>
             @if (session.status === 'OPEN') {
-              <button class="secondary full" (click)="openMovementsTab(session.uuid)">View / Record movements</button>
-              @if (canCloseRegister) { <button class="primary full" (click)="closeSession(r)">Close &amp; reconcile session</button> }
+              <div class="register-actions">
+                <button class="secondary full" (click)="openMovementsTab(session.uuid)">View / Record movements</button>
+                @if (canCloseRegister) { <button class="primary full" (click)="closeSession(r)">Close &amp; reconcile session</button> }
+              </div>
             }
-            @if (session.status !== 'OPEN' && r.active && canOpenRegister) { <button class="primary full" (click)="openSession(r)">Open new session</button> }
+            @if (session.status !== 'OPEN' && r.active && canOpenRegister) {
+              <div class="register-actions">
+                <button class="primary full" (click)="openSession(r)">Open new session</button>
+              </div>
+            }
           } @else {
             <div class="session-box muted-box">No current session detected.</div>
-            @if (r.active && canOpenRegister) { <button class="primary full" (click)="openSession(r)">Open session</button> }
+            @if (r.active && canOpenRegister) {
+              <div class="register-actions">
+                <button class="primary full" (click)="openSession(r)">Open session</button>
+              </div>
+            }
           }
         </article>
       } @empty { <div class="empty-card">No cash registers configured.</div> }

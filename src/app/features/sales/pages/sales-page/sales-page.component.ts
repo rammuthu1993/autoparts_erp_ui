@@ -806,8 +806,44 @@ export class SalesPageComponent implements OnInit {
     return this.saleReturns().reduce((total, ret) => total + Number(ret.totalReturnAmount ?? 0), 0);
   }
 
+  totalReturnRefunded(): number {
+    return this.saleReturns().reduce((total, ret) => total + Number(ret.refundedAmount ?? 0), 0);
+  }
+
   netInvoiceValue(grandTotal: number): number {
-    return Math.max(0, Number(grandTotal ?? 0) - this.totalReturnCredit());
+    return this.roundMoney(Math.max(0, Number(grandTotal ?? 0) - this.totalReturnCredit()));
+  }
+
+  returnedAmountForSale(sale: SaleResponse): number {
+    if (this.selectedSale()?.uuid === sale.uuid && this.saleReturns().length) {
+      return this.roundMoney(this.totalReturnCredit());
+    }
+    return this.roundMoney(Number(sale.returnedAmount ?? 0));
+  }
+
+  refundedAmountForSale(sale: SaleResponse): number {
+    if (this.selectedSale()?.uuid === sale.uuid && this.saleReturns().length) {
+      return this.roundMoney(this.totalReturnRefunded());
+    }
+    return this.roundMoney(Number(sale.refundedAmount ?? 0));
+  }
+
+  netInvoiceForSale(sale: SaleResponse): number {
+    return this.roundMoney(Math.max(0, Number(sale.grandTotal ?? 0) - this.returnedAmountForSale(sale)));
+  }
+
+  netPaidForSale(sale: SaleResponse): number {
+    return this.roundMoney(Math.max(0, Number(sale.paidAmount ?? 0) - this.refundedAmountForSale(sale)));
+  }
+
+  netPayableForSale(sale: SaleResponse): number {
+    if (sale.status === 'CANCELLED') return 0;
+    return this.roundMoney(Math.max(0, this.netInvoiceForSale(sale) - this.netPaidForSale(sale)));
+  }
+
+  excessPaidForSale(sale: SaleResponse): number {
+    if (sale.status === 'CANCELLED') return 0;
+    return this.roundMoney(Math.max(0, this.netPaidForSale(sale) - this.netInvoiceForSale(sale)));
   }
 
   negativeAmount(value: number): number {
@@ -1039,8 +1075,9 @@ export class SalesPageComponent implements OnInit {
   }
 
   openPayment(sale: SaleResponse): void {
-    if (!this.canPay() || !['DRAFT', 'COMPLETED'].includes(sale.status) || sale.balanceAmount <= 0) return;
-    this.paymentForm.reset({ paymentMethod: 'CASH', amount: sale.balanceAmount, referenceNumber: '', notes: '' });
+    const payable = this.netPayableForSale(sale);
+    if (!this.canPay() || !['DRAFT', 'COMPLETED'].includes(sale.status) || payable <= 0) return;
+    this.paymentForm.reset({ paymentMethod: 'CASH', amount: payable, referenceNumber: '', notes: '' });
     this.showPayment.set(true);
   }
 
@@ -1053,10 +1090,16 @@ export class SalesPageComponent implements OnInit {
       return;
     }
     const raw = this.paymentForm.getRawValue();
+    const amount = Number(raw.amount);
+    const payable = this.netPayableForSale(sale);
+    if (amount > payable) {
+      this.toast.error(`Payment amount cannot exceed payable balance (${this.money(payable)}).`);
+      return;
+    }
     this.paymentSaving.set(true);
     this.service.recordPayment(sale.uuid, {
       paymentMethod: raw.paymentMethod!,
-      amount: Number(raw.amount),
+      amount,
       referenceNumber: raw.referenceNumber || undefined,
       notes: raw.notes || undefined
     }).pipe(finalize(() => this.paymentSaving.set(false))).subscribe({

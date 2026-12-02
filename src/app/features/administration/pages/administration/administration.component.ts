@@ -1224,6 +1224,12 @@ export class AdministrationComponent {
         this.toast.warning('Business name is required.');
         return;
       }
+      const phone = f.phone?.trim();
+      const indianPhoneRegex = /^(?:(?:\+91[\s-]?|91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}|(?:\+91[\s-]?|91[\s-]?|0)[1-9]\d{1,3}[\s-]?\d{6,8}|(?:\+91[\s-]?|91[\s-]?)?\(0[1-9]\d{1,3}\)[\s-]?\d{6,8})$/;
+      if (phone && !indianPhoneRegex.test(phone)) {
+        this.toast.warning('Enter a valid Indian mobile (e.g. 9876543210) or landline (e.g. 044-23456789).');
+        return;
+      }
       if (f.gstin.trim() && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(f.gstin.trim())) {
         this.toast.warning('GSTIN must be a valid 15-character uppercase GSTIN.');
         return;
