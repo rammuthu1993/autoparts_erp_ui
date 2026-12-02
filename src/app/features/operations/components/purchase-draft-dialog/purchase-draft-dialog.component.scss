@@ -246,6 +246,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
+  margin-left: auto;
 }
 
 .footer-summary-item {
@@ -289,7 +290,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-left: auto;
 }
 
 @media (max-width: 960px) {

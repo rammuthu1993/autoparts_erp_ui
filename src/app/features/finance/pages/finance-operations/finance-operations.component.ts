@@ -38,13 +38,15 @@ export class FinanceOperationsComponent {
   readonly returnDispositions=signal<Record<string,'RESTOCK'|'QUARANTINE'|'SCRAP'>>({});
   readonly returnConditions=signal<Record<string,string>>({});
   readonly myActiveCashSession=signal<any>(null);
+  readonly activeFundSessions=signal<{PETTY_CASH:any;ACCOUNT:any}>({PETTY_CASH:null,ACCOUNT:null});
   readonly salesReturnsRegister=signal<any[]>([]); readonly salesReturnRegSearch=signal(''); readonly salesReturnRegStatus=signal(''); readonly salesReturnRegPage=signal(0); readonly salesReturnRegTotalPages=signal(0);
   readonly purchaseReturnsRegister=signal<any[]>([]); readonly purchaseReturnRegSearch=signal(''); readonly purchaseReturnRegCreditStatus=signal(''); readonly purchaseReturnRegPage=signal(0); readonly purchaseReturnRegTotalPages=signal(0);
   readonly activeCreditForApplication=signal<any>(null); readonly eligibleCreditPurchases=signal<any[]>([]); readonly creditPurchaseSearch=signal(''); readonly creditTargetPurchaseUuid=signal(''); readonly creditApplyAmount=signal(0);
-  readonly refundForm=signal({paymentMethod:'CASH',amount:0,referenceNumber:'',notes:''});
-  readonly expenseForm=signal({categoryUuid:'',expenseDate:this.today(),title:'',description:'',amount:0,paymentMethod:'CASH',referenceNumber:'',notes:''});
+  readonly refundForm=signal({paymentMethod:'CASH',fundType:'PETTY_CASH',amount:0,referenceNumber:'',notes:''});
+  readonly expenseForm=signal({categoryUuid:'',expenseDate:this.today(),title:'',description:'',amount:0,paymentMethod:'CASH',fundType:'PETTY_CASH',referenceNumber:'',notes:''});
   readonly ledgerType=signal<'expense'|'purchase'|'customer'|'supplier'|'sales'>('expense');
   readonly ledgerPartyUuid=signal('');
+  readonly ledgerFundFilter=signal<''|'PETTY_CASH'|'ACCOUNT'>('');
   readonly customers=signal<any[]>([]); readonly suppliers=signal<any[]>([]);
   readonly paymentMethods=['CASH','UPI','CARD','BANK'];
   readonly saleValue = (sale: any) => sale?.uuid ?? '';
@@ -66,7 +68,7 @@ export class FinanceOperationsComponent {
   readonly canCreatePurchaseReturn=()=>this.auth.hasPermission('PURCHASE_RETURNS.CREATE');
 
   constructor(){const initial=this.route.snapshot.data['financeSection'] as Section|undefined;if(initial)this.section.set(initial);this.loadMyActiveCashSession();this.loadSales();this.loadPurchases();this.loadSalesReturnsRegister();this.loadPurchaseReturnsRegister();this.loadExpenses();this.loadCategories();this.loadLedgerParties();}
-  loadMyActiveCashSession():void{this.http.get<any>(`${API_BASE_URL}/api/v1/cash-registers/sessions/active/me`,{observe:'response'}).pipe(catchError(()=>of(null))).subscribe(res=>this.myActiveCashSession.set(res&&res.status===200?res.body:null));}
+  loadMyActiveCashSession():void{this.http.get<any[]>(`${API_BASE_URL}/api/v1/cash-registers/sessions/active`).pipe(catchError(()=>of([] as any[]))).subscribe(list=>{const petty=(list??[]).find(s=>(s.fundType??'PETTY_CASH')==='PETTY_CASH')??null;const account=(list??[]).find(s=>s.fundType==='ACCOUNT')??null;this.activeFundSessions.set({PETTY_CASH:petty,ACCOUNT:account});this.myActiveCashSession.set(petty??account);});}
   loadSalesReturnsRegister():void{
     let params=new HttpParams().set('page',String(this.salesReturnRegPage())).set('size','20');
     if(this.salesReturnRegSearch().trim()) params=params.set('search',this.salesReturnRegSearch().trim());
@@ -196,7 +198,7 @@ export class FinanceOperationsComponent {
   applySupplierCredit(credit:any):void{this.openCreditApplicationModal(credit);}
   loadCategories():void{this.http.get<any>(`${API_BASE_URL}/api/v1/expense-categories/paged`,{params:{page:0,size:100,sortBy:'name',sortDir:'asc'}}).subscribe({next:r=>this.categories.set((r.content??[]).filter((x:any)=>x.active)),error:()=>this.toast.error('Unable to load expense categories.')});}
   loadExpenses():void{this.loading.set(true);this.http.get<any>(`${API_BASE_URL}/api/v1/expenses/paged`,{params:{page:this.page(),size:20,search:this.search(),sortBy:'id',sortDir:'desc'}}).pipe(finalize(()=>this.loading.set(false))).subscribe({next:r=>{this.expenses.set(r.content??[]);this.totalPages.set(r.totalPages??0);},error:e=>this.toast.error(e?.error?.message||'Unable to load expenses.')});}
-  saveExpense():void{const f=this.expenseForm();if(!f.categoryUuid||!f.title.trim()||f.amount<=0){this.toast.warning('Category, title and a positive amount are required.');return;}this.saving.set(true);this.http.post(`${API_BASE_URL}/api/v1/expenses`,f).pipe(finalize(()=>this.saving.set(false))).subscribe({next:()=>{this.toast.success('Expense recorded.');this.expenseForm.set({categoryUuid:'',expenseDate:this.today(),title:'',description:'',amount:0,paymentMethod:'CASH',referenceNumber:'',notes:''});this.loadExpenses();},error:e=>this.toast.error(e?.error?.message||'Unable to create expense.')});}
+  saveExpense():void{const f=this.expenseForm();if(!f.categoryUuid||!f.title.trim()||f.amount<=0){this.toast.warning('Category, title and a positive amount are required.');return;}this.saving.set(true);this.http.post(`${API_BASE_URL}/api/v1/expenses`,f).pipe(finalize(()=>this.saving.set(false))).subscribe({next:()=>{this.toast.success('Expense recorded.');this.expenseForm.set({categoryUuid:'',expenseDate:this.today(),title:'',description:'',amount:0,paymentMethod:'CASH',fundType:'PETTY_CASH',referenceNumber:'',notes:''});this.loadExpenses();this.loadMyActiveCashSession();},error:e=>this.toast.error(e?.error?.message||'Unable to create expense.')});}
   cancelExpense(uuid:string):void{if(!confirm('Cancel this expense? This action is audited.'))return;this.http.patch(`${API_BASE_URL}/api/v1/expenses/${uuid}/cancel`,{}).subscribe({next:()=>{this.toast.success('Expense cancelled.');this.loadExpenses();},error:e=>this.toast.error(e?.error?.message||'Unable to cancel expense.')});}
   loadLedgerParties():void {
     this.http.get<any>(`${API_BASE_URL}/api/v1/customers/paged`,{params:{page:0,size:100,sortBy:'customerName',sortDir:'asc'}})
@@ -211,6 +213,7 @@ export class FinanceOperationsComponent {
     const from=this.fromDate(),to=this.toDate(),type=this.ledgerType(),party=this.ledgerPartyUuid();
     if(!from||!to||from>to){this.toast.warning('Select a valid date range.');return;}
     let url=''; let params=new HttpParams().set('fromDate',from).set('toDate',to).set('page','0').set('size','100');
+    if (this.ledgerFundFilter()) params = params.set('fundType', this.ledgerFundFilter());
     if(type==='expense') url='/api/v1/expenses/ledger';
     else if(type==='purchase') {url='/api/v1/purchases/ledger'; if(party)params=params.set('supplierUuid',party);}
     else if(type==='customer'&&party) url=`/api/v1/customers/${party}/ledger`;
@@ -224,7 +227,24 @@ export class FinanceOperationsComponent {
   ledgerSummaryEntries():any[] {const d=this.ledgerData();return Array.isArray(d?.entries)?d.entries:[];}
   exportLedger():void{const data=this.ledgerData();if(!data){this.toast.warning('Load a ledger first.');return;}const wb=XLSX.utils.book_new();const entries=data.entries??data.transactions??data.items??[];if(Array.isArray(entries)&&entries.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(entries),'Ledger Entries');const summary=data.summary??data;if(summary)XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([summary]),'Summary');if(!wb.SheetNames.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([data]),'Ledger');XLSX.writeFile(wb,`${this.ledgerType()}-ledger-${this.fromDate()}-${this.toDate()}.xlsx`,{compression:true});}
   setSearch(v:string):void{this.search.set(v);this.page.set(0);this.loadExpenses();}
-  setRefund(key:string,value:any):void{this.refundForm.update(x=>({...x,[key]:value}));}
-  setExpense(key:string,value:any):void{this.expenseForm.update(x=>({...x,[key]:value}));}
+  setRefund(key:string,value:any):void{
+    this.refundForm.update(x=>{
+      const next = {...x,[key]:value};
+      if (key==='paymentMethod') next.fundType = value==='CASH' ? 'PETTY_CASH' : 'ACCOUNT';
+      return next;
+    });
+  }
+  setExpense(key:string,value:any):void{
+    this.expenseForm.update(x=>{
+      const next = {...x,[key]:value};
+      if (key==='paymentMethod') next.fundType = value==='CASH' ? 'PETTY_CASH' : 'ACCOUNT';
+      return next;
+    });
+  }
+  fundLabel(ft?:string|null):string{return ft==='ACCOUNT'?'Account':(ft==='PETTY_CASH'?'Petty Cash':'—');}
+  hasOpenSessionForFund(ft?:string|null):boolean{
+    const f = ft==='ACCOUNT'?'ACCOUNT':'PETTY_CASH';
+    return Boolean(this.activeFundSessions()[f] ?? (f==='PETTY_CASH' ? this.myActiveCashSession() : null));
+  }
   setDate(key:'fromDate'|'toDate',v:string):void{key==='fromDate'?this.fromDate.set(v):this.toDate.set(v);}
 }

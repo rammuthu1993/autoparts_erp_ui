@@ -21,11 +21,12 @@
     @if (r.supplierCredit; as sc) {
       <p><strong>Supplier credit ({{ sc.status }}):</strong> Total {{ sc.creditAmount | currency:'INR' }} · Refunded {{ sc.refundedAmount | currency:'INR' }} · Applied {{ sc.appliedAmount | currency:'INR' }} · Remaining <strong>{{ sc.remainingAmount | currency:'INR' }}</strong></p>
       @if (sc.remainingAmount > 0 && vm.canCreatePurchaseReturn()) {
-        @if (vm.refundForm().paymentMethod === 'CASH' && !vm.myActiveCashSession()) {
-          <p class="field-error">No active cash register session is open for your user. Open a cash session before recording a CASH supplier refund.</p>
+        @if (!vm.hasOpenSessionForFund(vm.refundForm().fundType)) {
+          <p class="field-error">No active {{ vm.fundLabel(vm.refundForm().fundType) }} session is open. Open a {{ vm.fundLabel(vm.refundForm().fundType) }} session before recording this supplier refund.</p>
         }
         <div class="form-grid">
           <label>Refund method<select [ngModel]="vm.refundForm().paymentMethod" (ngModelChange)="vm.setRefund('paymentMethod', $event)">@for(m of vm.paymentMethods; track m) { <option [value]="m">{{m}}</option> }</select></label>
+          <label>Destination fund<select [ngModel]="vm.refundForm().fundType" (ngModelChange)="vm.setRefund('fundType', $event)"><option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Account</option></select></label>
           <label>Refund amount *
             <input type="number" min="0.01" [max]="sc.remainingAmount" step="0.01" [ngModel]="vm.refundForm().amount" (ngModelChange)="vm.setRefund('amount', +$event)">
             @if (vm.refundForm().amount > sc.remainingAmount) {
@@ -36,7 +37,7 @@
           <label>Notes<input [ngModel]="vm.refundForm().notes" (ngModelChange)="vm.setRefund('notes', $event)" maxlength="500"></label>
         </div>
         <div class="finance-dialog-actions">
-          <button class="primary" [disabled]="vm.saving() || vm.refundForm().amount <= 0 || vm.refundForm().amount > sc.remainingAmount || (vm.refundForm().paymentMethod === 'CASH' && !vm.myActiveCashSession())" (click)="vm.recordSupplierRefund(sc)">Record supplier refund</button>
+          <button class="primary" [disabled]="vm.saving() || vm.refundForm().amount <= 0 || vm.refundForm().amount > sc.remainingAmount || !vm.hasOpenSessionForFund(vm.refundForm().fundType)" (click)="vm.recordSupplierRefund(sc)">Record supplier refund</button>
           <button class="secondary" [disabled]="vm.saving()" (click)="vm.openCreditApplicationModal(sc)">Apply credit to purchase</button>
         </div>
       }

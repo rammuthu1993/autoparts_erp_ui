@@ -10,7 +10,7 @@ import { AuthStateService } from '../../../../core/auth/services/auth-state.serv
 import { Router } from '@angular/router';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import {
-  CustomerLookup, PaymentMethod, ProductLookup, SalePaymentRequest, SaleResponse,
+  CustomerLookup, FundType, PaymentMethod, ProductLookup, SalePaymentRequest, SaleResponse,
   SalesCancellationPreviewResponse, SalesCancellationRefundResponse,
   SalesCancellationResponse, SalesCancelRequest, SupplyType, SalesStatusOption, SalesSummary
 } from '../../models/sales.model';
@@ -112,12 +112,14 @@ export class SalesPageComponent implements OnInit {
     supplyType: ['INTRA_STATE' as SupplyType, Validators.required],
     notes: ['', Validators.maxLength(1000)],
     paymentMethod: ['CREDIT' as PaymentMethod, Validators.required],
+    fundType: ['PETTY_CASH' as FundType],
     amountReceived: [0 as number, [Validators.min(0)]],
     products: this.fb.array([this.createLine()])
   });
 
   readonly paymentForm = this.fb.group({
     paymentMethod: ['CASH' as PaymentMethod, Validators.required],
+    fundType: ['PETTY_CASH' as FundType, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     referenceNumber: [''],
     notes: ['']
@@ -678,7 +680,7 @@ export class SalesPageComponent implements OnInit {
       payments: this.editingDraftUuid()
         ? this.editingInitialPayments()
         : amountReceived > 0
-          ? [{ paymentMethod, amount: amountReceived }]
+          ? [{ paymentMethod, fundType: (raw.fundType ?? (paymentMethod === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT')) as FundType, amount: amountReceived }]
           : []
     };
     this.saving.set(true);
@@ -746,10 +748,20 @@ export class SalesPageComponent implements OnInit {
   onCreatePaymentMethodChange(): void {
     const method = this.form.controls.paymentMethod.value;
     if (method && method !== 'CREDIT') {
+      this.form.controls.fundType.setValue(method === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT');
       this.form.controls.amountReceived.setValue(this.taxPreview().grandTotal);
     } else {
       this.form.controls.amountReceived.setValue(0);
     }
+  }
+
+  onPaymentMethodChange(): void {
+    const method = this.paymentForm.controls.paymentMethod.value;
+    this.paymentForm.controls.fundType.setValue(method === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT');
+  }
+
+  fundLabel(fundType?: string | null): string {
+    return fundType === 'ACCOUNT' ? 'Account' : (fundType === 'PETTY_CASH' ? 'Petty Cash' : '');
   }
 
   createBalancePreview(): number {
@@ -1077,7 +1089,7 @@ export class SalesPageComponent implements OnInit {
   openPayment(sale: SaleResponse): void {
     const payable = this.netPayableForSale(sale);
     if (!this.canPay() || !['DRAFT', 'COMPLETED'].includes(sale.status) || payable <= 0) return;
-    this.paymentForm.reset({ paymentMethod: 'CASH', amount: payable, referenceNumber: '', notes: '' });
+    this.paymentForm.reset({ paymentMethod: 'CASH', fundType: 'PETTY_CASH', amount: payable, referenceNumber: '', notes: '' });
     this.showPayment.set(true);
   }
 
@@ -1099,6 +1111,7 @@ export class SalesPageComponent implements OnInit {
     this.paymentSaving.set(true);
     this.service.recordPayment(sale.uuid, {
       paymentMethod: raw.paymentMethod!,
+      fundType: raw.fundType ?? (raw.paymentMethod === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT'),
       amount,
       referenceNumber: raw.referenceNumber || undefined,
       notes: raw.notes || undefined

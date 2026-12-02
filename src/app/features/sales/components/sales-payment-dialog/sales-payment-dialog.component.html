@@ -11,8 +11,12 @@
     </header>
     <form [formGroup]="vm.paymentForm" (ngSubmit)="vm.recordPayment()" appFormValidation>
       <div class="form-grid">
-        <label class="form-field"><span>Payment method *</span><select formControlName="paymentMethod">
+        <label class="form-field"><span>Payment method *</span><select formControlName="paymentMethod" (change)="vm.onPaymentMethodChange()">
             @for(method of vm.paymentMethods; track method) { <option [value]="method">{{ method }}</option> }
+          </select></label>
+        <label class="form-field"><span>Destination fund *</span><select formControlName="fundType">
+            <option value="PETTY_CASH">Petty Cash</option>
+            <option value="ACCOUNT">Account</option>
           </select></label>
         <label class="form-field"><span>Amount (₹) *</span><input type="number" min="0.01" step="0.01"
             formControlName="amount"></label>

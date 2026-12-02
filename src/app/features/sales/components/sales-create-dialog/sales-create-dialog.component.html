@@ -187,6 +187,14 @@
               }
             </select>
           </label>
+          @if(vm.form.controls.paymentMethod.value !== 'CREDIT') {
+            <label class="form-field"><span>Destination fund</span>
+              <select formControlName="fundType">
+                <option value="PETTY_CASH">Petty Cash</option>
+                <option value="ACCOUNT">Account</option>
+              </select>
+            </label>
+          }
           <label class="form-field"><span>Amount received (₹)</span>
             @if(vm.form.controls.paymentMethod.value === 'CREDIT') {
               <input type="text" value="0.00" aria-label="Amount received is zero for credit sale" disabled>
@@ -212,6 +220,16 @@
         <p class="payment-entry-note">Existing draft payment allocations are preserved while editing. Additional payments can be recorded after the invoice is completed.</p>
       }
       <footer class="modal-footer">
+        <div class="footer-actions">
+          <button class="secondary-button" type="button" (click)="vm.closeCreate()" [disabled]="vm.saving() || vm.taxPreview().missingTaxProducts.length > 0">Cancel</button>
+          <button class="secondary-button" type="button" (click)="vm.createSale(false)" [disabled]="vm.saving() || (vm.cashRegisterLoaded() && !vm.hasActiveCashRegister()) || vm.taxPreview().missingTaxProducts.length > 0">
+            {{ vm.saving() ? 'Saving...' : (vm.editingDraftUuid() ? 'Save changes' : 'Create draft') }}
+          </button>
+          <button class="primary-button" type="button" (click)="vm.createSale(true)" [disabled]="vm.saving() || (vm.cashRegisterLoaded() && !vm.hasActiveCashRegister()) || !vm.canComplete() || vm.taxPreview().missingTaxProducts.length > 0">
+            @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
+            {{ vm.saving() ? 'Processing...' : (vm.editingDraftUuid() ? 'Save & complete' : 'Complete invoice') }}
+          </button>
+        </div>
         <div class="footer-live-summary">
           <div class="footer-summary-item">
             <span>Taxable</span>
@@ -225,16 +243,6 @@
             <span>Grand Total</span>
             <strong>₹{{ vm.taxPreview().grandTotal | number:'1.2-2' }}</strong>
           </div>
-        </div>
-        <div class="footer-actions">
-          <button class="secondary-button" type="button" (click)="vm.closeCreate()" [disabled]="vm.saving() || vm.taxPreview().missingTaxProducts.length > 0">Cancel</button>
-          <button class="secondary-button" type="button" (click)="vm.createSale(false)" [disabled]="vm.saving() || (vm.cashRegisterLoaded() && !vm.hasActiveCashRegister()) || vm.taxPreview().missingTaxProducts.length > 0">
-            {{ vm.saving() ? 'Saving...' : (vm.editingDraftUuid() ? 'Save changes' : 'Create draft') }}
-          </button>
-          <button class="primary-button" type="button" (click)="vm.createSale(true)" [disabled]="vm.saving() || (vm.cashRegisterLoaded() && !vm.hasActiveCashRegister()) || !vm.canComplete() || vm.taxPreview().missingTaxProducts.length > 0">
-            @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
-            {{ vm.saving() ? 'Processing...' : (vm.editingDraftUuid() ? 'Save & complete' : 'Complete invoice') }}
-          </button>
         </div>
       </footer>
     </form>

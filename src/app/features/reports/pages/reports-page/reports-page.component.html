@@ -48,6 +48,35 @@
         </article>
       </div>
 
+      @if (r.funds; as f) {
+        <div class="overview-kpi-grid" style="margin-top: 1rem;">
+          <article class="overview-kpi kpi-green">
+            <div class="kpi-head">
+              <span class="kpi-dot green"></span>
+              <span>Petty Cash Fund</span>
+            </div>
+            <strong>{{f.pettyCash?.currentBalance|currency:'INR':'symbol':'1.0-0'}}</strong>
+            <small>IN {{f.pettyCash?.totalIn|currency:'INR':'symbol':'1.0-0'}} · OUT {{f.pettyCash?.totalOut|currency:'INR':'symbol':'1.0-0'}} · Sales {{f.pettyCash?.salesIn|currency:'INR':'symbol':'1.0-0'}}</small>
+          </article>
+          <article class="overview-kpi kpi-blue">
+            <div class="kpi-head">
+              <span class="kpi-dot blue"></span>
+              <span>Account (Bank) Fund</span>
+            </div>
+            <strong>{{f.account?.currentBalance|currency:'INR':'symbol':'1.0-0'}}</strong>
+            <small>IN {{f.account?.totalIn|currency:'INR':'symbol':'1.0-0'}} · OUT {{f.account?.totalOut|currency:'INR':'symbol':'1.0-0'}} · Sales {{f.account?.salesIn|currency:'INR':'symbol':'1.0-0'}}</small>
+          </article>
+          <article class="overview-kpi kpi-amber">
+            <div class="kpi-head">
+              <span class="kpi-dot amber"></span>
+              <span>Combined Funds</span>
+            </div>
+            <strong>{{f.combinedBalance|currency:'INR':'symbol':'1.0-0'}}</strong>
+            <small>Internal transfers: {{f.totalTransfers|currency:'INR':'symbol':'1.0-0'}}</small>
+          </article>
+        </div>
+      }
+
       <div class="charts-overview-grid">
         <article class="panel grouped-chart-panel">
           <div class="trend-heading">
@@ -146,7 +175,15 @@
         <div class="trend-heading">
           <div><h2>Business performance trends</h2><p>Compare day, week, month or year buckets across the selected reporting period.</p></div>
           <div class="trend-controls">
-            <label>Interval<select [ngModel]="trendGroupBy()" (ngModelChange)="setTrendGroupBy($event)"><option value="DAY">Daily</option><option value="WEEK">Weekly</option><option value="MONTH">Monthly</option><option value="YEAR">Yearly</option></select></label>
+            <div class="trend-interval">
+              <span>Interval</span>
+              <div class="trend-interval-options" role="group" aria-label="Trend interval">
+                <button type="button" [class.active]="trendGroupBy()==='DAY'" [attr.aria-pressed]="trendGroupBy()==='DAY'" (click)="setTrendGroupBy('DAY')">Daily</button>
+                <button type="button" [class.active]="trendGroupBy()==='WEEK'" [attr.aria-pressed]="trendGroupBy()==='WEEK'" (click)="setTrendGroupBy('WEEK')">Weekly</button>
+                <button type="button" [class.active]="trendGroupBy()==='MONTH'" [attr.aria-pressed]="trendGroupBy()==='MONTH'" (click)="setTrendGroupBy('MONTH')">Monthly</button>
+                <button type="button" [class.active]="trendGroupBy()==='YEAR'" [attr.aria-pressed]="trendGroupBy()==='YEAR'" (click)="setTrendGroupBy('YEAR')">Yearly</button>
+              </div>
+            </div>
             <label>Metric<select [ngModel]="trendMetric()" (ngModelChange)="setTrendMetric($event)"><option *ngFor="let metric of trendMetrics" [value]="metric.key">{{metric.label}}</option></select></label>
             <button type="button" class="trend-range-btn" (click)="applyRecommendedTrendWindow()" [disabled]="trendLoading()">Set recommended range</button>
           </div>

@@ -21,13 +21,14 @@ import { AppIconComponent } from '../../../../shared/components/app-icon/app-ico
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
 type OperationType = 'purchases' | 'inventory' | 'cash-register' | 'daily-closing';
+export type FundType = 'PETTY_CASH' | 'ACCOUNT';
 interface Page<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number; }
 interface Product { id: number; uuid: string; productCode: string; name: string; partNo: string; purchasePrice: number; sellingPrice: number; minimumStock: number; qty?: number; unit: string; active: boolean; gstRate?: number | null; hsnCode?: string | null; }
 interface Supplier { id: number; uuid: string; supplierName: string; active: boolean; }
 interface Purchase { id: number; uuid: string; purchaseNumber: string; supplierId: number; supplierName: string; supplierInvoiceNo: string; purchaseDate: string; status: string; grandTotal: number; notes?: string; products: any[]; }
 interface Stock { productUuid: string; productCode: string; partNo: string; productName: string; quantity: number; minimumStock: number; unit: string; lowStock: boolean; }
 interface Register { uuid: string; registerCode: string; name: string; description?: string; active: boolean; }
-interface Session { uuid: string; registerUuid: string; registerName: string; openingBalance: number; totalCashIn?: number; totalCashOut?: number; expectedClosingBalance: number; actualClosingBalance?: number; difference?: number; status: string; openedAt: string; closedAt?: string; }
+interface Session { uuid: string; registerUuid: string; registerName: string; fundType?: FundType; openingBalance: number; totalCashIn?: number; totalCashOut?: number; expectedClosingBalance: number; actualClosingBalance?: number; difference?: number; status: string; openedAt: string; closedAt?: string; openedByUsername?: string; closedByUsername?: string; openingNotes?: string; differenceReason?: string; }
 interface Closing { uuid: string; businessDate: string; closedAt: string; notes?: string; summary: any; }
 
 @Component({
@@ -94,6 +95,11 @@ export class OperationsPageComponent implements OnInit {
   // Cash register active session, history & movements
   readonly cashTab = signal<'registers' | 'sessions' | 'movements'>('registers');
   readonly myActiveCashSession = signal<Session | null>(null);
+  readonly activeFundSessions = signal<{ PETTY_CASH: Session | null; ACCOUNT: Session | null }>({ PETTY_CASH: null, ACCOUNT: null });
+  readonly registerFundSessions = signal<Record<string, { PETTY_CASH: Session | null; ACCOUNT: Session | null }>>({});
+  readonly selectedClosingFund = signal<FundType>('PETTY_CASH');
+  readonly showTransferModal = signal(false);
+  readonly sessionHistoryFundFilter = signal<'' | FundType>('');
   readonly sessionHistory = signal<Session[]>([]);
   readonly sessionHistoryPage = signal(0);
   readonly sessionHistoryTotalPages = signal(0);
@@ -130,11 +136,13 @@ export class OperationsPageComponent implements OnInit {
   });
   readonly paymentForm = this.fb.group({
     paymentMethod: ['CASH', Validators.required],
+    fundType: ['PETTY_CASH' as FundType, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     referenceNumber: [''],
     notes: ['']
   });
   readonly openingForm = this.fb.group({
+    fundType: ['PETTY_CASH' as FundType, Validators.required],
     openingBalance: [0, [Validators.required, Validators.min(0)]],
     openingNotes: ['', Validators.maxLength(500)]
   });
@@ -156,11 +164,25 @@ export class OperationsPageComponent implements OnInit {
     notes: ['', Validators.maxLength(500)]
   });
   readonly manualMovementForm = this.fb.group({
+    fundType: ['PETTY_CASH' as FundType, Validators.required],
     movementType: ['IN', Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    referenceNumber: ['', Validators.maxLength(100)],
     description: ['', [Validators.required, Validators.maxLength(300)]]
   });
-  readonly dailyForm = this.fb.group({ businessDate: [this.today, Validators.required], notes: ['', Validators.maxLength(1000)] });
+  readonly transferForm = this.fb.group({
+    fromFund: ['ACCOUNT' as FundType, Validators.required],
+    toFund: ['PETTY_CASH' as FundType, Validators.required],
+    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    referenceNumber: ['', Validators.maxLength(100)],
+    description: ['', [Validators.required, Validators.maxLength(300)]]
+  });
+  readonly dailyForm = this.fb.group({
+    businessDate: [this.today, Validators.required],
+    notes: ['', Validators.maxLength(1000)],
+    accountActualBalance: [null as number | null, [Validators.min(0)]],
+    accountReconciliationNotes: ['', Validators.maxLength(1000)]
+  });
 
   get purchaseLines(): FormArray { return this.purchaseForm.controls.products as FormArray; }
   get canCreatePurchase(): boolean { return this.auth.hasPermission('PURCHASES.CREATE'); }
@@ -475,19 +497,36 @@ export class OperationsPageComponent implements OnInit {
   }
   openPurchasePayment(p: Purchase): void {
     this.openPurchaseDetails(p);
-    this.paymentForm.reset({ paymentMethod: 'CASH', amount: null, referenceNumber: '', notes: '' });
+    this.paymentForm.reset({ paymentMethod: 'CASH', fundType: 'PETTY_CASH', amount: null, referenceNumber: '', notes: '' });
+  }
+  onPurchasePaymentMethodChange(): void {
+    const method = this.paymentForm.controls.paymentMethod.value;
+    this.paymentForm.controls.fundType.setValue(method === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT');
+  }
+  hasOpenSessionForFund(fundType: FundType | null | undefined): boolean {
+    const f = fundType ?? 'PETTY_CASH';
+    return Boolean(this.activeFundSessions()[f]);
+  }
+  fundLabel(fundType: string | null | undefined): string {
+    return fundType === 'ACCOUNT' ? 'Account' : (fundType === 'PETTY_CASH' ? 'Petty Cash' : '—');
   }
   recordPurchasePayment(): void {
     const p = this.selected() as Purchase | null;
     if (!p || this.paymentForm.invalid || this.saving()) { this.paymentForm.markAllAsTouched(); return; }
     this.saving.set(true); const v = this.paymentForm.getRawValue();
-    this.http.post(`${this.base}/purchases/${p.uuid}/payments`, { paymentMethod: v.paymentMethod, amount: Number(v.amount),
-      referenceNumber: v.referenceNumber || undefined, notes: v.notes || undefined }).pipe(finalize(() => this.saving.set(false)))
+    this.http.post(`${this.base}/purchases/${p.uuid}/payments`, {
+      paymentMethod: v.paymentMethod,
+      fundType: v.fundType,
+      amount: Number(v.amount),
+      referenceNumber: v.referenceNumber || undefined,
+      notes: v.notes || undefined
+    }).pipe(finalize(() => this.saving.set(false)))
       .subscribe({ next: () => {
-          this.paymentForm.reset({ paymentMethod: 'CASH', amount: null, referenceNumber: '', notes: '' });
+          this.paymentForm.reset({ paymentMethod: 'CASH', fundType: 'PETTY_CASH', amount: null, referenceNumber: '', notes: '' });
           this.toast.success('Supplier payment recorded.');
           this.loadPurchasePaymentSummary(p.uuid);
           this.loadPurchases();
+          this.loadMyActiveCashSession();
         },
         error: e => this.toast.error(e?.error?.message || 'Supplier payment could not be recorded.') });
   }
@@ -624,9 +663,20 @@ export class OperationsPageComponent implements OnInit {
         error: () => this.toast.error('Cash registers could not be loaded.') });
   }
   private loadLatestSession(r: Register): void {
-    this.http.get<Session>(`${this.base}/cash-registers/${r.uuid}/sessions/latest`).pipe(
-      catchError(() => of(null))
-    ).subscribe(s => this.activeSessions.update(current => ({ ...current, [r.uuid]: s })));
+    forkJoin({
+      petty: this.http.get<Session>(`${this.base}/cash-registers/${r.uuid}/sessions/latest`, {
+        params: new HttpParams().set('fundType', 'PETTY_CASH')
+      }).pipe(catchError(() => of(null))),
+      account: this.http.get<Session>(`${this.base}/cash-registers/${r.uuid}/sessions/latest`, {
+        params: new HttpParams().set('fundType', 'ACCOUNT')
+      }).pipe(catchError(() => of(null)))
+    }).subscribe(({ petty, account }) => {
+      this.registerFundSessions.update(curr => ({
+        ...curr,
+        [r.uuid]: { PETTY_CASH: petty, ACCOUNT: account }
+      }));
+      this.activeSessions.update(current => ({ ...current, [r.uuid]: petty ?? account }));
+    });
   }
   createRegister(): void {
     if (this.registers().some(r => r.active)) { this.toast.error('This shop already has an active cash register. Reuse it for every shift.'); this.showRegisterForm.set(false); return; }
@@ -637,13 +687,21 @@ export class OperationsPageComponent implements OnInit {
         error: () => this.toast.error('Cash register could not be created.') });
   }
   loadMyActiveCashSession(): void {
-    this.http.get<Session>(`${this.base}/cash-registers/sessions/active/me`, { observe: 'response' })
-      .pipe(catchError(() => of(null)))
-      .subscribe(res => this.myActiveCashSession.set(res && res.status === 200 ? res.body : null));
+    this.http.get<Session[]>(`${this.base}/cash-registers/sessions/active`)
+      .pipe(catchError(() => of([] as Session[])))
+      .subscribe(list => {
+        const petty = (list ?? []).find(s => (s.fundType ?? 'PETTY_CASH') === 'PETTY_CASH') ?? null;
+        const account = (list ?? []).find(s => s.fundType === 'ACCOUNT') ?? null;
+        this.activeFundSessions.set({ PETTY_CASH: petty, ACCOUNT: account });
+        this.myActiveCashSession.set(petty ?? account);
+      });
   }
 
   loadSessionHistory(): void {
     let params = new HttpParams().set('page', String(this.sessionHistoryPage())).set('size', '20');
+    if (this.sessionHistoryFundFilter()) {
+      params = params.set('fundType', this.sessionHistoryFundFilter());
+    }
     this.http.get<Page<Session>>(`${this.base}/cash-registers/sessions/paged`, { params })
       .pipe(catchError(() => of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })))
       .subscribe(r => {
@@ -652,8 +710,11 @@ export class OperationsPageComponent implements OnInit {
       });
   }
 
-  openMovementsTab(sessionUuid: string): void {
+  openMovementsTab(sessionUuid: string, fundType?: FundType): void {
     this.activeMovementSessionUuid.set(sessionUuid);
+    if (fundType) {
+      this.manualMovementForm.controls.fundType.setValue(fundType);
+    }
     this.cashTab.set('movements');
     this.loadSessionMovements(sessionUuid);
   }
@@ -669,32 +730,82 @@ export class OperationsPageComponent implements OnInit {
   }
 
   createManualMovement(): void {
-    const sessionUuid = this.activeMovementSessionUuid();
+    const v = this.manualMovementForm.getRawValue();
+    const fund = (v.fundType ?? 'PETTY_CASH') as FundType;
+    const activeForFund = this.activeFundSessions()[fund]?.uuid;
+    const sessionUuid = activeForFund || this.activeMovementSessionUuid();
     if (!sessionUuid || this.manualMovementForm.invalid || this.saving()) {
       this.manualMovementForm.markAllAsTouched();
+      if (!sessionUuid) this.toast.error(`Open a ${this.fundLabel(fund)} session first.`);
       return;
     }
     this.saving.set(true);
-    const v = this.manualMovementForm.getRawValue();
     this.http.post(`${this.base}/cash-registers/sessions/${sessionUuid}/movements`, {
+      fundType: fund,
       movementType: v.movementType,
       amount: Number(v.amount),
+      referenceNumber: v.referenceNumber?.trim() || undefined,
       description: v.description?.trim()
     }).pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => {
-          this.manualMovementForm.reset({ movementType: 'IN', amount: null, description: '' });
-          this.toast.success('Manual cash movement recorded.');
+          this.manualMovementForm.reset({ fundType: fund, movementType: 'IN', amount: null, referenceNumber: '', description: '' });
+          this.toast.success(`${this.fundLabel(fund)} movement recorded.`);
+          this.activeMovementSessionUuid.set(sessionUuid);
           this.loadSessionMovements(sessionUuid);
           this.loadRegisters();
+          this.loadMyActiveCashSession();
         },
         error: e => this.toast.error(e?.error?.message || 'Unable to record manual movement.')
       });
   }
 
-  openSession(r: Register): void {
+  openTransferModal(): void {
+    this.transferForm.reset({ fromFund: 'ACCOUNT', toFund: 'PETTY_CASH', amount: null, referenceNumber: '', description: '' });
+    this.showTransferModal.set(true);
+  }
+
+  onTransferFromFundChange(): void {
+    const from = this.transferForm.controls.fromFund.value;
+    this.transferForm.controls.toFund.setValue(from === 'ACCOUNT' ? 'PETTY_CASH' : 'ACCOUNT');
+  }
+
+  confirmTransfer(): void {
+    if (this.transferForm.invalid || this.saving()) {
+      this.transferForm.markAllAsTouched();
+      return;
+    }
+    const v = this.transferForm.getRawValue();
+    if (v.fromFund === v.toFund) {
+      this.toast.error('Source and destination funds must be different.');
+      return;
+    }
+    this.saving.set(true);
+    this.http.post(`${this.base}/cash-registers/transfers`, {
+      fromFund: v.fromFund,
+      toFund: v.toFund,
+      amount: Number(v.amount),
+      referenceNumber: v.referenceNumber?.trim() || undefined,
+      description: v.description?.trim()
+    }).pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () => {
+          this.showTransferModal.set(false);
+          this.toast.success(`Transferred ${this.money(Number(v.amount))} from ${this.fundLabel(v.fromFund)} to ${this.fundLabel(v.toFund)}.`);
+          this.loadRegisters();
+          this.loadMyActiveCashSession();
+          this.loadSessionHistory();
+          if (this.activeMovementSessionUuid()) {
+            this.loadSessionMovements(this.activeMovementSessionUuid());
+          }
+        },
+        error: e => this.toast.error(e?.error?.message || 'Fund transfer failed.')
+      });
+  }
+
+  openSession(r: Register, fundType: FundType = 'PETTY_CASH'): void {
     this.selectedRegister.set(r);
-    this.openingForm.reset({ openingBalance: 0, openingNotes: '' });
+    this.openingForm.reset({ fundType, openingBalance: 0, openingNotes: '' });
     this.showOpenSession.set(true);
   }
   confirmOpenSession(): void {
@@ -702,26 +813,36 @@ export class OperationsPageComponent implements OnInit {
     if (!r || this.openingForm.invalid || this.saving()) { this.openingForm.markAllAsTouched(); return; }
     this.saving.set(true);
     const v = this.openingForm.getRawValue();
+    const fundType = (v.fundType ?? 'PETTY_CASH') as FundType;
     this.http.post<Session>(`${this.base}/cash-registers/${r.uuid}/sessions`, {
+      fundType,
       openingBalance: Number(v.openingBalance),
       openingNotes: v.openingNotes?.trim() || undefined
     })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: s => {
+          this.registerFundSessions.update(curr => ({
+            ...curr,
+            [r.uuid]: { ...(curr[r.uuid] ?? { PETTY_CASH: null, ACCOUNT: null }), [fundType]: s }
+          }));
           this.activeSessions.update(curr => ({ ...curr, [r.uuid]: s }));
           this.showOpenSession.set(false);
           this.loadMyActiveCashSession();
           this.loadSessionHistory();
-          this.toast.success(`Session opened for ${r.name}.`);
+          this.toast.success(`${this.fundLabel(fundType)} session opened for ${r.name}.`);
         },
-        error: e => this.toast.error(e?.error?.message || 'Could not open cash session.')
+        error: e => this.toast.error(e?.error?.message || 'Could not open session.')
       });
   }
-  closeSession(r: Register): void {
-    const session = this.activeSessions()[r.uuid];
+  closeSession(r: Register, fundType?: FundType): void {
+    const regSessions = this.registerFundSessions()[r.uuid];
+    const targetFund = fundType ?? this.activeSessions()[r.uuid]?.fundType ?? 'PETTY_CASH';
+    const session = (targetFund === 'ACCOUNT' ? regSessions?.ACCOUNT : regSessions?.PETTY_CASH) ?? this.activeSessions()[r.uuid];
     if (!session) return;
     this.selectedRegister.set(r);
+    this.selectedClosingFund.set((session.fundType ?? targetFund) as FundType);
+    this.activeSessions.update(curr => ({ ...curr, [r.uuid]: session }));
     this.closingForm.reset({
       actualClosingBalance: Math.max(0, Number(session.expectedClosingBalance ?? 0)),
       useDenominations: false,
@@ -778,6 +899,11 @@ export class OperationsPageComponent implements OnInit {
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: s => {
+          const closedFund = (s.fundType ?? this.selectedClosingFund()) as FundType;
+          this.registerFundSessions.update(curr => ({
+            ...curr,
+            [r.uuid]: { ...(curr[r.uuid] ?? { PETTY_CASH: null, ACCOUNT: null }), [closedFund]: s }
+          }));
           this.activeSessions.update(curr => ({ ...curr, [r.uuid]: s }));
           this.showCloseSession.set(false);
           this.loadMyActiveCashSession();
@@ -786,9 +912,9 @@ export class OperationsPageComponent implements OnInit {
             this.loadOpenSessionsForDailyClosing();
             this.previewDailyClosing();
           }
-          this.toast.success(`Session closed for ${r.name}.`);
+          this.toast.success(`${this.fundLabel(closedFund)} session closed for ${r.name}.`);
         },
-        error: e => this.toast.error(e?.error?.message || 'Cash session could not be closed.')
+        error: e => this.toast.error(e?.error?.message || 'Session could not be closed.')
       });
   }
 
@@ -834,7 +960,7 @@ export class OperationsPageComponent implements OnInit {
     } as Register);
 
     this.activeSessions.update(current => ({ ...current, [register.uuid]: session }));
-    this.closeSession(register);
+    this.closeSession(register, (session.fundType ?? 'PETTY_CASH') as FundType);
   }
 
   loadClosings(): void {
@@ -895,7 +1021,13 @@ export class OperationsPageComponent implements OnInit {
       return;
     }
     this.saving.set(true);
-    const params = new HttpParams().set('businessDate', v.businessDate!).set('notes', v.notes ?? '');
+    let params = new HttpParams().set('businessDate', v.businessDate!).set('notes', v.notes ?? '');
+    if (v.accountActualBalance !== null && v.accountActualBalance !== undefined && String(v.accountActualBalance) !== '') {
+      params = params.set('accountActualBalance', String(v.accountActualBalance));
+    }
+    if (v.accountReconciliationNotes?.trim()) {
+      params = params.set('accountReconciliationNotes', v.accountReconciliationNotes.trim());
+    }
     this.http.post<Closing>(`${this.base}/daily-closings`, null, { params }).pipe(finalize(() => this.saving.set(false)))
       .subscribe({ next: closing => {
           this.toast.success('Daily closing completed.');

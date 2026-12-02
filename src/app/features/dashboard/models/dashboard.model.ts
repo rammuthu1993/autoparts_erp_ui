@@ -4,6 +4,30 @@ export interface DashboardSummary {
   sales: SalesSummary;
   purchases: PurchaseSummary;
   expenses: ExpenseSummary;
+  funds?: FundSummary | null;
+}
+
+export interface FundBreakdown {
+  currentBalance: number;
+  openingBalance: number;
+  totalIn: number;
+  totalOut: number;
+  salesIn: number;
+  purchaseOut: number;
+  expenseOut: number;
+  refundOut: number;
+  manualIn: number;
+  manualOut: number;
+  transferIn: number;
+  transferOut: number;
+  sessionOpen: boolean;
+}
+
+export interface FundSummary {
+  pettyCash: FundBreakdown;
+  account: FundBreakdown;
+  combinedBalance: number;
+  totalTransfers: number;
 }
 
 export interface SalesSummary {

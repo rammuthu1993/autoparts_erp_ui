@@ -119,7 +119,7 @@
               <div class="payment-list">
                 @for(refund of ret.refunds; track refund.uuid) {
                   <div>
-                    <span>{{ vm.paymentMethodLabel(refund.paymentMethod) }} · {{ refund.refundDate | date:'dd MMM yyyy, hh:mm a' }}@if(refund.referenceNumber) { · Ref: {{ refund.referenceNumber }} }</span>
+                    <span>{{ vm.paymentMethodLabel(refund.paymentMethod) }}@if(refund.fundType) { · {{ vm.fundLabel(refund.fundType) }} } · {{ refund.refundDate | date:'dd MMM yyyy, hh:mm a' }}@if(refund.referenceNumber) { · Ref: {{ refund.referenceNumber }} }</span>
                     <strong>{{ vm.money(refund.amount) }}</strong>
                   </div>
                 }
@@ -139,7 +139,7 @@
     <h3>Payments</h3>
     @if(sale.payments.length) {
     <div class="payment-list">@for(payment of sale.payments; track payment.uuid) {
-      <div><span>{{ vm.paymentMethodLabel(payment.paymentMethod) }} · {{ payment.paymentDate | date:'dd MMM, hh:mm a' }}</span><strong>{{
+      <div><span>{{ vm.paymentMethodLabel(payment.paymentMethod) }}@if(payment.fundType) { · {{ vm.fundLabel(payment.fundType) }} } · {{ payment.paymentDate | date:'dd MMM, hh:mm a' }}</span><strong>{{
           vm.money(payment.amount) }}</strong></div>
       }
     </div>

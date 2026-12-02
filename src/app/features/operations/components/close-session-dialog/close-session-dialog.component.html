@@ -2,29 +2,32 @@
   <section class="modal wide" (click)="$event.stopPropagation()">
     <header>
       <div>
-        <h2>Close cash session &amp; reconcile</h2>
-        <p>{{ register.name }} · Count physical cash and explain any variance before closing.</p>
+        <h2>Close {{ vm.fundLabel(vm.selectedClosingFund()) }} session &amp; reconcile</h2>
+        <p>{{ register.name }} · {{ vm.selectedClosingFund() === 'ACCOUNT' ? 'Verify bank/account balance and explain any variance before closing.' : 'Count physical cash and explain any variance before closing.' }}</p>
       </div>
       <button class="close" type="button" (click)="vm.showCloseSession.set(false)">×</button>
     </header>
     @if (vm.activeSessions()[register.uuid]; as session) {
       <div class="detail-lines">
+        <div><span>Fund</span><strong>{{ vm.fundLabel(session.fundType ?? vm.selectedClosingFund()) }}</strong></div>
         <div><span>Opening balance</span><strong>{{ vm.money(session.openingBalance) }}</strong></div>
-        <div><span>Total cash in</span><strong>{{ vm.money(session.totalCashIn) }}</strong></div>
-        <div><span>Total cash out</span><strong>{{ vm.money(session.totalCashOut) }}</strong></div>
-        <div><span>Expected closing cash</span><strong [class.warn]="session.expectedClosingBalance < 0">{{ vm.money(session.expectedClosingBalance) }}</strong></div>
+        <div><span>Total IN</span><strong>{{ vm.money(session.totalCashIn) }}</strong></div>
+        <div><span>Total OUT</span><strong>{{ vm.money(session.totalCashOut) }}</strong></div>
+        <div><span>Expected closing balance</span><strong [class.warn]="session.expectedClosingBalance < 0">{{ vm.money(session.expectedClosingBalance) }}</strong></div>
       </div>
       @if (session.expectedClosingBalance < 0) {
-        <p class="field-error">Expected cash is negative because cash-out movements (cash purchases/refunds/expenses) exceed opening balance + cash-in. If cash was added from safe/bank, record a manual Cash IN movement first, or enter actual cash (≥ ₹0.00) with a difference explanation.</p>
+        <p class="field-error">Expected balance is negative because outflows exceed opening balance + inflows. Record an IN movement or transfer first, or enter actual balance (≥ ₹0.00) with a difference explanation.</p>
       }
     }
     <form [formGroup]="vm.closingForm" (ngSubmit)="vm.confirmCloseSession()" class="form-grid" appFormValidation>
-      <label class="wide-field checkbox-inline">
-        <input type="checkbox" formControlName="useDenominations">
-        <span>Count using Indian currency denominations (₹500 – ₹10 &amp; Coins)</span>
-      </label>
+      @if (vm.selectedClosingFund() === 'PETTY_CASH') {
+        <label class="wide-field checkbox-inline">
+          <input type="checkbox" formControlName="useDenominations">
+          <span>Count using Indian currency denominations (₹500 – ₹10 &amp; Coins)</span>
+        </label>
+      }
 
-      @if (vm.closingForm.controls.useDenominations.value) {
+      @if (vm.selectedClosingFund() === 'PETTY_CASH' && vm.closingForm.controls.useDenominations.value) {
         <label>₹500 notes<input type="number" min="0" step="1" formControlName="denomination500"></label>
         <label>₹200 notes<input type="number" min="0" step="1" formControlName="denomination200"></label>
         <label>₹100 notes<input type="number" min="0" step="1" formControlName="denomination100"></label>
@@ -37,7 +40,7 @@
           <strong>{{ vm.money(vm.closingDenominationTotal()) }}</strong>
         </div>
       } @else {
-        <label class="wide-field">Actual closing cash (₹) *
+        <label class="wide-field">Actual closing {{ vm.selectedClosingFund() === 'ACCOUNT' ? 'account' : 'cash' }} balance (₹) *
           <input type="number" min="0" step="0.01" formControlName="actualClosingBalance">
           @if (vm.closingForm.controls.actualClosingBalance.invalid && (vm.closingForm.controls.actualClosingBalance.dirty || vm.closingForm.controls.actualClosingBalance.touched)) {
             <small class="field-error">Enter a valid non-negative closing balance.</small>

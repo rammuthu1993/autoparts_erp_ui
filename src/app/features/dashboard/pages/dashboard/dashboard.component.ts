@@ -47,6 +47,7 @@ export class DashboardComponent {
   readonly sales = computed(() => this.summary()?.sales ?? null);
   readonly purchases = computed(() => this.summary()?.purchases ?? null);
   readonly expenses = computed(() => this.summary()?.expenses ?? null);
+  readonly funds = computed(() => this.summary()?.funds ?? null);
   readonly actualCollectionChannels = computed(() => {
     const sales = this.sales();
     if (!sales) return [];

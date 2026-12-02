@@ -31,13 +31,22 @@ export class AuthStateService {
     username: string;
     expiresInSeconds: number;
   }): void {
+    const roles = this.extractRoles(response.accessToken);
+    const currentSession = this.sessionState();
+    const cachedPermissions =
+      currentSession?.username === response.username &&
+      currentSession.roles.length === roles.length &&
+      roles.every(role => currentSession.roles.includes(role))
+        ? currentSession
+        : null;
+
     this.sessionState.set({
       accessToken: response.accessToken,
       refreshToken: response.refreshToken ?? null,
       username: response.username,
-      roles: this.extractRoles(response.accessToken),
-      permissions: [],
-      permissionsLoaded: false,
+      roles,
+      permissions: cachedPermissions?.permissions ?? [],
+      permissionsLoaded: cachedPermissions?.permissionsLoaded ?? false,
       expiresAt: Date.now() + response.expiresInSeconds * 1000
     });
   }

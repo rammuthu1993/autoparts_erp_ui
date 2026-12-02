@@ -49,7 +49,7 @@
           <div class="detail-lines">
             @for (pay of psum.payments; track pay.uuid) {
               <div>
-                <span>{{ pay.paymentMethod }} · {{ pay.paymentDate | date:'dd MMM yyyy, hh:mm a' }}@if (pay.referenceNumber) { · Ref: {{ pay.referenceNumber }} }</span>
+                <span>{{ pay.paymentMethod }}@if (pay.fundType) { · {{ vm.fundLabel(pay.fundType) }} } · {{ pay.paymentDate | date:'dd MMM yyyy, hh:mm a' }}@if (pay.referenceNumber) { · Ref: {{ pay.referenceNumber }} }</span>
                 <strong>{{ vm.money(pay.amount) }}</strong>
               </div>
             }
@@ -58,16 +58,22 @@
       }
 
       @if(vm.canRecordPurchasePayment && (!vm.purchasePaymentSummary() || vm.purchasePaymentSummary()!.balanceAmount > 0)) {
-        @if (vm.paymentForm.controls.paymentMethod.value === 'CASH' && !vm.myActiveCashSession()) {
-          <p class="field-error">No active cash register session is open for your user. Open a cash session before recording a CASH payment.</p>
+        @if (!vm.hasOpenSessionForFund(vm.paymentForm.controls.fundType.value)) {
+          <p class="field-error">No active {{ vm.fundLabel(vm.paymentForm.controls.fundType.value) }} session is open. Open a {{ vm.fundLabel(vm.paymentForm.controls.fundType.value) }} session before recording this payment.</p>
         }
         <form [formGroup]="vm.paymentForm" (ngSubmit)="vm.recordPurchasePayment()" class="form-grid payment-form" appFormValidation>
           <label>Payment method
-            <select formControlName="paymentMethod">
+            <select formControlName="paymentMethod" (change)="vm.onPurchasePaymentMethodChange()">
               <option>CASH</option>
               <option>UPI</option>
               <option>CARD</option>
               <option>BANK</option>
+            </select>
+          </label>
+          <label>Paid from fund *
+            <select formControlName="fundType">
+              <option value="PETTY_CASH">Petty Cash</option>
+              <option value="ACCOUNT">Account</option>
             </select>
           </label>
           <label>Amount *
@@ -79,10 +85,10 @@
               <small class="field-error">Payment cannot exceed outstanding balance ({{ vm.money(vm.purchasePaymentSummary()!.balanceAmount) }}).</small>
             }
           </label>
-          <label class="wide-field">Reference<input formControlName="referenceNumber" maxlength="100"></label>
+          <label>Reference<input formControlName="referenceNumber" maxlength="100"></label>
           <label class="wide-field">Notes<input formControlName="notes" maxlength="500"></label>
           <footer class="wide-field">
-            <button class="primary" type="submit" [disabled]="vm.saving() || vm.paymentForm.invalid || (vm.paymentForm.controls.paymentMethod.value === 'CASH' && !vm.myActiveCashSession()) || (vm.purchasePaymentSummary() && (vm.paymentForm.controls.amount.value ?? 0) > vm.purchasePaymentSummary()!.balanceAmount)">
+            <button class="primary" type="submit" [disabled]="vm.saving() || vm.paymentForm.invalid || !vm.hasOpenSessionForFund(vm.paymentForm.controls.fundType.value) || (vm.purchasePaymentSummary() && (vm.paymentForm.controls.amount.value ?? 0) > vm.purchasePaymentSummary()!.balanceAmount)">
               @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
               {{ vm.saving() ? 'Saving…' : 'Record supplier payment' }}
             </button>

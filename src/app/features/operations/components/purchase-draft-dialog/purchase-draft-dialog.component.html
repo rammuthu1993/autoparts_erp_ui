@@ -153,6 +153,13 @@
         </div>
       }
       <footer>
+        <div class="footer-actions">
+          <button type="button" class="secondary" (click)="vm.closePurchaseForm()">Cancel</button>
+          <button type="submit" class="primary" [disabled]="vm.saving()">
+            @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
+            {{ vm.saving() ? 'Saving…' : (vm.editingPurchaseUuid() ? 'Update draft' : 'Create draft') }}
+          </button>
+        </div>
         @if (vm.purchaseTotals(); as totals) {
         <div class="footer-live-summary">
           <div class="footer-summary-item">
@@ -169,13 +176,6 @@
           </div>
         </div>
         }
-        <div class="footer-actions">
-          <button type="button" class="secondary" (click)="vm.closePurchaseForm()">Cancel</button>
-          <button type="submit" class="primary" [disabled]="vm.saving()">
-            @if (vm.saving()) { <span class="btn-spinner" aria-hidden="true"></span> }
-            {{ vm.saving() ? 'Saving…' : (vm.editingPurchaseUuid() ? 'Update draft' : 'Create draft') }}
-          </button>
-        </div>
       </footer>
     </form>
   </section>

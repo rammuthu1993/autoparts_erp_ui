@@ -129,6 +129,49 @@
       </article>
     </div>
 
+    @if (funds(); as f) {
+      <div class="section-caption" style="margin-top: 1.25rem;">
+        <span>DUAL FUND BALANCES (PETTY CASH &amp; ACCOUNT)</span>
+      </div>
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-icon collection-icon"><app-icon name="wallet" [size]="19" /></span>
+            <span class="kpi-label">Petty Cash balance</span>
+          </div>
+          <div class="kpi-value">{{ f.pettyCash.currentBalance | currency:'INR':'symbol':'1.0-0' }}</div>
+          <div class="kpi-bottom">
+            <span class="kpi-context">{{ f.pettyCash.sessionOpen ? 'Session OPEN' : 'Session CLOSED' }} · IN {{ f.pettyCash.totalIn | currency:'INR':'symbol':'1.0-0' }}</span>
+            <strong>OUT {{ f.pettyCash.totalOut | currency:'INR':'symbol':'1.0-0' }}</strong>
+          </div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-icon sales-icon"><app-icon name="receipt" [size]="19" /></span>
+            <span class="kpi-label">Account (Bank) balance</span>
+          </div>
+          <div class="kpi-value">{{ f.account.currentBalance | currency:'INR':'symbol':'1.0-0' }}</div>
+          <div class="kpi-bottom">
+            <span class="kpi-context">{{ f.account.sessionOpen ? 'Session OPEN' : 'Session CLOSED' }} · IN {{ f.account.totalIn | currency:'INR':'symbol':'1.0-0' }}</span>
+            <strong>OUT {{ f.account.totalOut | currency:'INR':'symbol':'1.0-0' }}</strong>
+          </div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-icon purchase-icon"><app-icon name="wallet" [size]="19" /></span>
+            <span class="kpi-label">Combined fund balance</span>
+          </div>
+          <div class="kpi-value">{{ f.combinedBalance | currency:'INR':'symbol':'1.0-0' }}</div>
+          <div class="kpi-bottom">
+            <span class="kpi-context">Petty Cash + Account · Transfers {{ f.totalTransfers | currency:'INR':'symbol':'1.0-0' }}</span>
+            <strong>Internal transfers excluded from revenue/expense</strong>
+          </div>
+        </article>
+      </div>
+    }
+
     <div class="charts-overview-grid">
       <section class="panel grouped-chart-panel">
         <div class="panel-heading trend-heading">

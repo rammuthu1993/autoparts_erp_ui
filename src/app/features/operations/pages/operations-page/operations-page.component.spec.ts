@@ -41,7 +41,7 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     fixture.detectChanges();
 
     // Flush initial ngOnInit requests
-    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers/sessions/active/me`).forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
+    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers/sessions/active`).forEach(r => r.flush([]));
     httpMock.match(r => r.url.includes('/api/v1/daily-closings/paged')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
     httpMock.match(`${API_BASE_URL}/api/v1/cash-registers`).forEach(r => r.flush([]));
     httpMock.match(r => r.url.includes('/api/v1/cash-registers/sessions/paged')).forEach(r => r.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }));
@@ -126,5 +126,33 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     expect(component.purchaseLineTotal(0)).toBe(1770);
     expect(component.selectedPurchaseLinesCount()).toBe(1);
     expect(component.totalPurchaseQuantity()).toBe(4);
+  });
+
+  it('submits dual-fund transfer between ACCOUNT and PETTY_CASH', () => {
+    component.transferForm.setValue({
+      fromFund: 'ACCOUNT',
+      toFund: 'PETTY_CASH',
+      amount: 2500,
+      referenceNumber: 'ATM-101',
+      description: 'Cash withdrawal for counter'
+    });
+    component.confirmTransfer();
+
+    const transferReq = httpMock.expectOne(`${API_BASE_URL}/api/v1/cash-registers/transfers`);
+    expect(transferReq.request.method).toBe('POST');
+    expect(transferReq.request.body).toEqual({
+      fromFund: 'ACCOUNT',
+      toFund: 'PETTY_CASH',
+      amount: 2500,
+      referenceNumber: 'ATM-101',
+      description: 'Cash withdrawal for counter'
+    });
+    transferReq.flush({ transferReference: 'TRF-1' });
+
+    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers`).forEach(r => r.flush([]));
+    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers/sessions/active`).forEach(r => r.flush([]));
+    httpMock.match(r => r.url.includes('/api/v1/cash-registers/sessions/paged')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
+
+    expect(mockToast.success).toHaveBeenCalled();
   });
 });

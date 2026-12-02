@@ -10,6 +10,7 @@ export interface PageResponse<T> {
 
 export type SupplyType = 'INTRA_STATE' | 'INTER_STATE';
 export type PaymentMethod = 'CASH' | 'UPI' | 'CARD' | 'BANK' | 'CREDIT';
+export type FundType = 'PETTY_CASH' | 'ACCOUNT';
 export type SalesStatus = string;
 export type SalesPaymentStatus = string;
 
@@ -23,6 +24,7 @@ export interface SaleProductRequest {
 }
 export interface SalePaymentRequest {
   paymentMethod: PaymentMethod;
+  fundType?: FundType;
   amount: number;
   referenceNumber?: string;
   notes?: string;
@@ -61,6 +63,7 @@ export interface SaleProductResponse {
 export interface SalePaymentResponse {
   uuid: string;
   paymentMethod: PaymentMethod;
+  fundType?: FundType;
   amount: number;
   referenceNumber?: string;
   paymentDate: string;

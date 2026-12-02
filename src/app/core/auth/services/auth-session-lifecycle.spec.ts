@@ -108,6 +108,7 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     const oldToken = makeJwt(['ROLE_ADMIN']);
     const newToken = makeJwt(['ROLE_ADMIN']) + '2';
     authState.setSession({ accessToken: oldToken, refreshToken: null, username: 'alice', expiresInSeconds: 900 });
+    authState.setPermissions(['SALES.VIEW']);
 
     const p1 = firstValueFrom(http.post<{ ok: boolean }>(`${API_BASE_URL}/api/v1/sales`, { note: 'a' }, { headers: { 'X-Custom': 'v1' } }));
     const p2 = firstValueFrom(http.get<{ ok: boolean }>(`${API_BASE_URL}/api/v1/products/paged`));
@@ -140,6 +141,39 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
 
     expect(await p1).toEqual({ ok: true });
     expect(await p2).toEqual({ ok: true });
+    expect(authState.hasPermission('SALES.VIEW')).toBe(true);
+    expect(authState.permissionsLoaded()).toBe(true);
+  });
+
+  it('clears cached permissions when refreshed session identity or roles change', () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_ADMIN']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+    authState.setPermissions(['SALES.VIEW']);
+
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_MANAGER']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    expect(authState.permissions()).toEqual([]);
+    expect(authState.permissionsLoaded()).toBe(false);
+
+    authState.setPermissions(['SALES.VIEW']);
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_MANAGER']),
+      refreshToken: null,
+      username: 'bob',
+      expiresInSeconds: 900
+    });
+
+    expect(authState.permissions()).toEqual([]);
+    expect(authState.permissionsLoaded()).toBe(false);
   });
 
   it('does not refresh on 403 Forbidden', async () => {

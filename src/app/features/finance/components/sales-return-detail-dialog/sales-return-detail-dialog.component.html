@@ -22,21 +22,22 @@
       <h3>Refund history</h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Reference</th></tr></thead>
+          <thead><tr><th>Date</th><th>Method</th><th>Fund</th><th>Amount</th><th>Reference</th></tr></thead>
           <tbody>
             @for(refund of r.refunds; track refund.uuid) {
-              <tr><td>{{refund.refundDate | date:'mediumDate'}}</td><td>{{refund.paymentMethod}}</td><td>{{refund.amount | currency:'INR'}}</td><td>{{refund.referenceNumber || '—'}}</td></tr>
+              <tr><td>{{refund.refundDate | date:'mediumDate'}}</td><td>{{refund.paymentMethod}}</td><td>{{vm.fundLabel(refund.fundType)}}</td><td>{{refund.amount | currency:'INR'}}</td><td>{{refund.referenceNumber || '—'}}</td></tr>
             }
           </tbody>
         </table>
       </div>
     }
     @if (r.refundableAmount > 0 && vm.canRefundSales()) {
-      @if (vm.refundForm().paymentMethod === 'CASH' && !vm.myActiveCashSession()) {
-        <p class="field-error">No active cash register session is open for your user. Open a cash session before issuing a CASH refund.</p>
+      @if (!vm.hasOpenSessionForFund(vm.refundForm().fundType)) {
+        <p class="field-error">No active {{ vm.fundLabel(vm.refundForm().fundType) }} session is open. Open a {{ vm.fundLabel(vm.refundForm().fundType) }} session before issuing this refund.</p>
       }
       <div class="form-grid">
         <label>Refund method<select [ngModel]="vm.refundForm().paymentMethod" (ngModelChange)="vm.setRefund('paymentMethod', $event)">@for(m of vm.paymentMethods; track m) { <option [value]="m">{{m}}</option> }</select></label>
+        <label>Paid from fund<select [ngModel]="vm.refundForm().fundType" (ngModelChange)="vm.setRefund('fundType', $event)"><option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Account</option></select></label>
         <label>Amount *
           <input type="number" min="0.01" [max]="r.refundableAmount" step="0.01" [ngModel]="vm.refundForm().amount" (ngModelChange)="vm.setRefund('amount', +$event)">
           @if (vm.refundForm().amount > r.refundableAmount) {
@@ -46,7 +47,7 @@
         <label>Reference<input [ngModel]="vm.refundForm().referenceNumber" (ngModelChange)="vm.setRefund('referenceNumber', $event)" maxlength="100"></label>
         <label>Notes<input [ngModel]="vm.refundForm().notes" (ngModelChange)="vm.setRefund('notes', $event)" maxlength="500"></label>
       </div>
-      <button class="primary" [disabled]="vm.saving() || vm.refundForm().amount <= 0 || vm.refundForm().amount > r.refundableAmount || (vm.refundForm().paymentMethod === 'CASH' && !vm.myActiveCashSession())" (click)="vm.recordSalesRefund(r)" data-tooltip="Record customer refund">↗ Record refund</button>
+      <button class="primary" [disabled]="vm.saving() || vm.refundForm().amount <= 0 || vm.refundForm().amount > r.refundableAmount || !vm.hasOpenSessionForFund(vm.refundForm().fundType)" (click)="vm.recordSalesRefund(r)" data-tooltip="Record customer refund">↗ Record refund</button>
     }
   </article>
 </div>

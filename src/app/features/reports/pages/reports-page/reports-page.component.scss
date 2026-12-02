@@ -394,8 +394,13 @@ td small {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 14px;
+}
+
+.trend-heading > div:first-child {
+  min-width: 0;
 }
 
 .trend-heading p {
@@ -407,6 +412,8 @@ td small {
 .trend-controls {
   display: flex;
   align-items: flex-end;
+  min-width: 0;
+  max-width: 100%;
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -416,6 +423,43 @@ td small {
   gap: 4px;
   color: var(--erp-text-body);
   font-size: 11px;
+  font-weight: 600;
+}
+
+.trend-interval {
+  display: grid;
+  gap: 4px;
+  color: var(--erp-text-body);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.trend-interval-options {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface-subtle);
+}
+
+.trend-interval-options button {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--erp-text-secondary);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.trend-interval-options button.active {
+  color: var(--erp-primary);
+  background: var(--erp-surface);
+  box-shadow: var(--erp-shadow-xs);
   font-weight: 600;
 }
 
@@ -474,6 +518,7 @@ td small {
 
 .trend-chart {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
   padding: 12px 0 4px;
 }
@@ -714,8 +759,14 @@ td small {
 /* 2-column grouped bar + donut charts */
 .charts-overview-grid {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 14px;
+}
+
+.grouped-chart-panel,
+.donut-panel {
+  min-width: 0;
 }
 
 .chart-header-right {
@@ -941,7 +992,7 @@ td small {
   }
 
   .charts-overview-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1005,6 +1056,11 @@ td small {
 
   .trend-controls label {
     flex: 1;
+    min-width: 0;
+  }
+
+  .trend-interval {
+    flex: 1 1 240px;
     min-width: 0;
   }
 
