@@ -177,9 +177,15 @@ input[type='radio'] {
   color: var(--erp-primary);
 }
 
+.erp-icon-btn.danger {
+  color: var(--erp-danger);
+  border-color: var(--erp-danger-border);
+  background: var(--erp-surface);
+}
+
 .erp-icon-btn.danger:hover:not(:disabled) {
   background: var(--erp-danger-soft);
-  border-color: var(--erp-danger-border);
+  border-color: var(--erp-danger);
   color: var(--erp-danger);
 }
 
@@ -201,7 +207,10 @@ button.primary,
 .secondary-button,
 .secondary-btn,
 button.secondary,
-.danger-button {
+.danger-button:not(.erp-icon-btn),
+button.danger:not(.erp-icon-btn),
+.tertiary-button,
+.ghost-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -248,6 +257,33 @@ button.secondary {
 button.secondary:hover:not(:disabled) {
   background: var(--erp-surface-subtle);
   border-color: #94a3b8;
+}
+
+.danger-button:not(.erp-icon-btn),
+button.danger:not(.erp-icon-btn) {
+  border: 1px solid var(--erp-danger);
+  background: var(--erp-danger);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(220, 38, 38, 0.2);
+}
+
+.danger-button:not(.erp-icon-btn):hover:not(:disabled),
+button.danger:not(.erp-icon-btn):hover:not(:disabled) {
+  background: var(--erp-danger-hover);
+  border-color: var(--erp-danger-hover);
+}
+
+.tertiary-button,
+.ghost-button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--erp-text-body);
+}
+
+.tertiary-button:hover:not(:disabled),
+.ghost-button:hover:not(:disabled) {
+  background: var(--erp-surface-hover);
+  color: var(--erp-text-primary);
 }
 
 .primary-button:active:not(:disabled),

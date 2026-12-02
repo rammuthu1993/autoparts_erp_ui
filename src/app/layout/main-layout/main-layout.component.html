@@ -16,31 +16,48 @@
     <nav class="sidebar-navigation">
       @for (group of visibleNavigation(); track group.label) {
         <section class="nav-group">
-          <div class="nav-group-label">{{ group.label }}</div>
-          @for (item of group.items; track item.label) {
-            @if (item.implemented && item.route) {
-              <a
-                class="nav-item"
-                [routerLink]="item.route"
-                routerLinkActive="active"
-                [routerLinkActiveOptions]="{ exact: true }"
-                [attr.title]="item.label"
-                (click)="closeMobileSidebar()"
-              >
-                <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
-                <span class="nav-label">{{ item.label }}</span>
-                @if (item.badge) {
-                  <span class="nav-badge">{{ item.badge }}</span>
-                }
-              </a>
-            } @else {
-              <span class="nav-item nav-item-disabled" [attr.title]="item.label + ' — coming soon'" aria-disabled="true">
-                <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
-                <span class="nav-label">{{ item.label }}</span>
-                @if (item.badge) {
-                  <span class="nav-badge">{{ item.badge }}</span>
-                }
+          @if (group.label === 'WORKSPACE') {
+            <div class="nav-group-label">{{ group.label }}</div>
+          } @else {
+            <button
+              type="button"
+              class="nav-group-label nav-group-toggle"
+              [attr.aria-expanded]="isGroupExpanded(group)"
+              (click)="toggleGroup(group.label)"
+            >
+              <span>{{ group.label }}</span>
+              <span class="nav-group-chevron" [class.collapsed]="!isGroupExpanded(group)">
+                <app-icon name="chevron-down" [size]="12" />
               </span>
+            </button>
+          }
+          @if (isGroupExpanded(group)) {
+            @for (item of group.items; track item.label) {
+              @if (item.implemented && item.route) {
+                <a
+                  class="nav-item"
+                  [routerLink]="item.route"
+                  routerLinkActive="active"
+                  [routerLinkActiveOptions]="{ exact: true }"
+                  [appTooltip]="!sidebarPinned() && !mobileExpanded() ? item.label : ''"
+                  [attr.title]="item.label"
+                  (click)="closeMobileSidebar()"
+                >
+                  <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
+                  <span class="nav-label">{{ item.label }}</span>
+                  @if (item.badge) {
+                    <span class="nav-badge">{{ item.badge }}</span>
+                  }
+                </a>
+              } @else {
+                <span class="nav-item nav-item-disabled" [attr.title]="item.label + ' — coming soon'" aria-disabled="true">
+                  <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
+                  <span class="nav-label">{{ item.label }}</span>
+                  @if (item.badge) {
+                    <span class="nav-badge">{{ item.badge }}</span>
+                  }
+                </span>
+              }
             }
           }
         </section>

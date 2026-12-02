@@ -78,6 +78,7 @@ const INDIAN_PHONE_CORE =
   '(?:(?:\\+91[\\s-]?|91[\\s-]?|0)?[6-9]\\d{4}[\\s-]?\\d{5}|(?:\\+91[\\s-]?|91[\\s-]?|0)[1-9]\\d{1,3}[\\s-]?\\d{6,8}|(?:\\+91[\\s-]?|91[\\s-]?)?\\(0[1-9]\\d{1,3}\\)[\\s-]?\\d{6,8})';
 const PHONE_PATTERN = `^$|^${INDIAN_PHONE_CORE}$`;
 const REQUIRED_PHONE_PATTERN = `^${INDIAN_PHONE_CORE}$`;
+const EMAIL_PATTERN = '^$|^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$';
 
 @Component({
   selector: 'app-master-page',
@@ -402,7 +403,12 @@ export class MasterPageComponent implements OnInit {
             placeholder: 'e.g. 9876543210 or 044-23456789',
             patternMessage: 'Enter a valid Indian mobile (e.g. 9876543210) or landline (e.g. 044-23456789).'
           },
-          { key: 'email', label: 'Email', type: 'email', maxLength: 150 },
+          {
+            key: 'email', label: 'Email', type: 'email', maxLength: 150,
+            pattern: EMAIL_PATTERN,
+            placeholder: 'e.g. name@example.com',
+            patternMessage: 'Enter a valid email address (e.g. name@example.com).'
+          },
           {
             ...commonText('gstin', 'GSTIN'),
             maxLength: 15,
@@ -454,7 +460,12 @@ export class MasterPageComponent implements OnInit {
             placeholder: 'e.g. 9876543210 or 044-23456789',
             patternMessage: 'Enter a valid Indian mobile (e.g. 9876543210) or landline (e.g. 044-23456789).'
           },
-          { key: 'email', label: 'Email', type: 'email', maxLength: 254 },
+          {
+            key: 'email', label: 'Email', type: 'email', maxLength: 254,
+            pattern: EMAIL_PATTERN,
+            placeholder: 'e.g. name@example.com',
+            patternMessage: 'Enter a valid email address (e.g. name@example.com).'
+          },
           {
             ...commonText('gstin', 'GSTIN'),
             maxLength: 15,

@@ -28,6 +28,7 @@
   --erp-warning-border: #fde68a;
 
   --erp-danger: #dc2626;
+  --erp-danger-hover: #b91c1c;
   --erp-danger-soft: #fef2f2;
   --erp-danger-border: #fecaca;
 
@@ -43,6 +44,19 @@
   --erp-shadow-sm: #{$shadow-card};
   --erp-shadow-dropdown: #{$shadow-dropdown};
   --erp-shadow-modal: #{$shadow-modal};
+
+  --erp-space-1: 4px;
+  --erp-space-2: 8px;
+  --erp-space-3: 12px;
+  --erp-space-4: 16px;
+  --erp-space-5: 20px;
+  --erp-space-6: 24px;
+
+  --erp-sidebar-width: 248px;
+  --erp-sidebar-collapsed-width: 64px;
+  --erp-header-height: 58px;
+  --erp-content-max-width: 1440px;
+  --erp-transition-fast: #{$transition-fast};
 
   --erp-input-height: 36px;
   --erp-btn-height: 36px;

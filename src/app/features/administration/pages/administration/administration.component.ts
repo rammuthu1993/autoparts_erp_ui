@@ -643,6 +643,11 @@ export class AdministrationComponent {
       this.toast.warning('Enter username, email, password (minimum 12 characters) and at least one role.');
       return;
     }
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(f.email.trim())) {
+      this.toast.warning('Enter a valid email address (e.g. name@example.com).');
+      return;
+    }
     if (f.password !== f.confirmPassword) {
       this.toast.warning('Password and confirm password do not match.');
       return;
@@ -675,6 +680,11 @@ export class AdministrationComponent {
     const f = this.editForm();
     if (!u || !f.username.trim()) {
       this.toast.warning('Username is required.');
+      return;
+    }
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!f.clearEmail && f.email.trim() && !emailRegex.test(f.email.trim())) {
+      this.toast.warning('Enter a valid email address (e.g. name@example.com).');
       return;
     }
     this.saving.set(true);
@@ -1228,6 +1238,12 @@ export class AdministrationComponent {
       const indianPhoneRegex = /^(?:(?:\+91[\s-]?|91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}|(?:\+91[\s-]?|91[\s-]?|0)[1-9]\d{1,3}[\s-]?\d{6,8}|(?:\+91[\s-]?|91[\s-]?)?\(0[1-9]\d{1,3}\)[\s-]?\d{6,8})$/;
       if (phone && !indianPhoneRegex.test(phone)) {
         this.toast.warning('Enter a valid Indian mobile (e.g. 9876543210) or landline (e.g. 044-23456789).');
+        return;
+      }
+      const email = f.email?.trim();
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (email && !emailRegex.test(email)) {
+        this.toast.warning('Enter a valid email address (e.g. name@example.com).');
         return;
       }
       if (f.gstin.trim() && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(f.gstin.trim())) {

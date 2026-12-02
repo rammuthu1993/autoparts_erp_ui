@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -154,7 +154,22 @@ export class ProductCreatePageComponent implements OnInit {
   }
 
   goBack(): void {
-    if (!this.saving()) this.router.navigate(['/masters/products']);
+    if (this.saving()) return;
+    if (this.hasUnsavedRows() && !confirm('You have unsaved product entries. Leave without saving?')) {
+      return;
+    }
+    this.router.navigate(['/masters/products']);
+  }
+
+  private hasUnsavedRows(): boolean {
+    return this.rows().some(row => this.isRowStarted(row));
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.saving() && this.hasUnsavedRows()) {
+      event.preventDefault();
+    }
   }
 
   saveAll(): void {

@@ -23,8 +23,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/masters/pages/product-create-page/product-create-page.component').then(m => m.ProductCreatePageComponent) },
       { path: 'masters/products', canActivate: [permissionGuard], data: { masterType: 'products', permissions: ['PRODUCTS.VIEW'] },
         loadComponent: () => import('./features/masters/pages/master-page/master-page.component').then(m => m.MasterPageComponent) },
-      { path: 'masters/products/new', canActivate: [permissionGuard], data: { permissions: ['PRODUCTS.CREATE'] },
-        loadComponent: () => import('./features/masters/pages/product-create-page/product-create-page.component').then(m => m.ProductCreatePageComponent) },
       { path: 'masters/categories', canActivate: [permissionGuard], data: { masterType: 'categories', permissions: ['CATEGORIES.VIEW'] },
         loadComponent: () => import('./features/masters/pages/master-page/master-page.component').then(m => m.MasterPageComponent) },
       { path: 'masters/brands', canActivate: [permissionGuard], data: { masterType: 'brands', permissions: ['BRANDS.VIEW'] },

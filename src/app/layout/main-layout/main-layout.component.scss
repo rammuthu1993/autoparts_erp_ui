@@ -168,6 +168,32 @@
   white-space: nowrap;
 }
 
+.nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 230px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nav-group-toggle:hover {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.nav-group-chevron {
+  display: inline-flex;
+  transition: transform 150ms ease;
+}
+
+.nav-group-chevron.collapsed {
+  transform: rotate(-90deg);
+}
+
 .nav-item {
   position: relative;
   display: flex;
@@ -291,7 +317,8 @@
 /* Main Content Shell & Compact Topbar */
 .main-area {
   min-height: 100vh;
-  margin-left: 64px;
+  margin-left: var(--erp-sidebar-collapsed-width, 64px);
+  overflow-x: clip;
   transition: margin-left 180ms ease;
 }
 

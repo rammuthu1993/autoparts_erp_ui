@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { AuthService } from '../../core/auth/services/auth.service';
 import { AuthStateService } from '../../core/auth/services/auth-state.service';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
+import { AppTooltipDirective } from '../../shared/directives/app-tooltip.directive';
 
 interface NavigationItem {
   label: string;
@@ -26,7 +27,7 @@ interface BreadcrumbSegment {
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent, AppTooltipDirective],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -37,11 +38,14 @@ export class MainLayoutComponent {
   private readonly router = inject(Router);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
+  private readonly SIDEBAR_PINNED_KEY = 'autoparts_erp_sidebar_pinned';
+
   readonly mobileExpanded = signal(false);
-  readonly sidebarPinned = signal(false);
+  readonly sidebarPinned = signal(this.readPinnedState());
   readonly userMenuOpen = signal(false);
   readonly isLoggingOut = signal(false);
   readonly currentUrl = signal(this.router.url);
+  readonly collapsedGroups = signal<Record<string, boolean>>({});
 
   readonly navigation: NavigationGroup[] = [
     {
@@ -172,9 +176,11 @@ export class MainLayoutComponent {
   });
 
   constructor() {
+    this.ensureActiveGroupExpanded(this.currentUrl());
     this.router.events.subscribe(event => {
       if (event instanceof NavigationEnd) {
         this.currentUrl.set(event.urlAfterRedirects);
+        this.ensureActiveGroupExpanded(event.urlAfterRedirects);
         this.mobileExpanded.set(false);
         this.userMenuOpen.set(false);
       }
@@ -189,12 +195,56 @@ export class MainLayoutComponent {
     return this.displayName.slice(0, 2).toUpperCase();
   }
 
+  private readPinnedState(): boolean {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(this.SIDEBAR_PINNED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  isGroupExpanded(group: NavigationGroup): boolean {
+    if (group.label === 'WORKSPACE') return true;
+    return !this.collapsedGroups()[group.label];
+  }
+
+  toggleGroup(label: string): void {
+    if (label === 'WORKSPACE') return;
+    this.collapsedGroups.update(current => ({
+      ...current,
+      [label]: !current[label]
+    }));
+  }
+
+  private ensureActiveGroupExpanded(url: string): void {
+    const cleanUrl = url.split('?')[0];
+    const activeGroup = this.navigation.find(group =>
+      group.items.some(item => item.route && (cleanUrl === item.route || cleanUrl.startsWith(item.route + '/')))
+    );
+    if (activeGroup && this.collapsedGroups()[activeGroup.label]) {
+      this.collapsedGroups.update(current => ({
+        ...current,
+        [activeGroup.label]: false
+      }));
+    }
+  }
+
   toggleSidebar(): void {
     if (typeof window !== 'undefined' && window.innerWidth <= 640) {
       this.mobileExpanded.update(value => !value);
       return;
     }
-    this.sidebarPinned.update(value => !value);
+    this.sidebarPinned.update(value => {
+      const next = !value;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(this.SIDEBAR_PINNED_KEY, String(next));
+        }
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+      return next;
+    });
   }
 
   closeMobileSidebar(): void {
