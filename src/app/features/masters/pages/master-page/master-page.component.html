@@ -57,11 +57,12 @@
   } @else {
   <div class="table-card">
     <div class="table-scroll">
-      <table>
+      <table [class.product-table]="config().type === 'products'">
         <thead>
           <tr>
             @for (column of config().columns; track column.key) {
-              <th>
+              <th
+                [class.numeric-cell]="column.key === 'sellingPrice' || column.key === 'minimumStock'">
                 @if (column.sortable && column.sortKey) {
                   <button class="sort-header" type="button" (click)="onSortChange(column.sortKey)">
                     <span>{{ column.label }}</span>
@@ -74,7 +75,7 @@
                 }
               </th>
             }
-            @if (config().type === 'products') { <th>Available qty</th> }
+            @if (config().type === 'products') { <th class="numeric-cell">Available qty</th> }
             @if (config().type === 'products' || supportsStatusAndExport() || canUpdate() || canDeactivate()) { <th class="actions-heading">Actions</th> }
           </tr>
         </thead>
@@ -82,7 +83,9 @@
           @for (row of rows(); track trackByUuid($index, row)) {
             <tr>
               @for (column of config().columns; track column.key) {
-                <td>
+                <td
+                  [class.numeric-cell]="column.key === 'sellingPrice' || column.key === 'minimumStock'"
+                  [class.code-cell]="column.key === 'productCode' || column.key === 'partNo'">
                   @if (column.key === 'active') {
                     <span class="status-pill" [class.inactive]="row.active !== true">{{ display(row, column.key) }}</span>
                   } @else {
@@ -93,7 +96,7 @@
                 </td>
               }
               @if (config().type === 'products') {
-                <td><strong>{{ availableStock(row) }}</strong></td>
+                <td class="numeric-cell stock-cell"><strong>{{ availableStock(row) }}</strong></td>
               }
               @if (config().type === 'products' || supportsStatusAndExport() || canUpdate() || canDeactivate()) {
                 <td class="row-actions">

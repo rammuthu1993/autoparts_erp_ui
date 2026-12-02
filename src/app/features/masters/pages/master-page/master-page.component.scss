@@ -195,6 +195,51 @@ tbody tr:hover {
   background: var(--erp-surface-subtle);
 }
 
+.product-table th {
+  padding: 13px 16px;
+  color: var(--erp-text-secondary);
+  background: var(--erp-surface-subtle);
+  border-bottom-color: var(--erp-border);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.product-table td {
+  padding: 14px 16px;
+  border-bottom-color: var(--erp-border);
+}
+
+.product-table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.product-table tbody tr:hover {
+  background: var(--erp-primary-soft);
+}
+
+.product-table .numeric-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.product-table td.code-cell {
+  color: var(--erp-text-primary);
+  font-family: var(--erp-font);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.product-table .stock-cell strong {
+  display: inline-flex;
+  justify-content: center;
+  padding: 4px 9px;
+  border-radius: 6px;
+  color: var(--erp-primary);
+  background: var(--erp-primary-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .primary-cell {
   color: var(--erp-text-primary);
   font-weight: 600;
