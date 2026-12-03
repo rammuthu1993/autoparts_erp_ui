@@ -52,6 +52,10 @@ export class SalesService {
     return this.http.get<SaleResponse>(`${this.base}/sales/${uuid}`);
   }
 
+  downloadInvoicePdf(uuid: string): Observable<Blob> {
+    return this.http.get(`${this.base}/sales/${uuid}/invoice/pdf`, { responseType: 'blob' });
+  }
+
   returns(uuid: string): Observable<any[]> {
     return this.http.get<any[]>(`${this.base}/sales/${uuid}/returns`);
   }

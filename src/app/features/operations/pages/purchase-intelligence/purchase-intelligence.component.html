@@ -1,0 +1,376 @@
+<section class="intel-page">
+  <header class="page-head">
+    <div>
+      <span class="eyebrow">PROCUREMENT INTELLIGENCE</span>
+      <h1>Purchase Intelligence</h1>
+      <p>Analyse product-wise supplier rates and supplier-wise purchase history across received purchase transactions.</p>
+    </div>
+    <div class="head-actions">
+      <div class="segmented-toggle" role="group" aria-label="Tax basis">
+        <button type="button" [class.active]="priceBasis() === 'EXCL_TAX'" (click)="priceBasis.set('EXCL_TAX')">Excl. Tax</button>
+        <button type="button" [class.active]="priceBasis() === 'INCL_TAX'" (click)="priceBasis.set('INCL_TAX')">Incl. Tax</button>
+      </div>
+      <button type="button" class="secondary" (click)="exportExcel()" [disabled]="loading() || exporting()">
+        {{ exporting() ? 'Exporting…' : 'Export Excel' }}
+      </button>
+      <button type="button" class="secondary" (click)="exportCsv()" [disabled]="loading() || exporting()">
+        Export CSV
+      </button>
+      <button type="button" class="primary" (click)="resetFilters()" [disabled]="loading()">
+        <app-icon name="refresh" [size]="15" />
+        <span>Reset &amp; Refresh</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="view-mode-bar" role="tablist" aria-label="Purchase intelligence perspectives">
+    <button type="button" role="tab" [class.active]="activeView() === 'product-wise'" [attr.aria-selected]="activeView() === 'product-wise'" (click)="switchView('product-wise')">
+      Product-wise Supplier Analysis
+    </button>
+    <button type="button" role="tab" [class.active]="activeView() === 'supplier-wise'" [attr.aria-selected]="activeView() === 'supplier-wise'" (click)="switchView('supplier-wise')">
+      Supplier-wise Product Analysis
+    </button>
+  </nav>
+
+  <section class="controls-panel">
+    <div class="controls-row">
+      <label class="control-field">
+        <span>Period</span>
+        <select [ngModel]="periodPreset()" (ngModelChange)="onPeriodPresetChange($event)">
+          <option value="3M">Last 3 months</option>
+          <option value="6M">Last 6 months</option>
+          <option value="12M">Last 12 months</option>
+          <option value="CUSTOM">Custom date range</option>
+        </select>
+      </label>
+      <label class="control-field">
+        <span>From date</span>
+        <input type="date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event); periodPreset.set('CUSTOM'); page.set(0); loadMatrix()">
+      </label>
+      <label class="control-field">
+        <span>To date</span>
+        <input type="date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event); periodPreset.set('CUSTOM'); page.set(0); loadMatrix()">
+      </label>
+      <label class="control-field">
+        <span>Product</span>
+        <select [ngModel]="productUuid()" (ngModelChange)="productUuid.set($event); page.set(0); loadMatrix()">
+          <option value="">All products</option>
+          @for (p of products(); track p.uuid) {
+            <option [value]="p.uuid">{{ p.name }} ({{ p.partNo || p.productCode }})</option>
+          }
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Supplier</span>
+        <select [ngModel]="supplierUuid()" (ngModelChange)="supplierUuid.set($event); page.set(0); loadMatrix()">
+          <option value="">All suppliers</option>
+          @for (s of suppliers(); track s.uuid) {
+            <option [value]="s.uuid">{{ s.supplierName }}</option>
+          }
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Brand</span>
+        <select [ngModel]="brandUuid()" (ngModelChange)="brandUuid.set($event); page.set(0); loadMatrix()">
+          <option value="">All brands</option>
+          @for (b of brands(); track b.uuid) {
+            <option [value]="b.uuid">{{ b.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Category</span>
+        <select [ngModel]="categoryUuid()" (ngModelChange)="categoryUuid.set($event); page.set(0); loadMatrix()">
+          <option value="">All categories</option>
+          @for (c of categories(); track c.uuid) {
+            <option [value]="c.uuid">{{ c.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Sort by</span>
+        <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event); page.set(0); loadMatrix()">
+          <option value="productAsc">Product (A–Z) · Lowest Avg</option>
+          <option value="supplierAsc">Supplier (A–Z) · Product (A–Z)</option>
+          <option value="lastPurchaseDesc">Latest Purchase Date</option>
+          <option value="rateAsc">Lowest Weighted Avg Rate</option>
+          <option value="rateDesc">Highest Weighted Avg Rate</option>
+          <option value="qtyDesc">Highest Net Quantity</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  @if (selectedProduct(); as sp) {
+    <div class="context-banner">
+      <div>
+        <strong>Selected Product: {{ sp.name }}</strong>
+        <span>Part No: {{ sp.partNo || '—' }} · Code: {{ sp.productCode }} @if (sp.brandName) { · Brand: {{ sp.brandName }} } @if (sp.categoryName) { · Category: {{ sp.categoryName }} }</span>
+      </div>
+      <button type="button" class="secondary xs-btn" (click)="productUuid.set(''); page.set(0); loadMatrix()">Clear product</button>
+    </div>
+  }
+
+  @if (selectedSupplier(); as ss) {
+    <div class="context-banner">
+      <div>
+        <strong>Selected Supplier: {{ ss.supplierName }}</strong>
+        <span>{{ ss.supplierCode || 'Supplier' }} @if (ss.phone) { · {{ ss.phone }} } @if (ss.email) { · {{ ss.email }} } @if (ss.city) { · {{ ss.city }} }</span>
+      </div>
+      <button type="button" class="secondary xs-btn" (click)="supplierUuid.set(''); page.set(0); loadMatrix()">Clear supplier</button>
+    </div>
+  }
+
+  <div class="kpi-grid">
+    @if (activeView() === 'product-wise') {
+      <article class="kpi-card"><span>Distinct suppliers</span><strong>{{ summaryStats().distinctSuppliers }}</strong></article>
+      <article class="kpi-card"><span>Transactions</span><strong>{{ summaryStats().totalTxns }}</strong></article>
+      <article class="kpi-card"><span>Purchased / Returned</span><strong>{{ summaryStats().totalPurchasedQty | number:'1.0-2' }} / {{ summaryStats().totalReturnedQty | number:'1.0-2' }}</strong></article>
+      <article class="kpi-card"><span>Latest rate (Excl)</span><strong>{{ summaryStats().latestRate !== null ? (summaryStats().latestRate | currency:'INR') : '—' }}</strong></article>
+      <article class="kpi-card good"><span>Lowest historical</span><strong>{{ summaryStats().lowestRate !== null ? (summaryStats().lowestRate | currency:'INR') : '—' }}</strong></article>
+      <article class="kpi-card warn"><span>Highest historical</span><strong>{{ summaryStats().highestRate !== null ? (summaryStats().highestRate | currency:'INR') : '—' }}</strong></article>
+      <article class="kpi-card"><span>Weighted avg (Excl)</span><strong>{{ summaryStats().weightedAvg !== null ? (summaryStats().weightedAvg | currency:'INR') : '—' }}</strong></article>
+    } @else {
+      <article class="kpi-card"><span>Distinct products</span><strong>{{ summaryStats().distinctProducts }}</strong></article>
+      <article class="kpi-card"><span>Transactions</span><strong>{{ summaryStats().totalTxns }}</strong></article>
+      <article class="kpi-card"><span>Net purchase value</span><strong>{{ summaryStats().totalValue | currency:'INR' }}</strong></article>
+      <article class="kpi-card"><span>Net received qty</span><strong>{{ summaryStats().totalNetQty | number:'1.0-2' }}</strong></article>
+      <article class="kpi-card warn"><span>Returned qty</span><strong>{{ summaryStats().totalReturnedQty | number:'1.0-2' }}</strong></article>
+      <article class="kpi-card"><span>Latest purchase date</span><strong>{{ summaryStats().latestDate ? (summaryStats().latestDate | date:'dd MMM yyyy') : '—' }}</strong></article>
+    }
+  </div>
+
+  <div class="table-toolbar">
+    <div class="table-search-group">
+      <app-icon name="search" [size]="16" />
+      <input
+        type="search"
+        aria-label="Search product, part number, brand or supplier"
+        placeholder="Search product, part number, code, brand or supplier…"
+        [ngModel]="search()"
+        (ngModelChange)="onSearchChange($event)"
+      >
+      @if (search()) {
+        <button type="button" class="clear-search-btn" (click)="search.set(''); page.set(0); loadMatrix()" aria-label="Clear search">×</button>
+      }
+    </div>
+    <label class="page-size-field">
+      <span>Rows per page</span>
+      <select aria-label="Rows per page" [ngModel]="size()" (ngModelChange)="size.set(+$event); page.set(0); loadMatrix()">
+        @for (opt of pageSizeOptions; track opt) {
+          <option [value]="opt">{{ opt }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (error()) {
+    <div class="error-banner" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="secondary" (click)="loadMatrix()">Retry</button>
+    </div>
+  }
+
+  @if (loading() && !data()) {
+    <app-skeleton variant="dashboard" />
+  } @else if (data(); as d) {
+    <div class="table-card" [attr.aria-busy]="loading()">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              @if (activeView() === 'product-wise') {
+                <th>Product</th>
+                <th>Supplier</th>
+              } @else {
+                <th>Supplier</th>
+                <th>Product</th>
+                <th>Part Number</th>
+                <th>Brand</th>
+              }
+              <th>Latest Purchase Date</th>
+              <th class="right">Latest Rate</th>
+              <th class="right">Previous Rate</th>
+              <th class="right">Lowest Rate</th>
+              <th class="right">Highest Rate</th>
+              <th class="right">Weighted Avg</th>
+              <th class="right">Purchased Qty</th>
+              <th class="right">Returned Qty</th>
+              <th class="right">Txns</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of d.items; track row.productUuid + '-' + row.supplierUuid) {
+              <tr class="clickable-row" (click)="openHistoryDrawer(row, true)">
+                @if (activeView() === 'product-wise') {
+                  <td>
+                    <div class="cell-stack">
+                      <strong>{{ row.productName }}</strong>
+                      <small>{{ row.partNo || '—' }} · {{ row.productCode }} @if (row.brandName) { · {{ row.brandName }} }</small>
+                      @if (row.productSupplierCount > 1) {
+                        <span class="mini-badge info">{{ row.productSupplierCount }} suppliers</span>
+                      }
+                    </div>
+                  </td>
+                  <td (click)="$event.stopPropagation()">
+                    <div class="cell-stack">
+                      <button type="button" class="link-btn" (click)="openSupplierProducts(row.supplierUuid)">{{ row.supplierName }}</button>
+                      <small>{{ row.supplierCode || 'Supplier' }}</small>
+                      <div class="badge-row">
+                        @if (row.lowestForProduct) { <span class="mini-badge good">Lowest Historical</span> }
+                        @if (row.mostRecentForProduct) { <span class="mini-badge muted-b">Latest</span> }
+                      </div>
+                    </div>
+                  </td>
+                } @else {
+                  <td>
+                    <div class="cell-stack">
+                      <strong>{{ row.supplierName }}</strong>
+                      <small>{{ row.supplierCode || 'Supplier' }}</small>
+                    </div>
+                  </td>
+                  <td (click)="$event.stopPropagation()">
+                    <div class="cell-stack">
+                      <button type="button" class="link-btn" (click)="openProductSuppliers(row.productUuid)">{{ row.productName }}</button>
+                      <small>{{ row.productCode }}</small>
+                      @if (row.productSupplierCount > 1) {
+                        <span class="mini-badge info">{{ row.productSupplierCount }} suppliers</span>
+                      }
+                    </div>
+                  </td>
+                  <td>{{ row.partNo || '—' }}</td>
+                  <td>{{ row.brandName || '—' }}</td>
+                }
+                <td>
+                  <div>{{ row.lastPurchaseDate | date:'dd MMM yyyy' }}</div>
+                  <small class="sub-note">{{ row.lastPurchaseReference }}</small>
+                </td>
+                <td class="right strong">{{ (priceBasis() === 'INCL_TAX' ? row.lastUnitRateInclTax : row.lastUnitRateExclTax) | currency:'INR' }}</td>
+                <td class="right">
+                  @if ((priceBasis() === 'INCL_TAX' ? row.previousUnitRateInclTax : row.previousUnitRateExclTax) !== null) {
+                    {{ (priceBasis() === 'INCL_TAX' ? row.previousUnitRateInclTax : row.previousUnitRateExclTax) | currency:'INR' }}
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="right">{{ row.minRateExclTax | currency:'INR' }}</td>
+                <td class="right">{{ row.maxRateExclTax | currency:'INR' }}</td>
+                <td class="right strong">{{ (priceBasis() === 'INCL_TAX' ? row.weightedAvgRateInclTax : row.weightedAvgRateExclTax) | currency:'INR' }}</td>
+                <td class="right">{{ row.totalPurchasedQuantity | number:'1.0-2' }} <small>{{ row.unit }}</small></td>
+                <td class="right">{{ row.totalReturnedQuantity | number:'1.0-2' }}</td>
+                <td class="right">{{ row.transactionCount }}</td>
+                <td (click)="$event.stopPropagation()">
+                  <div class="action-row">
+                    <button type="button" class="secondary xs-btn" appTooltip="View purchase history" (click)="openHistoryDrawer(row, true)">History</button>
+                    @if (activeView() === 'supplier-wise') {
+                      <button type="button" class="secondary xs-btn" appTooltip="Compare all suppliers for this product" (click)="openProductSuppliers(row.productUuid)">Suppliers</button>
+                    } @else {
+                      <button type="button" class="secondary xs-btn" appTooltip="View all products from this supplier" (click)="openSupplierProducts(row.supplierUuid)">Products</button>
+                    }
+                    @if (canCreatePurchase()) {
+                      <button type="button" class="primary xs-btn" (click)="openPurchaseEntry(row)">Order</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td [attr.colspan]="activeView() === 'product-wise' ? 12 : 14" class="empty">No received purchase records match the selected filters.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer">
+        <span>Showing page {{ d.page + 1 }} of {{ d.totalPages || 1 }} ({{ d.totalElements }} supplier-product records)</span>
+        <div class="pager">
+          <button type="button" class="secondary" [disabled]="d.page === 0" (click)="page.set(d.page - 1); loadMatrix()">Previous</button>
+          <button type="button" class="secondary" [disabled]="d.page + 1 >= d.totalPages" (click)="page.set(d.page + 1); loadMatrix()">Next</button>
+        </div>
+      </footer>
+    </div>
+  }
+</section>
+
+@if (drawerOpen() && drawerRow(); as row) {
+  <div class="drawer-backdrop" (click)="closeDrawer()">
+    <aside class="detail-drawer" role="dialog" aria-modal="true" aria-label="Purchase history drill-down" (click)="$event.stopPropagation()">
+      <header class="drawer-header">
+        <div>
+          <span class="eyebrow">{{ row.productCode }} · {{ row.partNo || 'No Part #' }}</span>
+          <h2>{{ row.productName }}</h2>
+          <p>{{ historyFilterSupplierUuid() ? row.supplierName : 'All suppliers' }} · {{ fromDate() | date:'dd MMM yyyy' }} – {{ toDate() | date:'dd MMM yyyy' }}</p>
+        </div>
+        <button type="button" class="close-btn" (click)="closeDrawer()" aria-label="Close">×</button>
+      </header>
+
+      <div class="drawer-filters">
+        <select [ngModel]="historyFilterSupplierUuid()" (ngModelChange)="historyFilterSupplierUuid.set($event); historyPage.set(0); loadDrawerHistory()" aria-label="Filter drawer by supplier">
+          <option value="">All suppliers for this product</option>
+          @for (s of historyAllSuppliers(); track s.supplierUuid) {
+            <option [value]="s.supplierUuid">{{ s.supplierName }}</option>
+          }
+        </select>
+        <select [ngModel]="historyStatusFilter()" (ngModelChange)="historyStatusFilter.set($event)" aria-label="Filter drawer by purchase status">
+          <option value="ALL">All statuses</option>
+          <option value="RECEIVED">Received only</option>
+          <option value="DRAFT">Draft only</option>
+          <option value="CANCELLED">Cancelled only</option>
+        </select>
+      </div>
+
+      @if (historyError()) {
+        <div class="error-banner"><span>{{ historyError() }}</span></div>
+      }
+
+      @if (historyLoading()) {
+        <p class="muted">Loading purchase history…</p>
+      } @else {
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th>Purchase / Invoice</th>
+                <th>Date / Received</th>
+                <th>Supplier</th>
+                <th>Status</th>
+                <th class="right">Ord / Rec / Ret / Net</th>
+                <th class="right">Base / Disc / Tax</th>
+                <th class="right">Eff. Unit Rate (Excl / Incl)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of filteredDrawerHistory(); track h.purchaseUuid + '-' + h.purchaseNumber) {
+                <tr>
+                  <td>
+                    <strong>{{ h.purchaseNumber }}</strong>
+                    <small class="sub-note">{{ h.supplierInvoiceNo || 'No invoice #' }}</small>
+                  </td>
+                  <td>
+                    <div>{{ h.purchaseDate | date:'dd MMM yyyy' }}</div>
+                    @if (h.receivedAt) {
+                      <small class="sub-note">Rec: {{ h.receivedAt | date:'dd MMM yyyy' }}</small>
+                    }
+                  </td>
+                  <td>{{ h.supplierName }}</td>
+                  <td><span class="status-pill" [attr.data-status]="h.purchaseStatus">{{ h.purchaseStatus }}</span></td>
+                  <td class="right">{{ h.quantityOrdered }} / {{ h.quantityReceived }} / {{ h.returnedQuantity }} / <strong>{{ h.netReceivedQuantity }}</strong></td>
+                  <td class="right">₹{{ h.baseUnitRate | number:'1.2-2' }} · -₹{{ h.discountAmount | number:'1.2-2' }} · {{ h.taxPercent }}%</td>
+                  <td class="right strong">₹{{ h.discountAdjustedUnitRate | number:'1.2-2' }} / ₹{{ h.taxInclusiveUnitRate | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="empty">No purchase transactions found.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="history-pager">
+          <span>Page {{ historyPage() + 1 }} of {{ historyTotalPages() || 1 }} ({{ historyTotalElements() }} lines)</span>
+          <div class="pager">
+            <button type="button" class="secondary xs-btn" [disabled]="historyPage() === 0" (click)="historyPage.set(historyPage() - 1); loadDrawerHistory()">Prev</button>
+            <button type="button" class="secondary xs-btn" [disabled]="historyPage() + 1 >= historyTotalPages()" (click)="historyPage.set(historyPage() + 1); loadDrawerHistory()">Next</button>
+          </div>
+        </div>
+      }
+    </aside>
+  </div>
+}

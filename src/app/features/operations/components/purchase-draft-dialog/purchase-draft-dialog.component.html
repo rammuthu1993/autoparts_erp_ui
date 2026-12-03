@@ -17,6 +17,7 @@
             [options]="vm.suppliers()"
             [valueFn]="supplierValue"
             [displayFn]="supplierDisplay"
+            (selectionChange)="vm.onPurchaseSupplierSelected()"
           />
           @if (vm.purchaseForm.controls.supplierId.touched && vm.purchaseForm.controls.supplierId.hasError('required')) {
             <small class="field-error">Supplier is required.</small>
@@ -85,6 +86,57 @@
                     @if (selectedProduct.hsnCode) { <span>HSN: {{ selectedProduct.hsnCode }}</span> }
                     <span>Stock: {{ selectedProduct.qty ?? 0 }} {{ selectedProduct.unit || 'units' }}</span>
                   </div>
+                  @let hint = vm.purchaseLineHints()[i];
+                  @if (hint) {
+                    <div class="supplier-rate-hint" [class.has-history]="hint.hasHistory">
+                      @if (hint.loading) {
+                        <span>Checking supplier rate history…</span>
+                      } @else if (hint.hasHistory) {
+                        <span>
+                          Last from <strong>{{ hint.supplierName }}</strong>:
+                          <strong>₹{{ hint.lastRateExclTax | number:'1.2-2' }}</strong>
+                          (incl. tax ₹{{ hint.lastRateInclTax | number:'1.2-2' }})
+                          on {{ hint.lastPurchaseDate | date:'dd MMM yyyy' }}
+                          @if (hint.lastPurchaseNumber) { · {{ hint.lastPurchaseNumber }} }
+                          @if (hint.lastInvoiceNo) { · Inv {{ hint.lastInvoiceNo }} }
+                        </span>
+                        @if (hint.manualOverride && hint.lastRateExclTax !== null) {
+                          <button type="button" class="hint-link-btn" (click)="vm.applySupplierHistoricalRate(i, hint.lastRateExclTax!)">
+                            Use ₹{{ hint.lastRateExclTax | number:'1.2-2' }}
+                          </button>
+                        }
+                      } @else if (hint.supplierName) {
+                        <span>No previous purchase from {{ hint.supplierName }} — using product master rate (editable)</span>
+                      } @else {
+                        <span>Select a supplier to check supplier-specific rate</span>
+                      }
+                      @if (!hint.loading && (hint.otherSuppliers.length || hint.recentRates.length > 1)) {
+                        <button type="button" class="hint-link-btn" (click)="vm.toggleCompareSuppliers(i)">
+                          {{ hint.expandedCompare ? 'Hide rates' : ('Compare (' + hint.otherSuppliers.length + ' other)') }}
+                        </button>
+                      }
+                    </div>
+                    @if (hint.expandedCompare) {
+                      <div class="supplier-compare-box">
+                        @if (hint.recentRates.length) {
+                          <div class="compare-group">
+                            <strong>Previous rates from {{ hint.supplierName }}:</strong>
+                            @for (r of hint.recentRates; track r.purchaseNumber + '-' + r.purchaseDate) {
+                              <span>{{ r.purchaseDate | date:'dd MMM yy' }} · {{ r.purchaseNumber }}@if (r.supplierInvoiceNo) { ({{ r.supplierInvoiceNo }}) }: ₹{{ r.rateExclTax | number:'1.2-2' }} ({{ r.qty }} qty)</span>
+                            }
+                          </div>
+                        }
+                        @if (hint.otherSuppliers.length) {
+                          <div class="compare-group">
+                            <strong>Other suppliers:</strong>
+                            @for (o of hint.otherSuppliers; track o.supplierUuid) {
+                              <span>{{ o.supplierName }}: Last ₹{{ o.lastRateExclTax | number:'1.2-2' }} · Avg ₹{{ o.weightedAvgExclTax | number:'1.2-2' }} ({{ o.lastDate | date:'dd MMM yy' }})@if (o.lowest) { ★ Lowest }</span>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                  }
                 }
               </td>
               <td class="col-qty">
@@ -100,7 +152,7 @@
                 }
               </td>
               <td class="col-price">
-                <input type="number" min="0" step="0.01" formControlName="purchasePrice" placeholder="0.00">
+                <input type="number" min="0" step="0.01" formControlName="purchasePrice" placeholder="0.00" (input)="vm.onPurchasePriceEdited(i)">
                 @if (line.get('purchasePrice')?.touched && (line.get('purchasePrice')?.value == null || line.get('purchasePrice')?.invalid)) {
                   <small class="field-error">
                     @if (line.get('purchasePrice')?.value == null) { Unit cost is required. }

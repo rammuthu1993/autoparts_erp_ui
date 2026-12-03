@@ -421,7 +421,10 @@
                 <input type="tel" placeholder="e.g. 9876543210 or 044-23456789" [disabled]="!settingsEditMode()" [ngModel]="businessProfileForm().phone" (ngModelChange)="businessProfileForm.update(f => ({ ...f, phone: $event }))" />
               </label>
               <label>Email
-                <input type="email" [disabled]="!settingsEditMode()" [ngModel]="businessProfileForm().email" (ngModelChange)="businessProfileForm.update(f => ({ ...f, email: $event }))" />
+                <input type="email" placeholder="e.g. billing@company.in" [disabled]="!settingsEditMode()" [ngModel]="businessProfileForm().email" (ngModelChange)="businessProfileForm.update(f => ({ ...f, email: $event }))" />
+                @if (!isValidEmail(businessProfileForm().email)) {
+                  <small class="field-error" style="color:#dc2626;font-size:12px;">Enter a valid email address (e.g. name&#64;example.com).</small>
+                }
               </label>
               <label>City
                 <input [disabled]="!settingsEditMode()" [ngModel]="businessProfileForm().city" (ngModelChange)="businessProfileForm.update(f => ({ ...f, city: $event }))" />
@@ -581,7 +584,10 @@
             <input [ngModel]="editForm().username" (ngModelChange)="editForm.update(f => ({ ...f, username: $event }))" />
           </label>
           <label>Email
-            <input type="email" [disabled]="editForm().clearEmail" [ngModel]="editForm().email" (ngModelChange)="editForm.update(f => ({ ...f, email: $event }))" />
+            <input type="email" placeholder="e.g. name@example.com" [disabled]="editForm().clearEmail" [ngModel]="editForm().email" (ngModelChange)="editForm.update(f => ({ ...f, email: $event }))" />
+            @if (!editForm().clearEmail && !isValidEmail(editForm().email)) {
+              <small class="field-error" style="color:#dc2626;font-size:12px;">Enter a valid email address (e.g. name&#64;example.com).</small>
+            }
           </label>
           <label class="check">
             <input type="checkbox" [ngModel]="editForm().clearEmail" (ngModelChange)="editForm.update(f => ({ ...f, clearEmail: $event }))" />
@@ -600,7 +606,10 @@
             <input [ngModel]="userForm().username" (ngModelChange)="userForm.update(f => ({ ...f, username: $event }))" />
           </label>
           <label>Email
-            <input type="email" [ngModel]="userForm().email" (ngModelChange)="userForm.update(f => ({ ...f, email: $event }))" />
+            <input type="email" placeholder="e.g. name@example.com" [ngModel]="userForm().email" (ngModelChange)="userForm.update(f => ({ ...f, email: $event }))" />
+            @if (!isValidEmail(userForm().email)) {
+              <small class="field-error" style="color:#dc2626;font-size:12px;">Enter a valid email address (e.g. name&#64;example.com).</small>
+            }
           </label>
           <label>Initial password (minimum 12 characters)
             <input type="password" [ngModel]="userForm().password" (ngModelChange)="userForm.update(f => ({ ...f, password: $event }))" />

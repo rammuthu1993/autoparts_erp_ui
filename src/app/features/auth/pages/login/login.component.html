@@ -15,17 +15,12 @@
   </header>
 
   @if (errorMessage(); as error) {
-    <div class="error-banner" role="alert">
-      {{ error }}
-    </div>
+  <div class="error-banner" role="alert">
+    {{ error }}
+  </div>
   }
 
-  <form
-    [formGroup]="loginForm"
-    (ngSubmit)="submit()"
-    appFormValidation
-    novalidate
-  >
+  <form [formGroup]="loginForm" (ngSubmit)="submit()" appFormValidation novalidate>
 
     <div class="form-field">
 
@@ -33,36 +28,28 @@
         Username <span class="required">*</span>
       </label>
 
-      <input
-        id="username"
-        type="text"
-        formControlName="username"
-        placeholder="Enter your username"
-        autocomplete="username"
-        maxlength="100"
-        [attr.aria-invalid]="
+      <input id="username" type="text" formControlName="username" placeholder="Enter your username"
+        autocomplete="username" maxlength="100" [attr.aria-invalid]="
           loginForm.controls.username.invalid &&
           loginForm.controls.username.touched
-        "
-        aria-describedby="username-error"
-      />
+        " aria-describedby="username-error" />
 
       @if (
-        loginForm.controls.username.touched &&
-        loginForm.controls.username.hasError('required')
+      loginForm.controls.username.touched &&
+      loginForm.controls.username.hasError('required')
       ) {
-        <small id="username-error" class="field-error">
-          Username is required.
-        </small>
+      <small id="username-error" class="field-error">
+        Username is required.
+      </small>
       }
 
       @if (
-        loginForm.controls.username.touched &&
-        loginForm.controls.username.hasError('maxlength')
+      loginForm.controls.username.touched &&
+      loginForm.controls.username.hasError('maxlength')
       ) {
-        <small id="username-error" class="field-error">
-          Username cannot exceed 100 characters.
-        </small>
+      <small id="username-error" class="field-error">
+        Username cannot exceed 100 characters.
+      </small>
       }
 
     </div>
@@ -75,41 +62,27 @@
 
       <div class="password-container">
 
-        <input
-          id="password"
-          [type]="showPassword() ? 'text' : 'password'"
-          formControlName="password"
-          placeholder="Enter your password"
-          autocomplete="current-password"
-          maxlength="128"
-          [attr.aria-invalid]="
+        <input id="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password"
+          placeholder="Enter your password" autocomplete="current-password" maxlength="128" [attr.aria-invalid]="
             loginForm.controls.password.invalid &&
             loginForm.controls.password.touched
-          "
-          aria-describedby="password-error"
-        />
+          " aria-describedby="password-error" />
 
-        <button
-          type="button"
-          class="password-toggle"
-          (click)="togglePasswordVisibility()"
-          [attr.aria-label]="
+        <button type="button" class="password-toggle" (click)="togglePasswordVisibility()" [attr.aria-label]="
             showPassword() ? 'Hide password' : 'Show password'
-          "
-          [attr.aria-pressed]="showPassword()"
-        >
+          " [attr.aria-pressed]="showPassword()">
           {{ showPassword() ? 'Hide' : 'Show' }}
         </button>
 
       </div>
 
       @if (
-        loginForm.controls.password.touched &&
-        loginForm.controls.password.hasError('required')
+      loginForm.controls.password.touched &&
+      loginForm.controls.password.hasError('required')
       ) {
-        <small id="password-error" class="field-error">
-          Password is required.
-        </small>
+      <small id="password-error" class="field-error">
+        Password is required.
+      </small>
       }
 
     </div>
@@ -118,37 +91,26 @@
 
       <label class="remember-option">
 
-        <input
-          type="checkbox"
-          formControlName="rememberMe"
-        />
+        <input type="checkbox" formControlName="rememberMe" />
 
         <span>Remember me</span>
 
       </label>
 
-      <button
-        type="button"
-        class="forgot-password"
-        disabled
-      >
+      <button type="button" class="forgot-password" disabled>
         Forgot password?
       </button>
 
     </div>
 
-    <button
-      type="submit"
-      class="login-button"
-      [disabled]="isSubmitting()"
-    >
+    <button type="submit" class="login-button" [disabled]="isSubmitting()">
 
       @if (isSubmitting()) {
-        <span class="button-spinner"></span>
-        Signing in...
+      <span class="button-spinner"></span>
+      Signing in...
       } @else {
-        Sign in
-        <span aria-hidden="true">→</span>
+      Sign in
+      <span aria-hidden="true">→</span>
       }
 
     </button>

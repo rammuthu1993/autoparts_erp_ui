@@ -3,12 +3,39 @@
     (click)="$event.stopPropagation()">
     <header class="modal-header">
       <div>
-        <div class="eyebrow">SALES INVOICE</div>
+        <div class="eyebrow">{{ sale.invoiceValidation?.documentTitle || 'SALES INVOICE' }}</div>
         <h2>{{ sale.invoiceNumber }}</h2>
         <p>{{ sale.customerName || 'Walk-in customer' }} · {{ sale.saleDate | date:'dd MMM yyyy' }}</p>
       </div>
       <button class="close-button" type="button" (click)="vm.closeDetails()">×</button>
     </header>
+    @if (sale.invoiceValidation && !sale.invoiceValidation.sellerProfileComplete) {
+      <div class="seller-warning-banner" style="margin: 10px 24px 0; padding: 10px 14px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px;">
+        <div>
+          <strong>Seller Business Profile Incomplete:</strong>
+          <span>
+            @if (sale.invoiceValidation.missingSellerFields?.length) {
+              Missing: {{ sale.invoiceValidation.missingSellerFields.join(', ') }}.
+            } @else {
+              Configure your seller details in Administration Settings.
+            }
+          </span>
+        </div>
+        <button class="secondary-button" type="button" (click)="vm.goToAdminSettings()">Configure Business Profile</button>
+      </div>
+    }
+    @if (sale.sellerProfile && (sale.sellerProfile.legalName || sale.sellerProfile.businessName)) {
+      <div class="seller-summary-bar" style="margin: 10px 24px 0; padding: 10px 14px; border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 8px; font-size: 12.5px; color: #334155; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <div>
+          <strong>Seller:</strong> {{ sale.sellerProfile.legalName || sale.sellerProfile.businessName }}
+          @if (sale.sellerProfile.gstin) { <span> · <strong>GSTIN:</strong> {{ sale.sellerProfile.gstin }}</span> }
+          @if (sale.sellerProfile.state) { <span> · {{ sale.sellerProfile.state }}</span> }
+        </div>
+        @if (sale.sellerProfile.registeredAddress) {
+          <span class="muted">{{ sale.sellerProfile.registeredAddress }}</span>
+        }
+      </div>
+    }
     <div class="summary-grid">
       <div>
         <span>{{ vm.returnedAmountForSale(sale) > 0 ? 'Net bill (after returns)' : 'Grand total' }}</span>
@@ -218,6 +245,11 @@
       }
       @if(sale.status === 'COMPLETED' && vm.canCancelIssued()) { <button class="danger-button" type="button"
         (click)="vm.openCancelDialog(sale)">Cancel invoice</button> }
+      <button class="secondary-button" type="button" (click)="vm.printInvoice(sale)">Print invoice</button>
+      <button class="secondary-button" type="button" [disabled]="vm.pdfDownloadingUuid() === sale.uuid"
+        (click)="vm.downloadInvoicePdf(sale)">
+        {{ vm.pdfDownloadingUuid() === sale.uuid ? 'Generating PDF...' : 'Download PDF' }}
+      </button>
       <button class="secondary-button" type="button" (click)="vm.closeDetails()">Close</button>
     </footer>
   </section>

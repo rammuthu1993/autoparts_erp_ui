@@ -152,6 +152,11 @@
                     appTooltip="Print invoice" aria-label="Print invoice">
                     <app-icon name="printer" [size]="15" />
                   </button>
+                  <button class="erp-icon-btn" type="button" [disabled]="pdfDownloadingUuid() === sale.uuid"
+                    (click)="downloadInvoicePdfByUuid(sale.uuid, sale.invoiceNumber)"
+                    appTooltip="Download invoice PDF" aria-label="Download invoice PDF">
+                    <app-icon name="download" [size]="15" />
+                  </button>
                 }
                 @if (sale.status === 'COMPLETED' && canCancelIssued()) {
                   <button class="erp-icon-btn danger" type="button" (click)="openCancelDialog(sale)"

@@ -83,6 +83,11 @@ h1 {
   width: min(420px, 100%);
 }
 
+.toolbar input.purchase-date-filter {
+  width: 150px;
+  flex: 0 1 150px;
+}
+
 .record-count {
   margin-left: auto;
   color: var(--erp-text-secondary);
@@ -637,8 +642,10 @@ tbody tr:hover {
 .open-session-clear {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 16px;
   border-color: var(--erp-success-border);
   background: var(--erp-success-soft);
 }

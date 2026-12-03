@@ -14,6 +14,26 @@
     </div>
 
     <nav class="sidebar-navigation">
+      @if (permissionStatus() === 'loading') {
+        <div class="nav-state nav-loading" aria-live="polite" aria-label="Loading navigation permissions">
+          @for (row of [1, 2, 3, 4, 5]; track row) {
+            <div class="nav-skeleton-row"></div>
+          }
+        </div>
+      } @else if (permissionStatus() === 'error') {
+        <div class="nav-state nav-error" role="alert">
+          <strong>Navigation temporarily unavailable</strong>
+          <p>We couldn't load your menu permissions. Please try again.</p>
+          <button type="button" (click)="retryPermissions()" [disabled]="retryingPermissions()">
+            {{ retryingPermissions() ? 'Retrying…' : 'Retry loading menu' }}
+          </button>
+        </div>
+      } @else if (visibleNavigation().length === 0) {
+        <div class="nav-state nav-empty">
+          <strong>No menu access available</strong>
+          <p>Your account currently has no accessible modules. Contact your administrator.</p>
+        </div>
+      } @else {
       @for (group of visibleNavigation(); track group.label) {
         <section class="nav-group">
           @if (group.label === 'WORKSPACE') {
@@ -39,8 +59,6 @@
                   [routerLink]="item.route"
                   routerLinkActive="active"
                   [routerLinkActiveOptions]="{ exact: true }"
-                  [appTooltip]="!sidebarPinned() && !mobileExpanded() ? item.label : ''"
-                  [attr.title]="item.label"
                   (click)="closeMobileSidebar()"
                 >
                   <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
@@ -50,7 +68,7 @@
                   }
                 </a>
               } @else {
-                <span class="nav-item nav-item-disabled" [attr.title]="item.label + ' — coming soon'" aria-disabled="true">
+                <span class="nav-item nav-item-disabled" aria-disabled="true">
                   <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
                   <span class="nav-label">{{ item.label }}</span>
                   @if (item.badge) {
@@ -62,6 +80,7 @@
           }
         </section>
       }
+      }
     </nav>
 
     <div class="sidebar-bottom">
@@ -70,7 +89,6 @@
         type="button"
         (click)="logout()"
         [disabled]="isLoggingOut()"
-        title="Sign out"
       >
         <span class="nav-icon"><app-icon name="logout" [size]="18" /></span>
         <span class="nav-label">{{ isLoggingOut() ? 'Signing out…' : 'Sign out' }}</span>

@@ -1223,6 +1223,12 @@ export class AdministrationComponent {
     if (ar) this.auditRetentionForm.set({ ...ar });
   }
 
+  isValidEmail(value: string | null | undefined): boolean {
+    const trimmed = value?.trim();
+    if (!trimmed) return true;
+    return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmed);
+  }
+
   saveCurrentSettings(): void {
     const section = this.settingsSection();
     if (!this.canSettingsUpdate(section) || this.saving()) return;

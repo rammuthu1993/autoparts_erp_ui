@@ -1022,60 +1022,254 @@ export class SalesPageComponent implements OnInit {
     return this.paymentStatusOptions().find(option => option.code === value)?.label ?? value;
   }
 
+  readonly pdfDownloadingUuid = signal<string | null>(null);
+
+  goToAdminSettings(): void {
+    this.selectedSale.set(null);
+    this.router.navigate(['/admin/settings']);
+  }
+
   printInvoiceByUuid(uuid: string): void {
     this.service.get(uuid).subscribe({ next: sale => this.printInvoice(sale) });
   }
 
-  printInvoice(sale: SaleResponse): void {
+  downloadInvoicePdfByUuid(uuid: string, invoiceNumber?: string): void {
+    if (this.pdfDownloadingUuid() === uuid) return;
+    this.pdfDownloadingUuid.set(uuid);
+    this.service.downloadInvoicePdf(uuid)
+      .pipe(finalize(() => this.pdfDownloadingUuid.set(null)))
+      .subscribe({
+        next: blob => this.triggerPdfDownload(blob, `${invoiceNumber || 'invoice-' + uuid}.pdf`),
+        error: () => this.toast.error('Failed to download invoice PDF.')
+      });
+  }
+
+  downloadInvoicePdf(sale: SaleResponse): void {
+    this.downloadInvoicePdfByUuid(sale.uuid, sale.invoiceNumber);
+  }
+
+  private triggerPdfDownload(blob: Blob, filename: string): void {
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  }
+
+  buildInvoicePrintHtml(sale: SaleResponse): string {
     const escapeHtml = (value: unknown) => String(value ?? '')
       .replaceAll('&', '&amp;').replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
-    const money = (value: number) => new Intl.NumberFormat('en-IN', {
+    const money = (value: number | null | undefined) => new Intl.NumberFormat('en-IN', {
       style: 'currency', currency: 'INR'
     }).format(Number(value ?? 0));
-    const rows = sale.products.map(item => `
-      <tr><td>${escapeHtml(item.productName)}<small>${escapeHtml(item.productCode)}${item.hsnCode ? ' · HSN ' + escapeHtml(item.hsnCode) : ''}</small></td>
-      <td class="right">${escapeHtml(item.quantity)} ${escapeHtml(item.unit)}</td>
-      <td class="right">${money(item.unitPrice)}</td>
-      <td class="right">${escapeHtml(item.gstRate)}%</td>
-      <td class="right">${money(item.totalTaxAmount)}</td>
-      <td class="right">${money(item.lineTotal)}</td></tr>`).join('');
-    const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(sale.invoiceNumber)}</title>
+
+    const seller = sale.sellerProfile;
+    const settings = sale.invoiceSettings;
+    const validation = sale.invoiceValidation;
+    const showHsn = settings?.showHsnSac !== false;
+    const showGst = settings?.showGstBreakdown !== false;
+    const paperSize = (settings?.printPageSize || 'A4').toUpperCase();
+    const cssPageSize = paperSize === 'A5' ? 'A5' : paperSize === 'LETTER' ? 'letter' : 'A4';
+    const copyCount = Math.max(1, Math.min(Number(settings?.copyCount ?? 2), 4));
+    const copyLabels = [
+      'ORIGINAL FOR RECIPIENT',
+      'DUPLICATE FOR TRANSPORTER',
+      'TRIPLICATE FOR SUPPLIER',
+      'EXTRA COPY'
+    ].slice(0, copyCount);
+
+    const sellerPrimaryName = seller?.legalName || seller?.businessName || 'Seller business profile not configured';
+    const showTradeName = Boolean(seller?.businessName && seller?.legalName && seller.businessName !== seller.legalName);
+    const sellerAddressParts = [
+      seller?.registeredAddress,
+      seller?.city,
+      seller?.state,
+      seller?.pincode
+    ].filter((part): part is string => Boolean(part && part.trim()));
+    const sellerAddress = sellerAddressParts.join(', ');
+    const documentTitle = validation?.documentTitle
+      || (sale.status === 'CANCELLED' ? 'CANCELLED INVOICE'
+        : sale.status === 'DRAFT' ? 'PRO FORMA / DRAFT INVOICE'
+          : 'TAX INVOICE');
+
+    const missingFieldsText = validation?.missingSellerFields?.length
+      ? `Missing: ${validation.missingSellerFields.join(', ')}. Configure in Administration Settings.`
+      : 'Seller business profile is incomplete. Configure in Administration Settings.';
+    const warningHtml = validation && !validation.sellerProfileComplete
+      ? `<div class="warning-banner"><strong>Invoice Notice:</strong> ${escapeHtml(missingFieldsText)}</div>`
+      : '';
+
+    const rows = (sale.products ?? []).map((item, idx) => `
+      <tr>
+        <td class="center">${idx + 1}</td>
+        <td>
+          <strong>${escapeHtml(item.productName)}</strong>
+          <small>${escapeHtml(item.productCode)}</small>
+        </td>
+        ${showHsn ? `<td>${escapeHtml(item.hsnCode || '—')}</td>` : ''}
+        <td class="right">${escapeHtml(item.quantity)} ${escapeHtml(item.unit)}</td>
+        <td class="right">${money(item.unitPrice)}</td>
+        <td class="right">${money(item.discountAmount)}</td>
+        ${showGst ? `<td class="right">${money(item.taxableAmount)}</td>
+        <td class="right">${escapeHtml(item.gstRate)}%</td>
+        <td class="right">${money(item.totalTaxAmount)}</td>` : ''}
+        <td class="right"><strong>${money(item.lineTotal)}</strong></td>
+      </tr>`).join('');
+
+    const isInterState = sale.supplyType === 'INTER_STATE';
+    const taxLinesHtml = showGst
+      ? (isInterState
+        ? `<div><span>IGST</span><b>${money(sale.igstAmount)}</b></div>`
+        : `<div><span>CGST</span><b>${money(sale.cgstAmount)}</b></div>
+           <div><span>SGST</span><b>${money(sale.sgstAmount)}</b></div>`)
+      : '';
+
+    const defaultTerms = [
+      '1. Goods once sold are subject to the applicable return policy.',
+      '2. Please retain this invoice for warranty and service claims.',
+      '3. Any discrepancy in this invoice should be reported promptly.'
+    ];
+    const termsLines = settings?.termsAndConditions?.trim()
+      ? settings.termsAndConditions.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+      : defaultTerms;
+    const footerNote = settings?.footerText?.trim()
+      ? `<div class="footer-note">${escapeHtml(settings.footerText)}</div>`
+      : '';
+
+    const shippingBlock = sale.shippingAddress && sale.shippingAddress !== sale.billingAddress
+      ? `<div><b>Ship To:</b> ${escapeHtml(sale.shippingAddress)}</div>`
+      : '';
+
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(sale.invoiceNumber)} - ${escapeHtml(documentTitle)}</title>
       <style>
-      *{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#202a36;margin:28px}
-      .copy{border:1px solid #333;padding:22px;margin-bottom:24px;page-break-after:always}
-      .copy:last-child{page-break-after:auto}.center{text-align:center}.muted{color:#657386}
-      h1{font-size:22px;margin:0 0 5px}.gst{font-size:11px;margin:4px 0}
-      .meta{display:flex;justify-content:space-between;margin:20px 0;padding:12px 0;border-top:1px solid #aaa;border-bottom:1px solid #aaa}
-      table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #c7cdd4;padding:8px;text-align:left}
-      th{background:#f1f3f5}.right{text-align:right}small{display:block;color:#657386;margin-top:3px}
-      .totals{width:310px;margin-left:auto}.totals div{display:flex;justify-content:space-between;padding:5px}
-      .grand{border-top:2px solid #333;font-weight:bold;font-size:15px;margin-top:5px}
-      .terms{margin-top:24px;border-top:1px solid #bbb;padding-top:10px;font-size:10px;line-height:1.6}
-      .sign{display:flex;justify-content:space-between;margin-top:40px}.sign span{border-top:1px solid #555;padding-top:6px;width:180px;text-align:center}
-      @media print{body{margin:10mm}.copy{margin:0 0 8mm}}
+      @page{size:${cssPageSize};margin:12mm 10mm 16mm 10mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:9px;color:#526071}}
+      *{box-sizing:border-box}
+      body{font:11.5px/1.4 Arial,Helvetica,sans-serif;color:#1b2430;margin:18px}
+      .copy{border:1px solid #2c3e50;padding:18px;margin-bottom:24px;page-break-after:always}
+      .copy:last-child{page-break-after:auto}
+      .doc-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #1b2430;padding-bottom:12px}
+      .seller-brand{display:flex;gap:12px;align-items:flex-start}
+      .seller-logo{max-width:64px;max-height:64px;object-fit:contain}
+      .seller-name{font-size:18px;font-weight:700;margin:0 0 2px}
+      .seller-meta{font-size:11px;color:#3f4d5e;line-height:1.45}
+      .doc-title-box{text-align:right;min-width:190px}
+      .doc-title{font-size:16px;font-weight:700;letter-spacing:.4px;color:#0f2942}
+      .copy-badge{display:inline-block;margin-top:4px;padding:2px 8px;border:1px solid #334155;font-size:10px;font-weight:700;background:#f8fafc}
+      .warning-banner{margin:10px 0 0;padding:8px 10px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-size:11px}
+      .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0;padding:10px;background:#f8fafc;border:1px solid #cbd5e1}
+      .meta-grid div{font-size:11px;line-height:1.5}
+      table{width:100%;border-collapse:collapse;margin:10px 0;font-size:10.5px}
+      thead{display:table-header-group}
+      tfoot{display:table-footer-group}
+      tr{break-inside:avoid;page-break-inside:avoid}
+      th,td{border:1px solid #cbd5e1;padding:5px 6px;text-align:left;vertical-align:top}
+      th{background:#eef2f7;font-weight:700;color:#1e293b}
+      .right{text-align:right}.center{text-align:center}
+      small{display:block;color:#64748b;font-size:9.5px;margin-top:2px}
+      .totals-summary-block{break-inside:avoid;page-break-inside:avoid;margin-top:12px;display:flex;justify-content:space-between;gap:20px;align-items:flex-start}
+      .payment-summary{flex:1;font-size:11px;border:1px solid #cbd5e1;padding:10px;background:#f8fafc}
+      .totals{width:300px;margin-left:auto;border:1px solid #cbd5e1;padding:8px 10px}
+      .totals div{display:flex;justify-content:space-between;padding:3px 0;font-size:11px}
+      .grand{border-top:2px solid #1b2430;font-weight:700;font-size:13.5px;margin-top:5px;padding-top:6px}
+      .terms{break-inside:avoid;page-break-inside:avoid;margin-top:14px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:10px;line-height:1.5;color:#334155}
+      .footer-note{margin-top:6px;font-weight:600;color:#1e293b}
+      .sign{break-inside:avoid;page-break-inside:avoid;display:flex;justify-content:space-between;margin-top:28px}
+      .sign span{border-top:1px solid #475569;padding-top:5px;width:210px;text-align:center;font-size:10.5px}
+      @media print{body{margin:0}.copy{border:none;padding:0;margin:0}}
       </style></head><body>
-      ${['ORIGINAL FOR RECIPIENT','DUPLICATE FOR TRANSPORTER'].map(copy => `
-      <section class="copy"><header class="center"><h1>Seller business profile not configured</h1>
-      <div class="gst">Seller legal name, GSTIN and registered address must be configured in Administration Settings.</div>
-      <div class="muted">${sale.status === 'CANCELLED' ? 'CANCELLED SALES RECORD' : 'SALES INVOICE PREVIEW — NOT A VALID GST TAX INVOICE'}</div><strong>${copy}</strong></header>
-      <div class="meta"><div><b>Invoice No:</b> ${escapeHtml(sale.invoiceNumber)}<br><b>Date:</b> ${escapeHtml(sale.saleDate)}<br><b>Place of supply:</b> ${escapeHtml(sale.placeOfSupply || '')}</div>
-      <div><b>Bill To:</b> ${escapeHtml(sale.customerName || 'Walk-in customer')}<br><b>Phone:</b> ${escapeHtml(sale.customerPhone || '')}<br><b>Customer GSTIN:</b> ${escapeHtml(sale.customerGstin || 'Not provided')}<br><b>Billing address:</b> ${escapeHtml(sale.billingAddress || 'Not provided')}</div></div>
-      <table><thead><tr><th>Description</th><th class="right">Qty</th><th class="right">Rate</th><th class="right">GST</th><th class="right">Tax</th><th class="right">Amount</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="totals"><div><span>Subtotal</span><b>${money(sale.subtotal)}</b></div>
-      <div><span>Discount</span><b>${money(sale.discountAmount)}</b></div>
-      <div><span>Taxable value</span><b>${money(sale.taxableAmount)}</b></div>
-      <div><span>CGST</span><b>${money(sale.cgstAmount)}</b></div><div><span>SGST</span><b>${money(sale.sgstAmount)}</b></div>
-      <div><span>IGST</span><b>${money(sale.igstAmount)}</b></div>
-      <div><span>Round off</span><b>${money(sale.roundOffAmount)}</b></div>
-      <div class="grand"><span>Invoice total</span><b>${money(sale.grandTotal)}</b></div></div>
-      <div class="terms"><b>Terms & Conditions</b><br>1. Goods once sold are subject to the applicable return policy.<br>
-      2. Please retain this invoice for warranty and service claims.<br>
-      3. Any discrepancy in this invoice should be reported promptly.<br>
-      4. Seller business profile is not configured. This preview must not be used as a GST tax invoice.</div>
-      <div class="sign"><span>Customer signature</span><span>Authorized signatory (not configured)</span></div></section>`).join('')}
+      ${copyLabels.map(copy => `
+      <section class="copy">
+        <header class="doc-header">
+          <div class="seller-brand">
+            ${seller?.logoUrl ? `<img src="${escapeHtml(seller.logoUrl)}" alt="Logo" class="seller-logo" />` : ''}
+            <div>
+              <h1 class="seller-name">${escapeHtml(sellerPrimaryName)}</h1>
+              <div class="seller-meta">
+                ${showTradeName ? `<div>Trade Name: ${escapeHtml(seller?.businessName)}</div>` : ''}
+                ${sellerAddress ? `<div>${escapeHtml(sellerAddress)}</div>` : ''}
+                ${seller?.shopAddress && seller.shopAddress !== seller?.registeredAddress ? `<div>Shop: ${escapeHtml(seller.shopAddress)}</div>` : ''}
+                <div>
+                  <b>GSTIN:</b> ${escapeHtml(seller?.gstin || 'Not configured')}
+                  ${seller?.state ? ` | <b>State:</b> ${escapeHtml(seller.state)}${seller?.stateCode ? ' (' + escapeHtml(seller.stateCode) + ')' : ''}` : ''}
+                </div>
+                ${(seller?.phone || seller?.email) ? `<div>${seller?.phone ? `<b>Phone:</b> ${escapeHtml(seller.phone)}` : ''}${seller?.phone && seller?.email ? ' | ' : ''}${seller?.email ? `<b>Email:</b> ${escapeHtml(seller.email)}` : ''}</div>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="doc-title-box">
+            <div class="doc-title">${escapeHtml(documentTitle)}</div>
+            <div class="copy-badge">${escapeHtml(copy)}</div>
+          </div>
+        </header>
+        ${warningHtml}
+        <div class="meta-grid">
+          <div>
+            <b>Invoice No:</b> ${escapeHtml(sale.invoiceNumber)}<br>
+            <b>Invoice Date:</b> ${escapeHtml(sale.saleDate)}<br>
+            <b>Status:</b> ${escapeHtml(sale.status)}<br>
+            <b>Supply Type:</b> ${isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}<br>
+            <b>Place of Supply:</b> ${escapeHtml(sale.placeOfSupply || seller?.state || 'Not specified')}
+            ${sale.dueDate ? `<br><b>Due Date:</b> ${escapeHtml(sale.dueDate)}` : ''}
+            ${sale.customerReference ? `<br><b>Reference:</b> ${escapeHtml(sale.customerReference)}` : ''}
+          </div>
+          <div>
+            <b>Bill To:</b> ${escapeHtml(sale.customerName || 'Walk-in Customer')}<br>
+            <b>Phone:</b> ${escapeHtml(sale.customerPhone || 'Not provided')}<br>
+            <b>Customer GSTIN:</b> ${escapeHtml(sale.customerGstin || 'Unregistered / Not provided')}<br>
+            <b>Billing Address:</b> ${escapeHtml(sale.billingAddress || 'Not provided')}
+            ${shippingBlock}
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="center">#</th>
+              <th>Item Description</th>
+              ${showHsn ? '<th>HSN/SAC</th>' : ''}
+              <th class="right">Qty</th>
+              <th class="right">Rate</th>
+              <th class="right">Disc.</th>
+              ${showGst ? '<th class="right">Taxable</th><th class="right">GST</th><th class="right">Tax</th>' : ''}
+              <th class="right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="totals-summary-block">
+          <div class="payment-summary">
+            <b>Payment Summary</b><br>
+            Paid: <b>${money(sale.paidAmount)}</b><br>
+            Balance Due: <b>${money(sale.balanceAmount)}</b><br>
+            Payment Status: <b>${escapeHtml(sale.paymentStatus || 'UNPAID')}</b>
+            ${sale.notes ? `<br>Notes: ${escapeHtml(sale.notes)}` : ''}
+          </div>
+          <div class="totals">
+            <div><span>Subtotal</span><b>${money(sale.subtotal)}</b></div>
+            <div><span>Discount</span><b>${money(sale.discountAmount)}</b></div>
+            <div><span>Taxable Value</span><b>${money(sale.taxableAmount)}</b></div>
+            ${taxLinesHtml}
+            <div><span>Round Off</span><b>${money(sale.roundOffAmount)}</b></div>
+            <div class="grand"><span>Grand Total</span><b>${money(sale.grandTotal)}</b></div>
+          </div>
+        </div>
+        <div class="terms">
+          <b>Terms &amp; Conditions</b><br>
+          ${termsLines.map(line => `${escapeHtml(line)}<br>`).join('')}
+          ${footerNote}
+        </div>
+        <div class="sign">
+          <span>Customer Signature</span>
+          <span>For ${escapeHtml(seller?.legalName || seller?.businessName || 'Seller')} (Authorized Signatory)</span>
+        </div>
+      </section>`).join('')}
       <script>window.onload=()=>window.print();</script></body></html>`;
+  }
+
+  printInvoice(sale: SaleResponse): void {
+    const doc = this.buildInvoicePrintHtml(sale);
     const popup = window.open('', '_blank', 'width=1000,height=800');
     if (!popup) {
       this.toast.error('Allow pop-ups to print the invoice.');

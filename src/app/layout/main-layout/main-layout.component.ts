@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed,
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { AuthStateService } from '../../core/auth/services/auth-state.service';
+import { PermissionService } from '../../core/auth/services/permission.service';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
-import { AppTooltipDirective } from '../../shared/directives/app-tooltip.directive';
 
 interface NavigationItem {
   label: string;
@@ -27,7 +27,7 @@ interface BreadcrumbSegment {
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent, AppTooltipDirective],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -35,6 +35,7 @@ interface BreadcrumbSegment {
 export class MainLayoutComponent {
   private readonly authService = inject(AuthService);
   private readonly authState = inject(AuthStateService);
+  private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
@@ -44,6 +45,9 @@ export class MainLayoutComponent {
   readonly sidebarPinned = signal(this.readPinnedState());
   readonly userMenuOpen = signal(false);
   readonly isLoggingOut = signal(false);
+  readonly retryingPermissions = signal(false);
+  readonly permissionStatus = this.authState.permissionStatus;
+  readonly permissionError = this.authState.permissionError;
   readonly currentUrl = signal(this.router.url);
   readonly collapsedGroups = signal<Record<string, boolean>>({});
 
@@ -61,7 +65,9 @@ export class MainLayoutComponent {
         { label: 'Sales Billing', icon: 'file-plus', route: '/operations/sales/billing', implemented: true, permission: 'SALES.CREATE' },
         { label: 'Purchases', icon: 'shopping-cart', route: '/operations/purchases', implemented: true, permission: 'PURCHASES.VIEW' },
         { label: 'Purchase Entry', icon: 'file-plus', route: '/operations/purchases/new', implemented: true, permission: 'PURCHASES.CREATE' },
+        { label: 'Purchase Intelligence', icon: 'file-chart', route: '/operations/purchases/intelligence', implemented: true, permission: 'PURCHASES.VIEW' },
         { label: 'Inventory', icon: 'warehouse', route: '/operations/inventory', implemented: true, permission: 'INVENTORY.VIEW' },
+        { label: 'Stock Velocity', icon: 'chart', route: '/operations/inventory/velocity', implemented: true, permission: 'INVENTORY.VIEW' },
         { label: 'Cash Register', icon: 'wallet', route: '/operations/cash-register', implemented: true, permission: 'CASH_REGISTER.VIEW' },
         { label: 'Daily Closing', icon: 'calendar', route: '/operations/daily-closing', implemented: true, permission: 'DAILY_CLOSING.VIEW' },
         { label: 'Sales Returns', icon: 'receipt', route: '/finance/sales-returns', implemented: true, permission: 'SALES_RETURNS.VIEW' },
@@ -111,12 +117,15 @@ export class MainLayoutComponent {
   ];
 
   readonly visibleNavigation = computed(() =>
+    this.authState.permissionStatus() === 'loaded'
+      ?
     this.navigation
       .map(group => ({
         ...group,
         items: group.items.filter(item => !item.permission || this.authState.hasPermission(item.permission))
       }))
       .filter(group => group.items.length > 0)
+      : []
   );
 
   readonly username = this.authState.currentUser;
@@ -276,6 +285,24 @@ export class MainLayoutComponent {
     if (this.mobileExpanded()) {
       this.mobileExpanded.set(false);
     }
+  }
+
+  retryPermissions(): void {
+    if (this.retryingPermissions()) return;
+    this.retryingPermissions.set(true);
+    console.debug('[Permissions] retry started');
+    this.permissionService.loadCurrentPermissions(true).subscribe({
+      next: () => {
+        console.debug('[Permissions] retry succeeded');
+      },
+      error: () => {
+        console.warn('[Permissions] retry failed');
+        this.retryingPermissions.set(false);
+      },
+      complete: () => {
+        this.retryingPermissions.set(false);
+      }
+    });
   }
 
   logout(): void {

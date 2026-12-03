@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { AuthService } from './auth.service';
 import { AuthStateService } from './auth-state.service';
+import { PermissionService } from './permission.service';
 import { authInterceptor } from '../../http/interceptors/auth.interceptor';
 import { errorInterceptor } from '../../http/interceptors/error.interceptor';
 import { authGuard } from '../guards/auth.guard';
@@ -25,6 +26,7 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   let httpMock: HttpTestingController;
   let authService: AuthService;
   let authState: AuthStateService;
+  let permissionService: PermissionService;
   let router: Router;
   const mockToast = { error: vi.fn(), success: vi.fn(), warning: vi.fn() };
 
@@ -43,6 +45,7 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     httpMock = TestBed.inject(HttpTestingController);
     authService = TestBed.inject(AuthService);
     authState = TestBed.inject(AuthStateService);
+    permissionService = TestBed.inject(PermissionService);
     router = TestBed.inject(Router);
   });
 
@@ -94,6 +97,51 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     expect(authState.authInitialized()).toBe(true);
   });
 
+  it('marks permission loading as error without clearing an authenticated session', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_MANAGER']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const initPromise = firstValueFrom(authService.initializeSession());
+    const permReq = httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`);
+    permReq.flush({ message: 'Temporary failure' }, { status: 503, statusText: 'Service Unavailable' });
+
+    await initPromise;
+    expect(authState.isAuthenticated()).toBe(true);
+    expect(authState.permissionStatus()).toBe('error');
+    expect(authState.permissionsLoaded()).toBe(false);
+  });
+
+  it('forced retry restores permissions after a transient permission outage', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_ADMIN']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const failedPromise = firstValueFrom(
+      permissionService.loadCurrentPermissions(true)
+    ).catch(error => error);
+    const failedReq = httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`);
+    failedReq.flush({ message: 'Temporary failure' }, { status: 503, statusText: 'Service Unavailable' });
+    await failedPromise;
+    expect(authState.permissionStatus()).toBe('error');
+
+    const retryPromise = firstValueFrom(
+      permissionService.loadCurrentPermissions(true)
+    );
+    const retryReq = httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`);
+    retryReq.flush({ userUuid: 'u-1', username: 'alice', roles: ['ADMIN'], permissions: ['SALES.VIEW'] });
+
+    await retryPromise;
+    expect(authState.permissionStatus()).toBe('loaded');
+    expect(authState.hasPermission('SALES.VIEW')).toBe(true);
+  });
+
   it('clears session on 401 refresh failure during startup without throwing', async () => {
     const initPromise = firstValueFrom(authService.initializeSession());
     const refreshReq = httpMock.expectOne(AUTH_API.refresh);
@@ -108,7 +156,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     const oldToken = makeJwt(['ROLE_ADMIN']);
     const newToken = makeJwt(['ROLE_ADMIN']) + '2';
     authState.setSession({ accessToken: oldToken, refreshToken: null, username: 'alice', expiresInSeconds: 900 });
-    authState.setPermissions(['SALES.VIEW']);
 
     const p1 = firstValueFrom(http.post<{ ok: boolean }>(`${API_BASE_URL}/api/v1/sales`, { note: 'a' }, { headers: { 'X-Custom': 'v1' } }));
     const p2 = firstValueFrom(http.get<{ ok: boolean }>(`${API_BASE_URL}/api/v1/products/paged`));
@@ -141,39 +188,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
 
     expect(await p1).toEqual({ ok: true });
     expect(await p2).toEqual({ ok: true });
-    expect(authState.hasPermission('SALES.VIEW')).toBe(true);
-    expect(authState.permissionsLoaded()).toBe(true);
-  });
-
-  it('clears cached permissions when refreshed session identity or roles change', () => {
-    authState.setSession({
-      accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
-      username: 'alice',
-      expiresInSeconds: 900
-    });
-    authState.setPermissions(['SALES.VIEW']);
-
-    authState.setSession({
-      accessToken: makeJwt(['ROLE_MANAGER']),
-      refreshToken: null,
-      username: 'alice',
-      expiresInSeconds: 900
-    });
-
-    expect(authState.permissions()).toEqual([]);
-    expect(authState.permissionsLoaded()).toBe(false);
-
-    authState.setPermissions(['SALES.VIEW']);
-    authState.setSession({
-      accessToken: makeJwt(['ROLE_MANAGER']),
-      refreshToken: null,
-      username: 'bob',
-      expiresInSeconds: 900
-    });
-
-    expect(authState.permissions()).toEqual([]);
-    expect(authState.permissionsLoaded()).toBe(false);
   });
 
   it('does not refresh on 403 Forbidden', async () => {

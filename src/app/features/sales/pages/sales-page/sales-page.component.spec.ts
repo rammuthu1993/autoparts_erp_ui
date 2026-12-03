@@ -105,7 +105,8 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     cancellationPreview: vi.fn().mockReturnValue(of(previewResponse)),
     cancel: vi.fn().mockReturnValue(of({ ...issuedSale, status: 'CANCELLED', balanceAmount: 0, paymentStatus: null, cancellationReason: 'Wrong part' })),
     getCancellation: vi.fn().mockReturnValue(of(null)),
-    cashRegisters: vi.fn().mockReturnValue(of([{ uuid: 'cr-1', registerCode: 'REG-1', name: 'Main Counter', active: true }]))
+    cashRegisters: vi.fn().mockReturnValue(of([{ uuid: 'cr-1', registerCode: 'REG-1', name: 'Main Counter', active: true }])),
+    downloadInvoicePdf: vi.fn().mockReturnValue(of(new Blob(['%PDF-1.4'], { type: 'application/pdf' })))
   };
 
   const mockAuth = {
@@ -208,5 +209,132 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
 
     component.createSale(false);
     expect(mockToast.error).toHaveBeenCalledWith('Create an active cash register in Cash Register before billing.');
+  });
+
+  it('renders saved Business Profile, GSTIN, address and TAX INVOICE instead of unconfigured fallback', () => {
+    const html = component.buildInvoicePrintHtml({
+      ...issuedSale,
+      supplyType: 'INTRA_STATE',
+      billingAddress: '12 Anna Salai, Chennai',
+      customerGstin: '33AABCU9603R1ZM',
+      sellerProfile: {
+        businessName: 'Muthu Auto Spares',
+        legalName: 'Muthu Auto Spares Pvt Ltd',
+        gstin: '33AABCU9603R1ZM',
+        pan: 'AABCU9603R',
+        registeredAddress: '45 Mount Road, Guindy',
+        city: 'Chennai',
+        state: 'Tamil Nadu',
+        stateCode: '33',
+        pincode: '600032',
+        phone: '044-22345678',
+        email: 'billing@muthuautospares.in'
+      },
+      invoiceSettings: {
+        printPageSize: 'A4',
+        copyCount: 2,
+        showGstBreakdown: true,
+        showHsnSac: true,
+        termsAndConditions: '1. Goods once sold cannot be returned without bill.',
+        footerText: 'Thank you for your business!'
+      },
+      invoiceValidation: {
+        sellerProfileComplete: true,
+        gstTaxInvoiceEligible: true,
+        documentTitle: 'TAX INVOICE',
+        missingSellerFields: []
+      }
+    });
+
+    expect(html).not.toContain('Seller business profile not configured');
+    expect(html).toContain('Muthu Auto Spares Pvt Ltd');
+    expect(html).toContain('Trade Name: Muthu Auto Spares');
+    expect(html).toContain('33AABCU9603R1ZM');
+    expect(html).toContain('45 Mount Road, Guindy, Chennai, Tamil Nadu, 600032');
+    expect(html).toContain('TAX INVOICE');
+    expect(html).toContain('CGST');
+    expect(html).toContain('SGST');
+    expect(html).toContain('Thank you for your business!');
+  });
+
+  it('renders incomplete profile warning banner with missing fields and inter-state IGST', () => {
+    const html = component.buildInvoicePrintHtml({
+      ...issuedSale,
+      customerName: undefined,
+      supplyType: 'INTER_STATE',
+      cgstAmount: 0,
+      sgstAmount: 0,
+      igstAmount: 152.54,
+      sellerProfile: {
+        businessName: 'Muthu Auto Spares'
+      },
+      invoiceValidation: {
+        sellerProfileComplete: false,
+        gstTaxInvoiceEligible: false,
+        documentTitle: 'SALES INVOICE PREVIEW — PROFILE INCOMPLETE',
+        missingSellerFields: ['Seller legal name', 'Seller GSTIN']
+      }
+    });
+
+    expect(html).toContain('Missing: Seller legal name, Seller GSTIN');
+    expect(html).toContain('Walk-in Customer');
+    expect(html).toContain('Inter-State (IGST)');
+    expect(html).toContain('<span>IGST</span>');
+    expect(html).not.toContain('<span>CGST</span>');
+  });
+
+  it('generates multi-page print CSS and all 100 line items without page break truncation', () => {
+    const manyProducts = Array.from({ length: 100 }, (_, i) => ({
+      uuid: `prod-${i + 1}`,
+      productUuid: `pu-${i + 1}`,
+      productCode: `BP-${String(i + 1).padStart(4, '0')}`,
+      productName: `Brake Pad Heavy Duty #${i + 1}`,
+      quantity: 1,
+      unit: 'PCS',
+      unitPrice: 100,
+      discountAmount: 0,
+      taxableAmount: 100,
+      hsnCode: '87083000',
+      gstRate: 18,
+      cgstRate: 9,
+      sgstRate: 9,
+      igstRate: 0,
+      cgstAmount: 9,
+      sgstAmount: 9,
+      igstAmount: 0,
+      totalTaxAmount: 18,
+      lineTotal: 118
+    }));
+
+    const html = component.buildInvoicePrintHtml({
+      ...issuedSale,
+      products: manyProducts
+    });
+
+    expect(html).toContain('thead{display:table-header-group}');
+    expect(html).toContain('tr{break-inside:avoid;page-break-inside:avoid}');
+    expect(html).toContain('BP-0001');
+    expect(html).toContain('BP-0100');
+  });
+
+  it('downloads selectable-text invoice PDF via SalesService', () => {
+    const createObjectUrlSpy = vi.spyOn(window.URL, 'createObjectURL').mockReturnValue('blob:mock-pdf');
+    const revokeObjectUrlSpy = vi.spyOn(window.URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.fn();
+    vi.spyOn(document, 'createElement').mockReturnValue({
+      href: '',
+      download: '',
+      click: clickSpy
+    } as unknown as HTMLAnchorElement);
+
+    component.downloadInvoicePdf(issuedSale);
+
+    expect(mockSalesService.downloadInvoicePdf).toHaveBeenCalledWith(issuedSale.uuid);
+    expect(createObjectUrlSpy).toHaveBeenCalled();
+    expect(clickSpy).toHaveBeenCalled();
+
+    createObjectUrlSpy.mockRestore();
+    revokeObjectUrlSpy.mockRestore();
+    vi.restoreAllMocks();
   });
 });

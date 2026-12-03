@@ -69,6 +69,40 @@ export interface SalePaymentResponse {
   paymentDate: string;
   notes?: string;
 }
+export interface SellerProfileSnapshot {
+  businessName?: string | null;
+  legalName?: string | null;
+  gstin?: string | null;
+  pan?: string | null;
+  registeredAddress?: string | null;
+  shopAddress?: string | null;
+  city?: string | null;
+  state?: string | null;
+  stateCode?: string | null;
+  pincode?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logoUrl?: string | null;
+  source?: string | null;
+  capturedAt?: string | null;
+}
+
+export interface InvoiceDocumentSettings {
+  printPageSize?: string | null;
+  copyCount?: number | null;
+  showGstBreakdown?: boolean | null;
+  showHsnSac?: boolean | null;
+  termsAndConditions?: string | null;
+  footerText?: string | null;
+}
+
+export interface InvoiceValidationStatus {
+  sellerProfileComplete: boolean;
+  gstTaxInvoiceEligible: boolean;
+  documentTitle: string;
+  missingSellerFields: string[];
+}
+
 export interface SaleResponse {
   uuid: string;
   invoiceNumber: string;
@@ -107,6 +141,9 @@ export interface SaleResponse {
   payments: SalePaymentResponse[];
   createdAt: string;
   updatedAt: string;
+  sellerProfile?: SellerProfileSnapshot | null;
+  invoiceSettings?: InvoiceDocumentSettings | null;
+  invoiceValidation?: InvoiceValidationStatus | null;
 }
 export interface ProductLookup {
   uuid: string;

@@ -14,6 +14,8 @@ interface AuthSession {
 export class AuthStateService {
   private readonly sessionState = signal<AuthSession | null>(null);
   private readonly initializedState = signal(false);
+  private readonly permissionStatusState = signal<'loading' | 'loaded' | 'error'>('loading');
+  private readonly permissionErrorState = signal<string | null>(null);
 
   readonly currentUser = computed(() => {
     const session = this.sessionState();
@@ -24,6 +26,8 @@ export class AuthStateService {
   readonly roles = computed(() => this.sessionState()?.roles ?? []);
   readonly permissions = computed(() => this.sessionState()?.permissions ?? []);
   readonly permissionsLoaded = computed(() => this.sessionState()?.permissionsLoaded ?? false);
+  readonly permissionStatus = computed(() => this.permissionStatusState());
+  readonly permissionError = computed(() => this.permissionErrorState());
 
   setSession(response: {
     accessToken: string;
@@ -31,22 +35,15 @@ export class AuthStateService {
     username: string;
     expiresInSeconds: number;
   }): void {
-    const roles = this.extractRoles(response.accessToken);
-    const currentSession = this.sessionState();
-    const cachedPermissions =
-      currentSession?.username === response.username &&
-      currentSession.roles.length === roles.length &&
-      roles.every(role => currentSession.roles.includes(role))
-        ? currentSession
-        : null;
-
+    this.permissionStatusState.set('loading');
+    this.permissionErrorState.set(null);
     this.sessionState.set({
       accessToken: response.accessToken,
       refreshToken: response.refreshToken ?? null,
       username: response.username,
-      roles,
-      permissions: cachedPermissions?.permissions ?? [],
-      permissionsLoaded: cachedPermissions?.permissionsLoaded ?? false,
+      roles: this.extractRoles(response.accessToken),
+      permissions: [],
+      permissionsLoaded: false,
       expiresAt: Date.now() + response.expiresInSeconds * 1000
     });
   }
@@ -62,6 +59,8 @@ export class AuthStateService {
   }
 
   setPermissions(permissions: string[]): void {
+    this.permissionStatusState.set('loaded');
+    this.permissionErrorState.set(null);
     this.sessionState.update(session => session
       ? { ...session, permissions: [...new Set(permissions)], permissionsLoaded: true }
       : null);
@@ -79,7 +78,26 @@ export class AuthStateService {
     return this.permissions().includes(permission);
   }
 
-  clearSession(): void { this.sessionState.set(null); }
+  clearSession(): void {
+    this.sessionState.set(null);
+    this.permissionStatusState.set('loading');
+    this.permissionErrorState.set(null);
+  }
+
+  markPermissionsLoading(): void {
+    this.permissionStatusState.set('loading');
+    this.permissionErrorState.set(null);
+  }
+
+  markPermissionsLoaded(): void {
+    this.permissionStatusState.set('loaded');
+    this.permissionErrorState.set(null);
+  }
+
+  markPermissionsError(message = 'Unable to load menu permissions.'): void {
+    this.permissionStatusState.set('error');
+    this.permissionErrorState.set(message);
+  }
 
   private extractRoles(token: string): string[] {
     try {

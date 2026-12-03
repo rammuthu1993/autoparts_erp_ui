@@ -66,7 +66,7 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
 
   it('renders preview summary card when Preview button is clicked', () => {
     const previewBtn = Array.from(fixture.nativeElement.querySelectorAll('button'))
-      .find((b: any) => b.textContent?.trim() === 'Preview') as HTMLButtonElement;
+      .find((b: any) => b.textContent?.trim() === 'Refresh Preview') as HTMLButtonElement;
     expect(previewBtn).toBeTruthy();
 
     previewBtn.click();
@@ -154,5 +154,83 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     httpMock.match(r => r.url.includes('/api/v1/cash-registers/sessions/paged')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
 
     expect(mockToast.success).toHaveBeenCalled();
+  });
+
+  it('prefills supplier-specific historical rate on Purchase Entry and preserves manual edits on supplier switch', () => {
+    component.suppliers.set([
+      { id: 1, uuid: 'sup-a', supplierName: 'Supplier A', active: true },
+      { id: 2, uuid: 'sup-b', supplierName: 'Supplier B', active: true },
+      { id: 3, uuid: 'sup-c', supplierName: 'Supplier C', active: true }
+    ]);
+    component.products.set([
+      {
+        id: 101, uuid: 'prod-101', productCode: 'BP-100', name: 'Brake Pad', partNo: 'BP-100',
+        purchasePrice: 300, sellingPrice: 450, minimumStock: 5, qty: 10, unit: 'PCS', active: true, gstRate: 18, hsnCode: '8708'
+      }
+    ]);
+
+    component.purchaseForm.controls.supplierId.setValue(1);
+    component.purchaseLines.at(0).patchValue({ productId: 101 });
+    component.onPurchaseProductSelected(0);
+
+    const procReq = httpMock.expectOne(r => r.url === `${API_BASE_URL}/api/v1/inventory/velocity/prod-101/procurement`);
+    procReq.flush({
+      supplierComparisons: [
+        {
+          supplierUuid: 'sup-a',
+          supplierName: 'Supplier A',
+          latestPurchaseDate: '2026-11-20',
+          lastPurchaseReference: 'PUR-0010',
+          latestUnitRateExclTax: 265,
+          latestUnitRateInclTax: 312.7,
+          weightedAverageRateExclTax: 268,
+          lowestHistoricalRate: true
+        },
+        {
+          supplierUuid: 'sup-b',
+          supplierName: 'Supplier B',
+          latestPurchaseDate: '2026-11-10',
+          lastPurchaseReference: 'PUR-0008',
+          latestUnitRateExclTax: 280,
+          latestUnitRateInclTax: 330.4,
+          weightedAverageRateExclTax: 280,
+          lowestHistoricalRate: false
+        }
+      ],
+      history: [
+        {
+          purchaseUuid: 'p-10',
+          purchaseNumber: 'PUR-0010',
+          supplierInvoiceNo: 'INV-A10',
+          purchaseDate: '2026-11-20',
+          receivedAt: '2026-11-21T10:00:00Z',
+          purchaseStatus: 'RECEIVED',
+          supplierUuid: 'sup-a',
+          supplierName: 'Supplier A',
+          netReceivedQuantity: 10,
+          discountAdjustedUnitRate: 265,
+          taxInclusiveUnitRate: 312.7
+        }
+      ]
+    });
+
+    expect(component.purchaseLines.at(0).get('purchasePrice')?.value).toBe(265);
+    expect(component.purchaseLineHints()[0].hasHistory).toBe(true);
+    expect(component.purchaseLineHints()[0].lastInvoiceNo).toBe('INV-A10');
+    expect(component.purchaseLineHints()[0].otherSuppliers.length).toBe(1);
+
+    // Switch to Supplier B when NOT manually edited -> updates rate to 280
+    component.purchaseForm.controls.supplierId.setValue(2);
+    component.onPurchaseSupplierSelected();
+    expect(component.purchaseLines.at(0).get('purchasePrice')?.value).toBe(280);
+
+    // Manually edit price, then switch to Supplier C (no history) -> preserves manual rate 299
+    component.purchaseLines.at(0).patchValue({ purchasePrice: 299 });
+    component.onPurchasePriceEdited(0);
+    component.purchaseForm.controls.supplierId.setValue(3);
+    component.onPurchaseSupplierSelected();
+    expect(component.purchaseLines.at(0).get('purchasePrice')?.value).toBe(299);
+    expect(component.purchaseLineHints()[0].hasHistory).toBe(false);
+    expect(component.purchaseLineHints()[0].manualOverride).toBe(true);
   });
 });

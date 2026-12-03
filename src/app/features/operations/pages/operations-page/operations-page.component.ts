@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CashRegisterDialogComponent } from '../../components/cash-register-dialog/cash-register-dialog.component';
 import { CloseSessionDialogComponent } from '../../components/close-session-dialog/close-session-dialog.component';
 import { OpenSessionDialogComponent } from '../../components/open-session-dialog/open-session-dialog.component';
@@ -11,7 +12,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subscription } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
@@ -30,6 +31,24 @@ interface Stock { productUuid: string; productCode: string; partNo: string; prod
 interface Register { uuid: string; registerCode: string; name: string; description?: string; active: boolean; }
 interface Session { uuid: string; registerUuid: string; registerName: string; fundType?: FundType; openingBalance: number; totalCashIn?: number; totalCashOut?: number; expectedClosingBalance: number; actualClosingBalance?: number; difference?: number; status: string; openedAt: string; closedAt?: string; openedByUsername?: string; closedByUsername?: string; openingNotes?: string; differenceReason?: string; }
 interface Closing { uuid: string; businessDate: string; closedAt: string; notes?: string; summary: any; }
+export interface PurchaseLineRateHint {
+  loading: boolean;
+  supplierUuid: string | null;
+  supplierName: string | null;
+  productUuid: string;
+  hasHistory: boolean;
+  lastRateExclTax: number | null;
+  lastRateInclTax: number | null;
+  lastPurchaseDate: string | null;
+  lastReceivedAt: string | null;
+  lastPurchaseNumber: string | null;
+  lastInvoiceNo: string | null;
+  weightedAvgExclTax: number | null;
+  recentRates: { purchaseDate: string; purchaseNumber: string; supplierInvoiceNo: string; rateExclTax: number; rateInclTax: number; qty: number }[];
+  otherSuppliers: { supplierUuid: string; supplierName: string; lastDate: string; lastRateExclTax: number; weightedAvgExclTax: number; lowest: boolean }[];
+  manualOverride: boolean;
+  expandedCompare: boolean;
+}
 
 @Component({
   selector: 'app-operations-page',
@@ -46,6 +65,7 @@ export class OperationsPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthStateService);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly base = `${API_BASE_URL}/api/v1`;
 
   readonly type = signal<OperationType>('purchases');
@@ -80,6 +100,8 @@ export class OperationsPageComponent implements OnInit {
   readonly purchaseToDate = signal('');
   readonly editingPurchaseUuid = signal<string | null>(null);
   readonly purchasePaymentSummary = signal<any | null>(null);
+  readonly purchaseLineHints = signal<Record<number, PurchaseLineRateHint>>({});
+  private readonly productProcurementCache = new Map<string, any>();
 
   // Inventory summary, movements & reconciliation
   readonly inventorySummary = signal<{ totalActiveProducts: number; inStockProducts: number; lowStockProducts: number; outOfStockProducts: number } | null>(null);
@@ -109,6 +131,12 @@ export class OperationsPageComponent implements OnInit {
   // Daily closing preview & filters
   readonly dailyPreview = signal<any | null>(null);
   readonly openDailySessions = signal<Session[]>([]);
+  readonly openSessionsForSelectedDate = computed(() => {
+    const selectedDate = this.dailyForm?.controls?.businessDate?.value;
+    const all = this.openDailySessions();
+    if (!selectedDate) return all;
+    return all.filter(s => !s.openedAt || s.openedAt.slice(0, 10) === selectedDate);
+  });
   readonly openDailySessionsLoading = signal(false);
   readonly openDailySessionsLoadError = signal(false);
   readonly previewLoading = signal(false);
@@ -116,6 +144,10 @@ export class OperationsPageComponent implements OnInit {
   readonly closingFromDate = signal('');
   readonly closingToDate = signal('');
   readonly selectedClosing = signal<Closing | null>(null);
+  readonly showDailyCloseConfirm = signal(false);
+  private dailyPreviewRequest: Subscription | null = null;
+  private dailyPreviewSequence = 0;
+  private previewKey = '';
 
   readonly purchaseForm = this.fb.group({
     supplierId: [null as number | null, Validators.required],
@@ -219,7 +251,20 @@ export class OperationsPageComponent implements OnInit {
     }
     if (this.type() === 'inventory') { this.loadInventorySummary(); this.loadStock(); this.loadStockOptions(); }
     if (this.type() === 'cash-register') { this.loadRegisters(); this.loadSessionHistory(); }
-    if (this.type() === 'daily-closing') { this.loadClosings(); this.loadOpenSessionsForDailyClosing(); this.previewDailyClosing(); }
+    if (this.type() === 'daily-closing') {
+      this.loadClosings();
+      this.loadOpenSessionsForDailyClosing();
+      this.previewDailyClosing();
+      this.dailyForm.controls.businessDate.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.invalidateAndRefreshDailyPreview());
+      this.dailyForm.controls.accountActualBalance.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.invalidateAndRefreshDailyPreview());
+      this.dailyForm.controls.accountReconciliationNotes.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.invalidateAndRefreshDailyPreview());
+    }
   }
 
   private purchaseLine() {
@@ -236,23 +281,198 @@ export class OperationsPageComponent implements OnInit {
   }
   removePurchaseLine(i: number): void {
     if (this.purchaseLines.length <= 1) {
-      this.purchaseLines.at(i).reset({ productId: null, quantity: 1, purchasePrice: null, discountAmount: 0, taxPercent: 0 });
+      this.purchaseLines.at(0).reset({ productId: null, quantity: 1, purchasePrice: null, discountAmount: 0, taxPercent: 0 });
+      this.purchaseLineHints.set({});
       return;
     }
     this.purchaseLines.removeAt(i);
+    const nextHints: Record<number, PurchaseLineRateHint> = {};
+    for (const [k, v] of Object.entries(this.purchaseLineHints())) {
+      const idx = Number(k);
+      if (idx < i) nextHints[idx] = v;
+      else if (idx > i) nextHints[idx - 1] = v;
+    }
+    this.purchaseLineHints.set(nextHints);
   }
   onPurchaseProductSelected(i: number): void {
     const line = this.purchaseLines.at(i);
     const productId = line.get('productId')?.value;
     const product = this.products().find(p => p.id === Number(productId));
     if (product) {
+      const next = { ...this.purchaseLineHints() };
+      delete next[i];
+      this.purchaseLineHints.set(next);
+
       line.patchValue({
         purchasePrice: product.purchasePrice,
         taxPercent: product.gstRate ?? 0,
         discountAmount: 0
       });
       if (i === this.purchaseLines.length - 1) this.addPurchaseLine(1);
+      this.fetchSupplierRateForLine(i, product);
+    } else {
+      const next = { ...this.purchaseLineHints() };
+      delete next[i];
+      this.purchaseLineHints.set(next);
     }
+  }
+
+  onPurchaseSupplierSelected(): void {
+    this.purchaseLines.controls.forEach((ctrl, idx) => {
+      const productId = ctrl.get('productId')?.value;
+      if (productId == null) return;
+      const product = this.products().find(p => p.id === Number(productId));
+      if (product) {
+        this.fetchSupplierRateForLine(idx, product);
+      }
+    });
+  }
+
+  onPurchasePriceEdited(i: number): void {
+    const current = this.purchaseLineHints()[i];
+    if (!current) return;
+    this.purchaseLineHints.update(map => ({
+      ...map,
+      [i]: { ...current, manualOverride: true }
+    }));
+  }
+
+  applySupplierHistoricalRate(i: number, rate: number): void {
+    const line = this.purchaseLines.at(i);
+    if (!line) return;
+    line.patchValue({ purchasePrice: rate });
+    const current = this.purchaseLineHints()[i];
+    if (current) {
+      this.purchaseLineHints.update(map => ({
+        ...map,
+        [i]: { ...current, manualOverride: false }
+      }));
+    }
+  }
+
+  toggleCompareSuppliers(i: number): void {
+    const current = this.purchaseLineHints()[i];
+    if (!current) return;
+    this.purchaseLineHints.update(map => ({
+      ...map,
+      [i]: { ...current, expandedCompare: !current.expandedCompare }
+    }));
+  }
+
+  private fetchSupplierRateForLine(index: number, product: Product): void {
+    const supplierId = this.purchaseForm.controls.supplierId.value;
+    const supplier = supplierId != null ? this.suppliers().find(s => s.id === Number(supplierId)) ?? null : null;
+    const existing = this.purchaseLineHints()[index];
+    const manualOverride = existing?.manualOverride === true;
+
+    const cached = this.productProcurementCache.get(product.uuid);
+    if (cached) {
+      this.applyProcurementHint(index, product, supplier, cached, manualOverride);
+      return;
+    }
+
+    this.purchaseLineHints.update(map => ({
+      ...map,
+      [index]: {
+        loading: true,
+        supplierUuid: supplier?.uuid ?? null,
+        supplierName: supplier?.supplierName ?? null,
+        productUuid: product.uuid,
+        hasHistory: false,
+        lastRateExclTax: null,
+        lastRateInclTax: null,
+        lastPurchaseDate: null,
+        lastReceivedAt: null,
+        lastPurchaseNumber: null,
+        lastInvoiceNo: null,
+        weightedAvgExclTax: null,
+        recentRates: [],
+        otherSuppliers: [],
+        manualOverride,
+        expandedCompare: false
+      }
+    }));
+
+    const params = new HttpParams().set('page', '0').set('size', '20');
+    this.http.get<any>(`${this.base}/inventory/velocity/${product.uuid}/procurement`, { params })
+      .pipe(catchError(() => of(null)))
+      .subscribe(res => {
+        if (res) {
+          this.productProcurementCache.set(product.uuid, res);
+        }
+        const currentSupplierId = this.purchaseForm.controls.supplierId.value;
+        const currentSupplier = currentSupplierId != null ? this.suppliers().find(s => s.id === Number(currentSupplierId)) ?? null : null;
+        const currentProductId = this.purchaseLines.at(index)?.get('productId')?.value;
+        if (Number(currentProductId) !== product.id) return;
+        this.applyProcurementHint(index, product, currentSupplier, res, this.purchaseLineHints()[index]?.manualOverride === true);
+      });
+  }
+
+  private applyProcurementHint(
+    index: number,
+    product: Product,
+    supplier: Supplier | null,
+    proc: any,
+    manualOverride: boolean
+  ): void {
+    const comparisons: any[] = proc?.supplierComparisons ?? [];
+    const history: any[] = proc?.history ?? [];
+
+    const supComp = supplier ? comparisons.find(c => c.supplierUuid === supplier.uuid) : null;
+    const supHistory = supplier
+      ? history.filter(h => h.supplierUuid === supplier.uuid && h.purchaseStatus === 'RECEIVED').slice(0, 4)
+      : [];
+    const latestHist = supHistory[0] ?? null;
+
+    const otherSuppliers = comparisons
+      .filter(c => !supplier || c.supplierUuid !== supplier.uuid)
+      .map(c => ({
+        supplierUuid: c.supplierUuid,
+        supplierName: c.supplierName,
+        lastDate: c.latestPurchaseDate,
+        lastRateExclTax: Number(c.latestUnitRateExclTax ?? 0),
+        weightedAvgExclTax: Number(c.weightedAverageRateExclTax ?? 0),
+        lowest: !!c.lowestHistoricalRate
+      }));
+
+    const hasHistory = !!supComp;
+    const lastRateExclTax = supComp ? Number(supComp.latestUnitRateExclTax ?? 0) : null;
+
+    const line = this.purchaseLines.at(index);
+    if (line && !manualOverride) {
+      line.patchValue({
+        purchasePrice: hasHistory && lastRateExclTax !== null ? lastRateExclTax : product.purchasePrice
+      });
+    }
+
+    this.purchaseLineHints.update(map => ({
+      ...map,
+      [index]: {
+        loading: false,
+        supplierUuid: supplier?.uuid ?? null,
+        supplierName: supplier?.supplierName ?? null,
+        productUuid: product.uuid,
+        hasHistory,
+        lastRateExclTax,
+        lastRateInclTax: supComp ? Number(supComp.latestUnitRateInclTax ?? 0) : null,
+        lastPurchaseDate: supComp?.latestPurchaseDate ?? null,
+        lastReceivedAt: latestHist?.receivedAt ?? null,
+        lastPurchaseNumber: supComp?.lastPurchaseReference ?? latestHist?.purchaseNumber ?? null,
+        lastInvoiceNo: latestHist?.supplierInvoiceNo ?? null,
+        weightedAvgExclTax: supComp ? Number(supComp.weightedAverageRateExclTax ?? 0) : null,
+        recentRates: supHistory.map(h => ({
+          purchaseDate: h.purchaseDate,
+          purchaseNumber: h.purchaseNumber,
+          supplierInvoiceNo: h.supplierInvoiceNo ?? '',
+          rateExclTax: Number(h.discountAdjustedUnitRate ?? 0),
+          rateInclTax: Number(h.taxInclusiveUnitRate ?? 0),
+          qty: Number(h.netReceivedQuantity ?? 0)
+        })),
+        otherSuppliers,
+        manualOverride,
+        expandedCompare: this.purchaseLineHints()[index]?.expandedCompare ?? false
+      }
+    }));
   }
 
   private roundPurchaseMoney(value: number): number {
@@ -299,10 +519,48 @@ export class OperationsPageComponent implements OnInit {
       .reduce((sum, line) => sum + Math.max(0, Number(line.get('quantity')?.value ?? 0)), 0);
   }
   private loadPurchaseLookups(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const prefillSupplierUuid = !qp.get('edit') ? qp.get('supplierUuid') : null;
+    const prefillProductUuid = !qp.get('edit') ? qp.get('productUuid') : null;
+    const prefillQty = Number(qp.get('qty') ?? 0);
+
     this.http.get<Page<Supplier>>(`${this.base}/suppliers/paged`, { params: new HttpParams().set('page', '0').set('size', '200').set('sortBy', 'supplierName').set('sortDir', 'asc') })
-      .subscribe({ next: r => this.suppliers.set((r.content ?? []).filter(x => x.active)), error: () => this.toast.error('Supplier list could not be loaded.') });
+      .subscribe({
+        next: r => {
+          const active = (r.content ?? []).filter(x => x.active);
+          this.suppliers.set(active);
+          if (this.purchaseEntryPage() && prefillSupplierUuid && !this.purchaseForm.controls.supplierId.value) {
+            const match = active.find(s => s.uuid === prefillSupplierUuid);
+            if (match) {
+              this.purchaseForm.controls.supplierId.setValue(match.id);
+              this.onPurchaseSupplierSelected();
+            }
+          }
+        },
+        error: () => this.toast.error('Supplier list could not be loaded.')
+      });
     this.http.get<Page<Product>>(`${this.base}/products/paged`, { params: new HttpParams().set('page', '0').set('size', '500').set('sortBy', 'name').set('sortDir', 'asc') })
-      .subscribe({ next: r => this.products.set((r.content ?? []).filter(x => x.active)), error: () => this.toast.error('Product list could not be loaded.') });
+      .subscribe({
+        next: r => {
+          const active = (r.content ?? []).filter(x => x.active);
+          this.products.set(active);
+          if (this.purchaseEntryPage() && prefillProductUuid && this.purchaseLines.length > 0 && !this.purchaseLines.at(0).get('productId')?.value) {
+            const prod = active.find(p => p.uuid === prefillProductUuid);
+            if (prod) {
+              this.purchaseLines.at(0).patchValue({
+                productId: prod.id,
+                quantity: prefillQty > 0 ? prefillQty : 1,
+                purchasePrice: prod.purchasePrice,
+                taxPercent: prod.gstRate ?? 0,
+                discountAmount: 0
+              });
+              this.addPurchaseLine(1);
+              this.fetchSupplierRateForLine(0, prod);
+            }
+          }
+        },
+        error: () => this.toast.error('Product list could not be loaded.')
+      });
   }
 
   loadPurchases(): void {
@@ -321,7 +579,10 @@ export class OperationsPageComponent implements OnInit {
   openPurchaseForm(): void {
     this.editingPurchaseUuid.set(null);
     this.purchaseForm.reset({ supplierId: null, supplierInvoiceNo: '', purchaseDate: this.today, notes: '' });
-    this.purchaseLines.clear(); this.addPurchaseLine(1); this.showForm.set(true);
+    this.purchaseLines.clear();
+    this.purchaseLineHints.set({});
+    this.addPurchaseLine(1);
+    this.showForm.set(true);
   }
   closePurchaseForm(): void {
     this.showForm.set(false);
@@ -971,6 +1232,17 @@ export class OperationsPageComponent implements OnInit {
     this.http.get<Page<Closing>>(`${this.base}/daily-closings/paged`, { params }).pipe(finalize(() => this.loading.set(false)))
       .subscribe({ next: r => this.setPage(r), error: () => this.toast.error('Daily closing history could not be loaded.') });
   }
+
+  invalidateAndRefreshDailyPreview(): void {
+    ++this.dailyPreviewSequence;
+    this.dailyPreviewRequest?.unsubscribe();
+    this.dailyPreviewRequest = null;
+    this.previewLoading.set(false);
+    this.dailyPreview.set(null);
+    this.previewError.set(null);
+    this.previewDailyClosing();
+  }
+
   previewDailyClosing(manual = false): void {
     const date = this.dailyForm.controls.businessDate.value;
     if (!date) {
@@ -979,15 +1251,35 @@ export class OperationsPageComponent implements OnInit {
       return;
     }
 
+    const accountActualBalance = this.dailyForm.controls.accountActualBalance.value;
+    const accountReconciliationNotes = this.dailyForm.controls.accountReconciliationNotes.value?.trim() ?? '';
+    const previewKey = `${date}|${accountActualBalance ?? ''}|${accountReconciliationNotes}`;
+    this.previewKey = previewKey;
+    const sequence = ++this.dailyPreviewSequence;
+    this.dailyPreviewRequest?.unsubscribe();
     this.previewLoading.set(true);
     this.previewError.set(null);
     this.dailyPreview.set(null);
 
-    this.http.get<any>(`${this.base}/daily-closings/preview`, {
-      params: new HttpParams().set('businessDate', date)
-    }).pipe(finalize(() => this.previewLoading.set(false)))
+    let params = new HttpParams().set('businessDate', date);
+    if (accountActualBalance !== null && accountActualBalance !== undefined) {
+      params = params.set('accountActualBalance', String(accountActualBalance));
+    }
+    if (accountReconciliationNotes) {
+      params = params.set('accountReconciliationNotes', accountReconciliationNotes);
+    }
+
+    this.dailyPreviewRequest = this.http.get<any>(`${this.base}/daily-closings/preview`, { params })
+      .pipe(finalize(() => {
+        if (sequence === this.dailyPreviewSequence) {
+          this.previewLoading.set(false);
+        }
+      }))
       .subscribe({
         next: preview => {
+          if (sequence !== this.dailyPreviewSequence || this.previewKey !== previewKey) {
+            return;
+          }
           if (!preview || !preview.businessDate || !preview.summary) {
             this.previewError.set('The server returned an incomplete daily-closing preview. Please refresh and try again.');
             return;
@@ -1015,11 +1307,30 @@ export class OperationsPageComponent implements OnInit {
     if (this.dailyForm.invalid || this.saving()) { this.dailyForm.markAllAsTouched(); return; }
     const v = this.dailyForm.getRawValue();
     const preview = this.dailyPreview();
-    if (!preview || preview.businessDate !== v.businessDate || preview.canClose !== true) {
+    const accountActualBalance = v.accountActualBalance ?? '';
+    const accountNotes = v.accountReconciliationNotes?.trim() ?? '';
+    const currentKey = `${v.businessDate}|${accountActualBalance}|${accountNotes}`;
+    if (!preview
+      || preview.businessDate !== v.businessDate
+      || preview.canClose !== true
+      || this.previewKey !== currentKey
+      || preview.alreadyClosed) {
       this.toast.error('Load a valid closing preview and resolve all blocking issues before finalizing.');
-      this.previewDailyClosing();
       return;
     }
+
+    const summary = preview.summary;
+    const confirmed = window.confirm(
+      `Finalize Business Day for ${v.businessDate}?\n\n`
+      + `Sales: ${this.money(summary.salesTotal)}\n`
+      + `Purchases: ${this.money(summary.purchaseTotal)}\n`
+      + `Expenses: ${this.money(summary.expenseTotal)}\n`
+      + `Cash difference: ${this.money(summary.cashDifferenceTotal)}\n`
+      + `Petty cash difference: ${this.money(summary.pettyCashDifferenceTotal)}\n`
+      + `Account difference: ${this.money(summary.accountDifferenceTotal)}`
+    );
+    if (!confirmed) return;
+
     this.saving.set(true);
     let params = new HttpParams().set('businessDate', v.businessDate!).set('notes', v.notes ?? '');
     if (v.accountActualBalance !== null && v.accountActualBalance !== undefined && String(v.accountActualBalance) !== '') {

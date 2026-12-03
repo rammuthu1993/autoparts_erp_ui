@@ -46,12 +46,18 @@ h1 {
   width: 118px;
   height: 30px;
   padding: 0 4px;
-  border: 0;
+  border: 0 !important;
+  border-radius: 0;
   outline: 0;
   color: var(--erp-text-primary);
   background: transparent;
   font-size: 12px;
   box-shadow: none !important;
+}
+
+.date-filter:focus-within {
+  border-color: var(--erp-primary);
+  box-shadow: 0 0 0 3px rgba(22, 119, 200, 0.12);
 }
 
 .date-filter span {

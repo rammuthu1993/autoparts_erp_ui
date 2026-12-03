@@ -35,9 +35,9 @@ export class LoadingService {
       return;
     }
 
-    this.scopedCounts.update(counts => ({
+    this.scopedCounts.update((counts) => ({
       ...counts,
-      [key]: (counts[key] ?? 0) + 1
+      [key]: (counts[key] ?? 0) + 1,
     }));
   }
 
@@ -52,7 +52,7 @@ export class LoadingService {
       return;
     }
 
-    this.scopedCounts.update(counts => {
+    this.scopedCounts.update((counts) => {
       const current = counts[key] ?? 0;
       if (current <= 1) {
         const { [key]: _, ...rest } = counts;

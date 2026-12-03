@@ -224,6 +224,10 @@
   font-weight: 800;
 }
 
+.purchase-entry-modal .detail-lines {
+  margin-top: 12px;
+}
+
 :host ::ng-deep .purchase-entry-modal footer,
 .modal footer {
   position: sticky;
@@ -282,7 +286,7 @@
 .footer-summary-item.is-grand-total strong {
   font-size: 15px;
   font-weight: 800;
-  color: var(--erp-primary);
+  color: var(--erp-text-primary);
 }
 
 .footer-actions {
@@ -290,6 +294,59 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.supplier-rate-hint {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 11px;
+  color: #475569;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.supplier-rate-hint.has-history {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+
+.hint-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.supplier-compare-box {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 11px;
+  color: #334155;
+  display: grid;
+  gap: 4px;
+}
+
+.compare-group {
+  display: grid;
+  gap: 2px;
+}
+
+.compare-group strong {
+  color: #0f172a;
 }
 
 @media (max-width: 960px) {

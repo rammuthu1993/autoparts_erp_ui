@@ -1,0 +1,775 @@
+<section class="velocity-page">
+  <header class="page-head">
+    <div>
+      <span class="eyebrow">INVENTORY INTELLIGENCE</span>
+      <h1>Stock Velocity</h1>
+      <p>Analyse product demand, stock movement, sales velocity and replenishment requirements.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="secondary" (click)="showRules.set(!showRules())">
+        <app-icon name="alert" [size]="15" />
+        <span>{{ showRules() ? 'Hide rules' : 'Classification rules' }}</span>
+      </button>
+      <select aria-label="Export scope" [ngModel]="exportScope()" (ngModelChange)="exportScope.set($event)" class="scope-select">
+        <option value="ALL_MATCHING">Export all matching</option>
+        <option value="CURRENT_PAGE">Export current page</option>
+      </select>
+      <button type="button" class="secondary" (click)="exportExcel()" [disabled]="loading() || exporting()">
+        {{ exporting() ? 'Exporting…' : 'Export Excel' }}
+      </button>
+      <button type="button" class="secondary" (click)="exportCsv()" [disabled]="loading() || exporting()">
+        Export CSV
+      </button>
+      <button type="button" class="primary" (click)="resetAndRefresh()" [disabled]="loading()" title="Reset all filters and refresh">
+        <app-icon name="refresh" [size]="15" />
+        <span>{{ loading() ? 'Loading…' : 'Refresh' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="view-mode-bar" role="tablist" aria-label="Stock velocity sections">
+    <button type="button" role="tab" [class.active]="activeTab() === 'velocity'" [attr.aria-selected]="activeTab() === 'velocity'" (click)="switchMainTab('velocity')">
+      <app-icon name="chart" [size]="15" />
+      Stock Velocity
+    </button>
+    <button type="button" role="tab" [class.active]="activeTab() === 'product-suppliers'" [attr.aria-selected]="activeTab() === 'product-suppliers'" (click)="switchMainTab('product-suppliers')">
+      <app-icon name="users" [size]="15" />
+      Product-wise Suppliers
+    </button>
+  </nav>
+
+  @if (activeTab() === 'velocity') {
+  @if (showRules() && data()?.classificationRules) {
+    <section class="rules-banner">
+      <strong>Movement classification &amp; coverage methodology</strong>
+      <p>{{ data()!.classificationRules }}</p>
+      <p class="rules-note">Days of Stock Cover = Available Stock / Average Daily Demand. Reorder Point = (Avg Daily Demand × Supplier Lead Time) + Safety Stock (Minimum Stock). Supplier lead times are shown as not configured unless recorded on supplier master.</p>
+    </section>
+  }
+
+  <section class="controls-panel">
+    <div class="controls-row">
+      <label class="control-field">
+        <span>Reporting period</span>
+        <select [ngModel]="periodPreset()" (ngModelChange)="onPeriodChange($event)">
+          @for (p of periodOptions; track p.value) {
+            <option [value]="p.value">{{ p.label }}</option>
+          }
+        </select>
+      </label>
+      <label class="control-field">
+        <span>From date</span>
+        <input type="date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" (change)="applyCustomDates()">
+      </label>
+      <label class="control-field">
+        <span>To date</span>
+        <input type="date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" (change)="applyCustomDates()">
+      </label>
+    </div>
+
+    <div class="controls-row">
+      <label class="control-field">
+        <span>Category</span>
+        <select [ngModel]="categoryUuid()" (ngModelChange)="categoryUuid.set($event); page.set(0); loadVelocity()">
+          <option value="">All categories</option>
+          @for (c of categories(); track c.uuid) {
+            <option [value]="c.uuid">{{ c.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Brand</span>
+        <select [ngModel]="brandUuid()" (ngModelChange)="brandUuid.set($event); page.set(0); loadVelocity()">
+          <option value="">All brands</option>
+          @for (b of brands(); track b.uuid) {
+            <option [value]="b.uuid">{{ b.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Product status</span>
+        <select [ngModel]="activeFilter()" (ngModelChange)="activeFilter.set($event); page.set(0); loadVelocity()">
+          <option value="ACTIVE">Active only</option>
+          <option value="ALL">All products</option>
+          <option value="INACTIVE">Inactive only</option>
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Stock status</span>
+        <select [ngModel]="stockStatus()" (ngModelChange)="stockStatus.set($event); page.set(0); loadVelocity()">
+          <option value="">All stock statuses</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="LOW">Low</option>
+          <option value="OUT_OF_STOCK">Out of Stock</option>
+          <option value="LOW_AND_OUT">Low &amp; Out of Stock</option>
+          <option value="REORDER_REQUIRED">Reorder Required</option>
+          <option value="HEALTHY">Healthy</option>
+          <option value="EXCESS">Excess</option>
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Movement type</span>
+        <select [ngModel]="movementType()" (ngModelChange)="movementType.set($event); page.set(0); loadVelocity()">
+          <option value="">All movement types</option>
+          <option value="FAST_MOVING">Fast Moving</option>
+          <option value="MEDIUM_MOVING">Medium Moving</option>
+          <option value="SLOW_MOVING">Slow Moving</option>
+          <option value="NON_MOVING">Non Moving</option>
+          <option value="NEW_PRODUCT">New Product</option>
+        </select>
+      </label>
+      <label class="control-field">
+        <span>Sort by</span>
+        <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event); page.set(0); loadVelocity()">
+          @for (s of sortOptions; track s.value) {
+            <option [value]="s.value">{{ s.label }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    <div class="period-meta">
+      <span>Active period: <strong>{{ fromDate() | date:'dd MMM yyyy' }} – {{ toDate() | date:'dd MMM yyyy' }}</strong></span>
+      @if (data(); as d) {
+        <span>({{ d.periodDays }} days · Compared with {{ d.previousFromDate | date:'dd MMM yyyy' }} – {{ d.previousToDate | date:'dd MMM yyyy' }})</span>
+      }
+    </div>
+  </section>
+
+  @if (error()) {
+    <div class="error-banner" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="secondary" (click)="loadVelocity()">Retry</button>
+    </div>
+  }
+
+  @if (loading() && !data()) {
+    <app-skeleton variant="dashboard" />
+  } @else if (data(); as d) {
+    <div class="kpi-grid">
+      <article class="kpi-card"><span>Total products analysed</span><strong>{{ d.summary.totalProductsAnalysed | number }}</strong></article>
+      <article class="kpi-card"><span>Total units sold</span><strong>{{ d.summary.totalUnitsSold | number:'1.0-2' }}</strong></article>
+      <article class="kpi-card"><span>Total sales revenue</span><strong>{{ d.summary.totalSalesRevenue | currency:'INR':'symbol':'1.0-0' }}</strong></article>
+      <article class="kpi-card fast"><span>Fast-moving</span><strong>{{ d.summary.fastMovingCount | number }}</strong></article>
+      <article class="kpi-card slow"><span>Slow-moving</span><strong>{{ d.summary.slowMovingCount | number }}</strong></article>
+      <article class="kpi-card muted"><span>Non-moving</span><strong>{{ d.summary.nonMovingCount | number }}</strong></article>
+      <article class="kpi-card warn"><span>Low / critical stock</span><strong>{{ d.summary.lowStockCount | number }}</strong></article>
+      <article class="kpi-card danger"><span>Out-of-stock</span><strong>{{ d.summary.outOfStockCount | number }}</strong></article>
+    </div>
+
+    <div class="quick-filters" aria-label="Quick velocity filters">
+      <button type="button" [class.active]="isQuickFilterActive('ALL')" (click)="applyQuickFilter('ALL')">All Products</button>
+      <button type="button" [class.active]="isQuickFilterActive('FAST_MOVING')" (click)="applyQuickFilter('FAST_MOVING')">Fast Moving ({{ d.summary.fastMovingCount }})</button>
+      <button type="button" [class.active]="isQuickFilterActive('MEDIUM_MOVING')" (click)="applyQuickFilter('MEDIUM_MOVING')">Medium Moving ({{ d.summary.mediumMovingCount }})</button>
+      <button type="button" [class.active]="isQuickFilterActive('SLOW_MOVING')" (click)="applyQuickFilter('SLOW_MOVING')">Slow Moving ({{ d.summary.slowMovingCount }})</button>
+      <button type="button" [class.active]="isQuickFilterActive('NON_MOVING')" (click)="applyQuickFilter('NON_MOVING')">Non Moving ({{ d.summary.nonMovingCount }})</button>
+      <button type="button" [class.active]="isQuickFilterActive('LOW_AND_OUT')" (click)="applyQuickFilter('LOW_AND_OUT')">Low Stock ({{ d.summary.lowStockCount }})</button>
+      <button type="button" [class.active]="isQuickFilterActive('OUT_OF_STOCK')" (click)="applyQuickFilter('OUT_OF_STOCK')">Out of Stock ({{ d.summary.outOfStockCount }})</button>
+      <button type="button" [class.active]="isQuickFilterActive('REORDER_REQUIRED')" (click)="applyQuickFilter('REORDER_REQUIRED')">Reorder Required ({{ d.summary.reorderRequiredCount }})</button>
+    </div>
+
+    <div class="table-toolbar">
+      <div class="table-search-group">
+        <app-icon name="search" [size]="16" />
+        <input
+          type="search"
+          aria-label="Search product"
+          placeholder="Search product name, part number, code or barcode…"
+          [ngModel]="search()"
+          (ngModelChange)="onSearchChange($event)"
+        >
+        @if (search()) {
+          <button type="button" class="clear-search-btn" (click)="clearSearch()" aria-label="Clear search">×</button>
+        }
+      </div>
+      <label class="page-size-field">
+        <span>Rows per page</span>
+        <select aria-label="Rows per page" [ngModel]="size()" (ngModelChange)="onPageSizeChange($event)">
+          @for (opt of pageSizeOptions; track opt) {
+            <option [value]="opt">{{ opt }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    <div class="table-card" [attr.aria-busy]="loading()">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Part Number</th>
+              <th>Brand</th>
+              <th class="right">Units sold</th>
+              <th class="right">Avg daily</th>
+              <th class="right">Prev sales</th>
+              <th class="right">Growth</th>
+              <th class="right">Available</th>
+              <th class="right">Min stock</th>
+              <th class="right">Stock cover</th>
+              <th>Movement</th>
+              <th>Stock status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of d.items; track item.productUuid) {
+              <tr class="clickable-row" (click)="openProductDetail(item)">
+                <td>
+                  <div class="product-cell">
+                    <strong>{{ item.productName }}</strong>
+                    <small>{{ item.productCode }}</small>
+                  </div>
+                </td>
+                <td>{{ item.partNo || '—' }}</td>
+                <td>{{ item.brandName || '—' }}</td>
+                <td class="right strong">{{ item.unitsSold | number:'1.0-2' }} <small>{{ item.unit }}</small></td>
+                <td class="right">{{ item.averageDailyDemand | number:'1.2-2' }}</td>
+                <td class="right">{{ item.previousUnitsSold | number:'1.0-2' }}</td>
+                <td class="right">
+                  @if (item.demandGrowthPercent !== null) {
+                    <span class="growth-pill" [class.up]="item.demandDirection === 'INCREASING'" [class.down]="item.demandDirection === 'DECLINING'">
+                      {{ item.demandGrowthPercent > 0 ? '+' : '' }}{{ item.demandGrowthPercent | number:'1.1-1' }}%
+                    </span>
+                  } @else {
+                    <span class="growth-pill neutral">{{ demandDirectionLabel(item.demandDirection) }}</span>
+                  }
+                </td>
+                <td class="right strong" [class.neg-stock]="item.availableStock < 0">
+                  {{ item.availableStock | number:'1.0-2' }} <small>{{ item.unit }}</small>
+                </td>
+                <td class="right">{{ item.minimumStock | number:'1.0-2' }}</td>
+                <td class="right">
+                  <span [class.danger-text]="item.availableStock <= 0">{{ stockCoverDisplay(item) }}</span>
+                </td>
+                <td><span class="badge movement" [attr.data-type]="item.movementType">{{ movementLabel(item.movementType) }}</span></td>
+                <td><span class="badge stock" [attr.data-status]="item.stockStatus">{{ stockStatusLabel(item.stockStatus) }}</span></td>
+                <td (click)="$event.stopPropagation()">
+                  <div class="action-row">
+                    <button type="button" class="icon-btn" appTooltip="View product velocity details" aria-label="View product velocity details" (click)="openProductDetail(item)">
+                      <app-icon name="eye" [size]="15" />
+                    </button>
+                    @if (canCreatePurchase()) {
+                      <button type="button" class="icon-btn" appTooltip="Open purchase entry" aria-label="Open purchase entry" (click)="openPurchaseEntry(item)">
+                        <app-icon name="shopping-cart" [size]="15" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="13" class="empty">No products match the selected period and filters.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer">
+        <span>Showing page {{ d.page + 1 }} of {{ d.totalPages || 1 }} ({{ d.totalElements }} products)</span>
+        <div class="pager">
+          <button type="button" class="secondary" [disabled]="page() === 0" (click)="page.set(page() - 1); loadVelocity()">Previous</button>
+          <button type="button" class="secondary" [disabled]="page() + 1 >= d.totalPages" (click)="page.set(page() + 1); loadVelocity()">Next</button>
+        </div>
+      </footer>
+    </div>
+  }
+  } @else {
+    <section class="controls-panel pws-filter-panel">
+      <header class="pws-filter-heading">
+        <span class="pws-filter-icon"><app-icon name="sliders" [size]="18" /></span>
+        <div>
+          <h2>Product-wise supplier analysis</h2>
+          <p>Compare supplier rates, purchase history and product availability.</p>
+        </div>
+      </header>
+      <div class="controls-row">
+        <label class="control-field pws-search-field">
+          <span class="pws-control-label"><app-icon name="search" [size]="14" /> Product search</span>
+          <input
+            type="search"
+            aria-label="Search product for supplier analysis"
+            placeholder="Search by product, part number, code, barcode or brand"
+            [ngModel]="productSearchQuery()"
+            (ngModelChange)="onProductSearchChange($event)"
+            (focus)="productSearchOpened.set(true)"
+          >
+          @if (productSearchOpened() && productSearchQuery().trim()) {
+            <div class="product-autocomplete" role="listbox" aria-label="Product search results">
+              @if (productCatalogLoading()) {
+                <div class="autocomplete-state">Searching products…</div>
+              } @else if (productSearchError()) {
+                <div class="autocomplete-state autocomplete-error">{{ productSearchError() }}</div>
+              } @else if (filteredProductCatalog().length) {
+                @for (p of filteredProductCatalog(); track p.uuid) {
+                  <button type="button" role="option" class="autocomplete-result" (click)="onSelectPwsProduct(p.uuid); productSearchOpened.set(false); productSearchQuery.set(p.name)">
+                    <strong>{{ p.name }}</strong>
+                    <span>{{ p.partNo || p.productCode }} · {{ p.brandName || 'Not assigned' }}</span>
+                    @if (p.categoryName) { <small>{{ p.categoryName }}@if (p.barcode) { · Barcode {{ p.barcode }}}</small> }
+                  </button>
+                }
+              } @else {
+                <div class="autocomplete-state">No matching products found.</div>
+              }
+            </div>
+          }
+        </label>
+        <label class="control-field">
+          <span>Purchase period</span>
+          <select [ngModel]="pwsPeriodPreset()" (ngModelChange)="onPwsPeriodChange($event)">
+            <option value="3M">Last 3 months</option>
+            <option value="6M">Last 6 months</option>
+            <option value="12M">Last 12 months</option>
+            <option value="CUSTOM">Custom date range</option>
+          </select>
+        </label>
+        <label class="control-field">
+          <span>From date</span>
+          <input type="date" [ngModel]="pwsFromDate()" (ngModelChange)="pwsFromDate.set($event); pwsPeriodPreset.set('CUSTOM'); pwsPage.set(0); loadPwsData()">
+        </label>
+        <label class="control-field">
+          <span>To date</span>
+          <input type="date" [ngModel]="pwsToDate()" (ngModelChange)="pwsToDate.set($event); pwsPeriodPreset.set('CUSTOM'); pwsPage.set(0); loadPwsData()">
+        </label>
+      </div>
+      <div class="pws-toolbar-row">
+        <div class="segmented-toggle" role="group" aria-label="Tax rate basis">
+          <button type="button" [class.active]="pwsPriceBasis() === 'EXCL_TAX'" (click)="pwsPriceBasis.set('EXCL_TAX')">Excl. Tax</button>
+          <button type="button" [class.active]="pwsPriceBasis() === 'INCL_TAX'" (click)="pwsPriceBasis.set('INCL_TAX')">Incl. Tax</button>
+        </div>
+        <div class="head-actions">
+          <button type="button" class="secondary" [disabled]="!selectedProductUuid() || exporting()" (click)="exportPwsExcel()">Export Product Excel</button>
+          <button type="button" class="secondary" [disabled]="!selectedProductUuid() || exporting()" (click)="exportPwsCsv()">Export Product CSV</button>
+          <button type="button" class="secondary" [disabled]="!selectedProductUuid() || pwsLoading()" (click)="resetPwsFilters()">Reset Filters</button>
+        </div>
+      </div>
+    </section>
+
+    @if (!selectedProductUuid()) {
+      <div class="table-card empty pws-empty-state">
+        <app-icon name="package" [size]="24" />
+        <span>Select a product to review supplier comparisons, purchase history and pricing trends.</span>
+      </div>
+    } @else {
+      @if (selectedProductInfo(); as prod) {
+        <section class="controls-panel pws-product-card">
+          <div class="section-head-row">
+            <div>
+              <span class="eyebrow">{{ prod.productCode }} · Part No: {{ prod.partNo || '—' }} @if (prod.barcode) { · Barcode: {{ prod.barcode }} }</span>
+              <h2 class="pws-prod-title">{{ prod.name }}</h2>
+            </div>
+            <div class="pws-product-actions">
+              @if (canCreatePurchase()) {
+                <button type="button" class="primary" (click)="openPwsPurchaseEntry()"><app-icon name="file-plus" [size]="15" /> Purchase entry</button>
+              }
+              <button type="button" class="secondary" (click)="changeSelectedProduct()"><app-icon name="search" [size]="15" /> Change product</button>
+            </div>
+          </div>
+          <div class="pws-meta-grid">
+            <div><span>Brand</span><strong>{{ prod.brandName || '—' }}</strong></div>
+            <div><span>Category</span><strong>{{ prod.categoryName || '—' }}</strong></div>
+            <div><span>Unit</span><strong>{{ prod.unit || 'PCS' }}</strong></div>
+            <div><span>Available Stock</span><strong [class.neg-stock]="(prod.qty ?? 0) < 0">{{ (prod.qty ?? 0) | number:'1.0-2' }} {{ prod.unit || '' }}</strong></div>
+            <div><span>Minimum Stock</span><strong>{{ (prod.minimumStock ?? 0) | number:'1.0-2' }}</strong></div>
+            <div><span>Status</span><strong>{{ prod.active === false ? 'Inactive' : 'Active' }}</strong></div>
+          </div>
+        </section>
+      }
+
+      @if (pwsError()) {
+        <div class="error-banner" role="alert">
+          <span>{{ pwsError() }}</span>
+          <button type="button" class="secondary" (click)="loadPwsData()">Retry</button>
+        </div>
+      }
+
+      @if (pwsLoading() && !pwsData()) {
+        <app-skeleton variant="dashboard" />
+      } @else if (pwsData(); as proc) {
+        <div class="kpi-grid pws-kpi-grid">
+          <article class="kpi-card">
+            <span>Distinct suppliers (Lifetime / Range)</span>
+            <strong>{{ pwsSummary().lifetimeSuppliers }} / {{ pwsSummary().rangeSuppliers }}</strong>
+          </article>
+          <article class="kpi-card"><span>Purchase transactions</span><strong>{{ pwsSummary().totalTxns }}</strong></article>
+          <article class="kpi-card"><span>Received qty</span><strong>{{ pwsSummary().totalReceivedQty | number:'1.0-2' }}</strong></article>
+          <article class="kpi-card warn"><span>Returned qty</span><strong>{{ pwsSummary().totalReturnedQty | number:'1.0-2' }}</strong></article>
+          <article class="kpi-card"><span>Net retained qty</span><strong>{{ pwsSummary().netRetainedQty | number:'1.0-2' }}</strong></article>
+          <article class="kpi-card"><span>Latest recorded rate</span><strong>{{ pwsSummary().latestRateExcl !== null ? ((pwsPriceBasis() === 'INCL_TAX' ? pwsSummary().latestRateIncl : pwsSummary().latestRateExcl) | currency:'INR') : '—' }}</strong></article>
+          <article class="kpi-card fast"><span>Lowest historical rate (Excl)</span><strong>{{ pwsSummary().lowestRateExcl !== null ? (pwsSummary().lowestRateExcl | currency:'INR') : '—' }}</strong></article>
+          <article class="kpi-card slow"><span>Highest historical rate (Excl)</span><strong>{{ pwsSummary().highestRateExcl !== null ? (pwsSummary().highestRateExcl | currency:'INR') : '—' }}</strong></article>
+          <article class="kpi-card"><span>Historical weighted avg (Excl)</span><strong>{{ pwsSummary().weightedAvgExcl !== null ? (pwsSummary().weightedAvgExcl | currency:'INR') : '—' }}</strong></article>
+        </div>
+
+        <section class="controls-panel procurement-insights">
+          <div class="pws-section-header">
+            <div>
+              <h3><app-icon name="file-chart" [size]="17" /> Procurement insights</h3>
+              <small>Purchase period: {{ proc.fromDate | date:'dd MMM yyyy' }} – {{ proc.toDate | date:'dd MMM yyyy' }}</small>
+            </div>
+          </div>
+          <div class="insight-grid">
+            <article>
+              <span>Supplier availability</span>
+              <strong>{{ proc.insights.lifetimeSupplierCount ?? 0 }} supplier(s) supplied historically</strong>
+              <p>{{ proc.insights.periodSupplierCount ?? proc.supplierComparisons.length }} supplier(s) used in the selected purchase period. Latest purchase: {{ proc.insights.lastPurchaseSupplier || 'Not available' }} on {{ proc.insights.lastPurchaseDate ? (proc.insights.lastPurchaseDate | date:'dd MMM yyyy') : 'N/A' }}.</p>
+            </article>
+            <article>
+              <span>Price comparison</span>
+              <strong>{{ proc.insights.lastPurchaseRateExclTax !== null ? ((proc.insights.lastPurchaseRateExclTax | currency:'INR') + ' latest') : 'Latest rate unavailable' }}</strong>
+              <p>Lowest historical: {{ proc.insights.lowestHistoricalRateExclTax !== null ? (proc.insights.lowestHistoricalRateExclTax | currency:'INR') : 'N/A' }}. Previous: {{ proc.insights.previousPurchaseRateExclTax !== null && proc.insights.previousPurchaseRateExclTax !== undefined ? (proc.insights.previousPurchaseRateExclTax | currency:'INR') : 'Insufficient data' }}.</p>
+            </article>
+            <article>
+              <span>Purchase patterns</span>
+              <strong>{{ proc.insights.returnPercentage !== null && proc.insights.returnPercentage !== undefined ? (proc.insights.returnPercentage + '% returned') : 'Return percentage unavailable' }}</strong>
+              <p>{{ proc.insights.purchaseTransactionCount ?? proc.insights.purchaseFrequencyCount }} purchase transactions; average received quantity {{ proc.insights.averageReceivedQuantity !== null && proc.insights.averageReceivedQuantity !== undefined ? (proc.insights.averageReceivedQuantity | number:'1.0-2') : 'N/A' }}.</p>
+            </article>
+          </div>
+          @if (pwsVelocityDetail(); as vd) {
+            <p class="procurement-recommendation">
+              <strong>Stock and demand:</strong>
+              Current stock is {{ vd.item.availableStock | number:'1.0-2' }} {{ vd.item.unit }}, average demand is {{ vd.item.averageDailyDemand | number:'1.2-2' }} units/day,
+              estimated stock cover is {{ stockCoverDisplay(vd.item) }}, and confirmed incoming stock is {{ vd.item.confirmedIncomingStock | number:'1.0-2' }}.
+              @if (vd.item.reorderRequired) { Suggested action: stock is below the reorder point; consider replenishment. }
+            </p>
+          }
+        </section>
+
+        <section class="table-card pws-table-card">
+          <div class="pws-section-header">
+            <div>
+              <h3><app-icon name="users" [size]="17" /> Supplier comparison</h3>
+              <small>Select a supplier to filter purchase history. Rates reflect received purchases, not live quotations.</small>
+            </div>
+            <div class="pws-inline-controls">
+              <select aria-label="Sort supplier comparison" [ngModel]="pwsCompSortBy()" (ngModelChange)="pwsCompSortBy.set($event); pwsCompPage.set(0)">
+                <option value="latestDateDesc">Latest purchase first</option>
+                <option value="supplierAsc">Supplier (A–Z)</option>
+                <option value="latestRateAsc">Lowest latest rate</option>
+                <option value="lowestRateAsc">Lowest historical rate</option>
+                <option value="weightedAvgAsc">Lowest weighted avg</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Supplier</th>
+                  <th>Latest Purchase</th>
+                  <th class="right">Latest Rate</th>
+                  <th class="right">Previous Rate</th>
+                  <th class="right">Lowest Rate</th>
+                  <th class="right">Weighted Avg</th>
+                  <th class="right">Received Qty</th>
+                  <th class="right">Returned Qty</th>
+                  <th class="right">Txns</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (sup of pwsPagedComparisons(); track sup.supplierUuid) {
+                  <tr [class.selected-sup-row]="pwsSupplierUuid() === sup.supplierUuid">
+                    <td>
+                      <button type="button" class="link-btn" (click)="selectPwsSupplierFromTable(sup.supplierUuid)">
+                        {{ sup.supplierName }}
+                        <small class="sub-note">{{ sup.supplierCode || 'Supplier code unavailable' }}</small>
+                      </button>
+                      <div class="badge-row">
+                        @if (sup.lowestHistoricalRate) { <span class="mini-badge good">Lowest historical rate</span> }
+                        @if (sup.mostRecentSupplier) { <span class="mini-badge info">Latest recorded rate</span> }
+                        @if (sup.highestHistoricalRate && proc.supplierComparisons.length > 1) { <span class="mini-badge warn">Highest historical rate</span> }
+                      </div>
+                    </td>
+                    <td>
+                      {{ sup.latestPurchaseDate | date:'dd MMM yyyy' }}
+                      <small class="sub-note">{{ sup.lastPurchaseReference }}</small>
+                    </td>
+                    <td class="right strong">{{ (pwsPriceBasis() === 'INCL_TAX' ? sup.latestUnitRateInclTax : sup.latestUnitRateExclTax) | currency:'INR' }}</td>
+                    <td class="right">
+                      @let prevRate = pwsPriceBasis() === 'INCL_TAX' ? sup.previousUnitRateInclTax : sup.previousUnitRateExclTax;
+                      {{ prevRate !== null && prevRate !== undefined ? (prevRate | currency:'INR') : '—' }}
+                    </td>
+                    <td class="right">{{ (pwsPriceBasis() === 'INCL_TAX' ? sup.lowestHistoricalRateInclTax : sup.lowestHistoricalRateExclTax) | currency:'INR' }}</td>
+                    <td class="right strong">{{ (pwsPriceBasis() === 'INCL_TAX' ? sup.weightedAverageRateInclTax : sup.weightedAverageRateExclTax) | currency:'INR' }}</td>
+                    <td class="right">{{ (sup.totalReceivedQuantity ?? sup.totalPurchasedQuantity) | number:'1.0-2' }}</td>
+                    <td class="right">{{ sup.totalReturnedQuantity | number:'1.0-2' }}</td>
+                    <td class="right">{{ sup.transactionCount }}</td>
+                    <td><button type="button" class="secondary small-btn" (click)="openPwsSupplierDetails(sup.supplierUuid)"><app-icon name="eye" [size]="14" /> Details</button></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="10" class="empty">No received supplier purchases found for this product in the selected date range.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (pwsCompTotalPages() > 1) {
+            <footer class="table-footer">
+              <span>Supplier page {{ pwsCompPage() + 1 }} of {{ pwsCompTotalPages() }} ({{ pwsSortedComparisons().length }} suppliers)</span>
+              <div class="pager">
+                <button type="button" class="secondary" [disabled]="pwsCompPage() === 0" (click)="pwsCompPage.set(pwsCompPage() - 1)">Previous</button>
+                <button type="button" class="secondary" [disabled]="pwsCompPage() + 1 >= pwsCompTotalPages()" (click)="pwsCompPage.set(pwsCompPage() + 1)">Next</button>
+              </div>
+            </footer>
+          }
+        </section>
+
+        <section class="table-card pws-table-card">
+          <div class="pws-section-header">
+            <div>
+              <h3><app-icon name="receipt" [size]="17" /> Purchase history</h3>
+              <small>{{ pwsSupplierUuid() ? 'Filtered to selected supplier' : 'Showing all suppliers' }}</small>
+            </div>
+            <div class="pws-inline-controls">
+              <select aria-label="Filter history by supplier" [ngModel]="pwsSupplierUuid()" (ngModelChange)="pwsSupplierUuid.set($event); pwsPage.set(0); loadPwsData()">
+                <option value="">All suppliers</option>
+                @for (s of proc.supplierComparisons; track s.supplierUuid) {
+                  <option [value]="s.supplierUuid">{{ s.supplierName }}</option>
+                }
+              </select>
+              <select aria-label="Filter history by status" [ngModel]="pwsStatusFilter()" (ngModelChange)="pwsStatusFilter.set($event)">
+                <option value="ALL">All statuses</option>
+                <option value="RECEIVED">Received only</option>
+                <option value="DRAFT">Draft only</option>
+                <option value="CANCELLED">Cancelled only</option>
+              </select>
+              <input type="text" placeholder="Search purchase # or invoice #" [ngModel]="pwsSearch()" (ngModelChange)="pwsSearch.set($event)" (keyup.enter)="pwsPage.set(0); loadPwsData()">
+              <select aria-label="Sort purchase history" [ngModel]="pwsSortBy()" (ngModelChange)="pwsSortBy.set($event); pwsPage.set(0); loadPwsData()">
+                <option value="purchaseDateDesc">Latest first</option>
+                <option value="purchaseDateAsc">Oldest first</option>
+                <option value="rateAsc">Lowest rate first</option>
+                <option value="rateDesc">Highest rate first</option>
+                <option value="qtyDesc">Highest net qty</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Purchase Date</th>
+                  <th>Supplier</th>
+                  <th>Purchase Ref</th>
+                  <th>Invoice</th>
+                  <th>Status</th>
+                  <th class="right">Received</th>
+                  <th class="right">Returned</th>
+                  <th class="right">Unit Rate</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (h of pwsFilteredHistory(); track h.purchaseUuid + '-' + h.purchaseNumber) {
+                  <tr>
+                    <td>{{ h.purchaseDate | date:'dd MMM yyyy' }}</td>
+                    <td>{{ h.supplierName }}</td>
+                    <td class="strong">{{ h.purchaseNumber }}</td>
+                    <td>{{ h.supplierInvoiceNo || '—' }}</td>
+                    <td><span class="status-pill" [attr.data-status]="h.purchaseStatus">{{ h.purchaseStatus }}</span></td>
+                    <td class="right">{{ h.quantityReceived | number:'1.0-2' }}</td>
+                    <td class="right">{{ h.returnedQuantity | number:'1.0-2' }}</td>
+                    <td class="right strong">
+                      {{ (pwsPriceBasis() === 'INCL_TAX' ? h.taxInclusiveUnitRate : h.discountAdjustedUnitRate) | currency:'INR' }}
+                    </td>
+                    <td><button type="button" class="secondary small-btn" (click)="openPwsPurchaseDetails(h)"><app-icon name="eye" [size]="14" /> Details</button></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="9" class="empty">No purchase transactions match the selected filters.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <footer class="table-footer">
+            <span>Showing page {{ proc.page + 1 }} of {{ proc.totalPages || 1 }} ({{ proc.totalElements }} lines)</span>
+            <div class="pager">
+              <button type="button" class="secondary" [disabled]="proc.page === 0" (click)="pwsPage.set(proc.page - 1); loadPwsData()">Previous</button>
+              <button type="button" class="secondary" [disabled]="proc.page + 1 >= proc.totalPages" (click)="pwsPage.set(proc.page + 1); loadPwsData()">Next</button>
+            </div>
+          </footer>
+        </section>
+
+        <div class="pws-bottom-grid">
+          <section class="controls-panel">
+            <h3 class="pws-trend-title"><app-icon name="chart" [size]="17" /> Purchase price trend</h3>
+            @if (pwsTrendSummary().pts.length) {
+              <div class="trend-bars">
+                @for (pt of pwsTrendSummary().pts; track pt.purchaseDate + '-' + pt.purchaseNumber) {
+                  @let rate = pwsPriceBasis() === 'INCL_TAX' ? pt.unitRateInclTax : pt.unitRateExclTax;
+                  <div class="price-trend-row">
+                    <div class="pt-meta">
+                      <strong>{{ pt.purchaseDate | date:'dd MMM yy' }} · {{ pt.purchaseNumber }}</strong>
+                      <small>{{ pt.supplierName }} · {{ pt.netQuantity | number:'1.0-2' }} qty · W.Avg ₹{{ pt.overallWeightedAvgExclTax | number:'1.2-2' }}</small>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill" [style.width.%]="(rate / pwsTrendSummary().maxRate) * 100"></div>
+                    </div>
+                    <strong>{{ rate | currency:'INR' }}</strong>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="muted">No received purchase price points in the selected date range.</p>
+            }
+          </section>
+
+        </div>
+      }
+    }
+  }
+</section>
+
+@if (pwsDetailContext(); as detail) {
+  <div class="drawer-backdrop" (click)="closePwsDetailDrawer()">
+    <aside class="detail-drawer" role="dialog" aria-modal="true" aria-label="Procurement details" (click)="$event.stopPropagation()">
+      @if (selectedProductInfo(); as product) {
+        <header class="drawer-header">
+          <div>
+            @if (detail.type === 'supplier') {
+              <span class="eyebrow">Supplier details</span>
+              <h2>{{ detail.supplier.supplierName }}</h2>
+              <p>{{ detail.supplier.supplierCode || 'Supplier code unavailable' }}</p>
+            } @else {
+              <span class="eyebrow">Purchase transaction details</span>
+              <h2>{{ detail.purchase.purchaseNumber }}</h2>
+              <p>{{ detail.purchase.supplierName }}</p>
+            }
+            <small class="sub-note">{{ product.name }} · {{ product.brandName || 'Brand: Not assigned' }}</small>
+          </div>
+          <button type="button" class="close-btn" aria-label="Close procurement details" (click)="closePwsDetailDrawer()">×</button>
+          </header>
+        }
+
+      <div class="drawer-body">
+        @if (detail.type === 'supplier') {
+          <section class="drawer-section">
+            <h3>Supplier summary</h3>
+            <div class="kv-grid">
+              <div><span>Latest purchase</span><strong>{{ detail.supplier.latestPurchaseDate | date:'dd MMM yyyy' }}</strong></div>
+              <div><span>Latest purchase reference</span><strong>{{ detail.supplier.lastPurchaseReference || '—' }}</strong></div>
+              <div><span>Latest rate ({{ pwsPriceBasis() === 'INCL_TAX' ? 'Incl. Tax' : 'Excl. Tax' }})</span><strong>{{ (pwsPriceBasis() === 'INCL_TAX' ? detail.supplier.latestUnitRateInclTax : detail.supplier.latestUnitRateExclTax) | currency:'INR' }}</strong></div>
+              <div><span>Previous rate ({{ pwsPriceBasis() === 'INCL_TAX' ? 'Incl. Tax' : 'Excl. Tax' }})</span><strong>{{ (pwsPriceBasis() === 'INCL_TAX' ? detail.supplier.previousUnitRateInclTax : detail.supplier.previousUnitRateExclTax) | currency:'INR' }}</strong></div>
+              <div><span>Lowest historical rate</span><strong>{{ (pwsPriceBasis() === 'INCL_TAX' ? detail.supplier.lowestHistoricalRateInclTax : detail.supplier.lowestHistoricalRateExclTax) | currency:'INR' }}</strong></div>
+              <div><span>Highest historical rate</span><strong>{{ (pwsPriceBasis() === 'INCL_TAX' ? detail.supplier.highestHistoricalRateInclTax : detail.supplier.highestHistoricalRateExclTax) | currency:'INR' }}</strong></div>
+              <div><span>Weighted average</span><strong>{{ (pwsPriceBasis() === 'INCL_TAX' ? detail.supplier.weightedAverageRateInclTax : detail.supplier.weightedAverageRateExclTax) | currency:'INR' }}</strong></div>
+              <div><span>Transactions</span><strong>{{ detail.supplier.transactionCount }}</strong></div>
+              <div><span>Received quantity</span><strong>{{ detail.supplier.totalReceivedQuantity | number:'1.0-2' }}</strong></div>
+              <div><span>Returned quantity</span><strong>{{ detail.supplier.totalReturnedQuantity | number:'1.0-2' }}</strong></div>
+              <div><span>Net retained quantity</span><strong>{{ detail.supplier.totalNetQuantity | number:'1.0-2' }}</strong></div>
+            </div>
+          </section>
+        } @else {
+          <section class="drawer-section">
+            <h3>Transaction summary</h3>
+            <div class="kv-grid">
+              <div><span>Purchase date</span><strong>{{ detail.purchase.purchaseDate | date:'dd MMM yyyy' }}</strong></div>
+              <div><span>Purchase status</span><strong>{{ detail.purchase.purchaseStatus }}</strong></div>
+              <div><span>Supplier invoice</span><strong>{{ detail.purchase.supplierInvoiceNo || '—' }}</strong></div>
+              <div><span>Ordered quantity</span><strong>{{ detail.purchase.quantityOrdered | number:'1.0-2' }}</strong></div>
+              <div><span>Received quantity</span><strong>{{ detail.purchase.quantityReceived | number:'1.0-2' }}</strong></div>
+              <div><span>Returned quantity</span><strong>{{ detail.purchase.returnedQuantity | number:'1.0-2' }}</strong></div>
+              <div><span>Net retained quantity</span><strong>{{ detail.purchase.netReceivedQuantity | number:'1.0-2' }}</strong></div>
+              <div><span>Base unit rate</span><strong>{{ detail.purchase.baseUnitRate | currency:'INR' }}</strong></div>
+              <div><span>Discount amount</span><strong>{{ detail.purchase.discountAmount | currency:'INR' }}</strong></div>
+              <div><span>Discount-adjusted unit rate</span><strong>{{ detail.purchase.discountAdjustedUnitRate | currency:'INR' }}</strong></div>
+              <div><span>Tax percentage</span><strong>{{ detail.purchase.taxPercent | number:'1.0-2' }}%</strong></div>
+              <div><span>Tax amount</span><strong>{{ detail.purchase.taxAmount | currency:'INR' }}</strong></div>
+              <div><span>Tax-exclusive rate</span><strong>{{ detail.purchase.discountAdjustedUnitRate | currency:'INR' }}</strong></div>
+              <div><span>Tax-inclusive rate</span><strong>{{ detail.purchase.taxInclusiveUnitRate | currency:'INR' }}</strong></div>
+              <div><span>Purchase line total</span><strong>{{ detail.purchase.lineTotal | currency:'INR' }}</strong></div>
+            </div>
+          </section>
+        }
+
+        <footer class="drawer-actions">
+          <button type="button" class="secondary" (click)="closePwsDetailDrawer()">Close</button>
+        </footer>
+      </div>
+    </aside>
+  </div>
+}
+
+@if (drawerOpen() && selectedDetail(); as detail) {
+  <div class="drawer-backdrop" (click)="closeDrawer()">
+    <aside class="detail-drawer" role="dialog" aria-modal="true" aria-label="Product velocity details" (click)="$event.stopPropagation()">
+      <header class="drawer-header">
+        <div>
+          <span class="eyebrow">{{ detail.item.productCode }} · {{ detail.item.partNo }}</span>
+          <h2>{{ detail.item.productName }}</h2>
+          <p>{{ detail.item.categoryName }} · {{ detail.item.brandName || '—' }}</p>
+        </div>
+        <button type="button" class="close-btn" (click)="closeDrawer()" aria-label="Close">×</button>
+      </header>
+
+      <div class="drawer-body">
+        <section class="drawer-section">
+          <h3>Product information</h3>
+          <div class="kv-grid">
+            <div><span>Selling price</span><strong>{{ detail.item.sellingPrice | currency:'INR' }}</strong></div>
+            <div><span>Current stock</span><strong [class.neg-stock]="detail.item.availableStock < 0">{{ detail.item.availableStock | number:'1.0-2' }} {{ detail.item.unit }}</strong></div>
+            <div><span>Minimum stock</span><strong>{{ detail.item.minimumStock | number:'1.0-2' }} {{ detail.item.unit }}</strong></div>
+            <div><span>Classification</span><strong>{{ movementLabel(detail.item.movementType) }}</strong></div>
+            <div><span>Last received supplier</span><strong>{{ detail.item.preferredSupplierName || 'Not available' }}</strong></div>
+          </div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Sales performance ({{ detail.fromDate | date:'dd MMM' }} – {{ detail.toDate | date:'dd MMM yyyy' }})</h3>
+          <div class="kv-grid">
+            <div><span>Net units sold</span><strong>{{ detail.item.unitsSold | number:'1.0-2' }} {{ detail.item.unit }}</strong></div>
+            <div><span>Sales revenue</span><strong>{{ detail.item.salesRevenue | currency:'INR' }}</strong></div>
+            <div><span>Avg daily demand</span><strong>{{ detail.item.averageDailyDemand | number:'1.2-2' }} / day</strong></div>
+            <div><span>Previous period</span><strong>{{ detail.item.previousUnitsSold | number:'1.0-2' }} {{ detail.item.unit }}</strong></div>
+            <div><span>Demand direction</span><strong>{{ demandDirectionLabel(detail.item.demandDirection) }} @if (detail.item.demandGrowthPercent !== null) { ({{ detail.item.demandGrowthPercent > 0 ? '+' : '' }}{{ detail.item.demandGrowthPercent }}%) }</strong></div>
+            <div><span>Last sale date</span><strong>{{ detail.item.lastSaleDate ? (detail.item.lastSaleDate | date:'dd MMM yyyy') : 'No sales in period' }}</strong></div>
+          </div>
+
+          @if (detailLoading()) {
+            <p class="muted">Loading monthly trend…</p>
+          } @else if (detail.monthlyTrend.length) {
+            <div class="trend-bars">
+              @for (pt of detail.monthlyTrend; track pt.monthStart) {
+                <div class="trend-bar-row">
+                  <span>{{ pt.monthStart | date:'MMM yy' }}</span>
+                  <div class="bar-track"><div class="bar-fill" [style.width.%]="(pt.netUnitsSold / maxTrendUnits()) * 100"></div></div>
+                  <strong>{{ pt.netUnitsSold | number:'1.0-1' }}</strong>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="drawer-section">
+          <h3>Inventory movement (selected period)</h3>
+          <div class="kv-grid">
+            <div><span>Purchase receipts</span><strong>+{{ detail.item.purchaseReceipts | number:'1.0-2' }}</strong></div>
+            <div><span>Sales deductions</span><strong>-{{ detail.item.salesDeductions | number:'1.0-2' }}</strong></div>
+            <div><span>Sales returns</span><strong>+{{ detail.item.salesReturns | number:'1.0-2' }}</strong></div>
+            <div><span>Purchase returns</span><strong>-{{ detail.item.purchaseReturns | number:'1.0-2' }}</strong></div>
+            <div><span>Positive adjustments</span><strong>+{{ detail.item.positiveAdjustments | number:'1.0-2' }}</strong></div>
+            <div><span>Negative adjustments</span><strong>-{{ detail.item.negativeAdjustments | number:'1.0-2' }}</strong></div>
+          </div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Replenishment recommendation</h3>
+          <div class="kv-grid">
+            <div><span>Last received supplier</span><strong>{{ detail.item.preferredSupplierName || 'Not available' }}</strong></div>
+            <div><span>Supplier lead time</span><strong>{{ detail.item.supplierLeadTimeDays !== null ? (detail.item.supplierLeadTimeDays + ' days') : 'Not configured' }}</strong></div>
+            <div><span>Safety stock</span><strong>{{ detail.item.safetyStock | number:'1.0-2' }}</strong></div>
+            <div><span>Reorder point</span><strong>{{ detail.item.reorderPoint | number:'1.2-2' }}</strong></div>
+            <div><span>Confirmed incoming</span><strong>{{ detail.item.confirmedIncomingStock | number:'1.0-2' }}</strong></div>
+            <div><span>Suggested purchase qty</span><strong>{{ detail.item.suggestedPurchaseQuantity | number:'1.0-2' }} {{ detail.item.unit }}</strong></div>
+            <div><span>Days of stock cover</span><strong>{{ stockCoverDisplay(detail.item) }}</strong></div>
+            <div><span>Est. stock-out date</span><strong>{{ detail.item.estimatedStockOutDate ? (detail.item.estimatedStockOutDate | date:'dd MMM yyyy') : 'N/A' }}</strong></div>
+          </div>
+        </section>
+
+        <footer class="drawer-actions">
+          <button type="button" class="secondary" (click)="openProductMaster(detail.item)">Product Details</button>
+          <button type="button" class="secondary" (click)="openStockMovements(detail.item)">Stock Movements</button>
+          @if (canCreatePurchase()) {
+            <button type="button" class="primary" (click)="openPurchaseEntry(detail.item)">Purchase Entry</button>
+          }
+        </footer>
+      </div>
+    </aside>
+  </div>
+}
