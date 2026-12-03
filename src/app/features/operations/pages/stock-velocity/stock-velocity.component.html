@@ -754,7 +754,7 @@
             <div><span>Last received supplier</span><strong>{{ detail.item.preferredSupplierName || 'Not available' }}</strong></div>
             <div><span>Supplier lead time</span><strong>{{ detail.item.supplierLeadTimeDays !== null ? (detail.item.supplierLeadTimeDays + ' days') : 'Not configured' }}</strong></div>
             <div><span>Safety stock</span><strong>{{ detail.item.safetyStock | number:'1.0-2' }}</strong></div>
-            <div><span>Reorder point</span><strong>{{ detail.item.reorderPoint | number:'1.2-2' }}</strong></div>
+            <div><span>Reorder point</span><strong>{{ detail.item.reorderPoint !== null ? (detail.item.reorderPoint | number:'1.2-2') : 'Not configured' }}</strong></div>
             <div><span>Confirmed incoming</span><strong>{{ detail.item.confirmedIncomingStock | number:'1.0-2' }}</strong></div>
             <div><span>Suggested purchase qty</span><strong>{{ detail.item.suggestedPurchaseQuantity | number:'1.0-2' }} {{ detail.item.unit }}</strong></div>
             <div><span>Days of stock cover</span><strong>{{ stockCoverDisplay(detail.item) }}</strong></div>

@@ -57,7 +57,7 @@ export interface ProductVelocityItem {
   reorderRequired: boolean;
   supplierLeadTimeDays: number | null;
   safetyStock: number;
-  reorderPoint: number;
+  reorderPoint: number | null;
   confirmedIncomingStock: number;
   suggestedPurchaseQuantity: number;
   preferredSupplierUuid: string | null;

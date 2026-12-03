@@ -434,6 +434,7 @@ export class MasterPageComponent implements OnInit {
           { key: 'phone', label: 'Phone', sortable: true, sortKey: 'phone' },
           { key: 'gstin', label: 'GSTIN' },
           { key: 'outstandingBalance', label: 'Payable Balance (₹)' },
+          { key: 'leadTimeDays', label: 'Lead Time (Days)' },
           { key: 'active', label: 'Status', sortable: true, sortKey: 'active' }
         ],
         fields: [
@@ -477,6 +478,7 @@ export class MasterPageComponent implements OnInit {
           { key: 'gstRegistrationType', label: 'GST Registration Type', type: 'select', options: gstRegOptions },
           ...commonAddress,
           { key: 'paymentTermsDays', label: 'Payment Terms (Days)', type: 'number', min: 0, step: '1' },
+          { key: 'leadTimeDays', label: 'Supplier Lead Time (Days)', type: 'number', min: 0, step: '1', placeholder: 'Leave blank if not configured' },
           { key: 'creditLimit', label: 'Credit Limit (₹)', type: 'number', min: 0, step: '0.01' }
         ]
       }
