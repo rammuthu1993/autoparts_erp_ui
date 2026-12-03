@@ -291,6 +291,7 @@ export class MasterPageComponent implements OnInit {
           { key: 'minimumStock', label: 'Min. stock' }, { key: 'active', label: 'Status' }
         ],
         fields: [
+          { ...commonText('productCode', 'Product code', true), maxLength: 50, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$' },
           { ...commonText('partNo', 'Part number', true), maxLength: 100 },
           {
             ...commonText('name', 'Product name', true), maxLength: 200,

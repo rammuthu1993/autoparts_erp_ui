@@ -20,7 +20,8 @@
             <div class="nav-skeleton-row"></div>
           }
         </div>
-      } @else if (permissionStatus() === 'error') {
+      }
+      @if (permissionStatus() === 'error') {
         <div class="nav-state nav-error" role="alert">
           <strong>Navigation temporarily unavailable</strong>
           <p>We couldn't load your menu permissions. Please try again.</p>
@@ -28,58 +29,60 @@
             {{ retryingPermissions() ? 'Retrying…' : 'Retry loading menu' }}
           </button>
         </div>
-      } @else if (visibleNavigation().length === 0) {
+      }
+      @if (permissionStatus() !== 'loading' && permissionsLoaded() && visibleNavigation().length === 0) {
         <div class="nav-state nav-empty">
           <strong>No menu access available</strong>
           <p>Your account currently has no accessible modules. Contact your administrator.</p>
         </div>
-      } @else {
-      @for (group of visibleNavigation(); track group.label) {
-        <section class="nav-group">
-          @if (group.label === 'WORKSPACE') {
-            <div class="nav-group-label">{{ group.label }}</div>
-          } @else {
-            <button
-              type="button"
-              class="nav-group-label nav-group-toggle"
-              [attr.aria-expanded]="isGroupExpanded(group)"
-              (click)="toggleGroup(group.label)"
-            >
-              <span>{{ group.label }}</span>
-              <span class="nav-group-chevron" [class.collapsed]="!isGroupExpanded(group)">
-                <app-icon name="chevron-down" [size]="12" />
-              </span>
-            </button>
-          }
-          @if (isGroupExpanded(group)) {
-            @for (item of group.items; track item.label) {
-              @if (item.implemented && item.route) {
-                <a
-                  class="nav-item"
-                  [routerLink]="item.route"
-                  routerLinkActive="active"
-                  [routerLinkActiveOptions]="{ exact: true }"
-                  (click)="closeMobileSidebar()"
-                >
-                  <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
-                  <span class="nav-label">{{ item.label }}</span>
-                  @if (item.badge) {
-                    <span class="nav-badge">{{ item.badge }}</span>
-                  }
-                </a>
-              } @else {
-                <span class="nav-item nav-item-disabled" aria-disabled="true">
-                  <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
-                  <span class="nav-label">{{ item.label }}</span>
-                  @if (item.badge) {
-                    <span class="nav-badge">{{ item.badge }}</span>
-                  }
+      }
+      @if (permissionStatus() !== 'loading' && visibleNavigation().length > 0) {
+        @for (group of visibleNavigation(); track group.label) {
+          <section class="nav-group">
+            @if (group.label === 'WORKSPACE') {
+              <div class="nav-group-label">{{ group.label }}</div>
+            } @else {
+              <button
+                type="button"
+                class="nav-group-label nav-group-toggle"
+                [attr.aria-expanded]="isGroupExpanded(group)"
+                (click)="toggleGroup(group.label)"
+              >
+                <span>{{ group.label }}</span>
+                <span class="nav-group-chevron" [class.collapsed]="!isGroupExpanded(group)">
+                  <app-icon name="chevron-down" [size]="12" />
                 </span>
+              </button>
+            }
+            @if (isGroupExpanded(group)) {
+              @for (item of group.items; track item.label) {
+                @if (item.implemented && item.route) {
+                  <a
+                    class="nav-item"
+                    [routerLink]="item.route"
+                    routerLinkActive="active"
+                    [routerLinkActiveOptions]="{ exact: true }"
+                    (click)="closeMobileSidebar()"
+                  >
+                    <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
+                    <span class="nav-label">{{ item.label }}</span>
+                    @if (item.badge) {
+                      <span class="nav-badge">{{ item.badge }}</span>
+                    }
+                  </a>
+                } @else {
+                  <span class="nav-item nav-item-disabled" aria-disabled="true">
+                    <span class="nav-icon"><app-icon [name]="item.icon" [size]="18" /></span>
+                    <span class="nav-label">{{ item.label }}</span>
+                    @if (item.badge) {
+                      <span class="nav-badge">{{ item.badge }}</span>
+                    }
+                  </span>
+                }
               }
             }
-          }
-        </section>
-      }
+          </section>
+        }
       }
     </nav>
 

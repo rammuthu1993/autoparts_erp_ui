@@ -115,6 +115,110 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     expect(authState.permissionsLoaded()).toBe(false);
   });
 
+  it('accepts a successful empty permissions response as loaded with no access', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_CASHIER']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const permissionsPromise = firstValueFrom(permissionService.loadCurrentPermissions(true));
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`).flush({
+      userUuid: 'u-1',
+      username: 'alice',
+      roles: ['CASHIER'],
+      permissions: []
+    });
+
+    expect(await permissionsPromise).toEqual([]);
+    expect(authState.permissionStatus()).toBe('loaded');
+    expect(authState.permissionsLoaded()).toBe(true);
+    expect(authState.permissions()).toEqual([]);
+  });
+
+  it('rejects invalid permission response structures instead of treating them as empty', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_ADMIN']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const failedPromise = firstValueFrom(permissionService.loadCurrentPermissions(true)).catch(error => error);
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`).flush({
+      userUuid: 'u-1',
+      username: 'alice',
+      roles: ['ADMIN'],
+      permissions: 'SALES.VIEW'
+    });
+
+    expect((await failedPromise).message).toBe('Invalid permissions API response');
+    expect(authState.permissionStatus()).toBe('error');
+    expect(authState.permissionsLoaded()).toBe(false);
+  });
+
+  it('deduplicates concurrent permission requests', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_ADMIN']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const first = firstValueFrom(permissionService.loadCurrentPermissions(true));
+    const second = firstValueFrom(permissionService.loadCurrentPermissions(true));
+    const request = httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`);
+    request.flush({ userUuid: 'u-1', username: 'alice', roles: ['ADMIN'], permissions: ['SALES.VIEW'] });
+
+    expect(await first).toEqual(['SALES.VIEW']);
+    expect(await second).toEqual(['SALES.VIEW']);
+  });
+
+  it('marks network failures and backend 500 responses as permission errors', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_ADMIN']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const networkPromise = firstValueFrom(permissionService.loadCurrentPermissions(true)).catch(error => error);
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`)
+      .error(new ProgressEvent('error'));
+    expect((await networkPromise).status).toBe(0);
+    expect(authState.permissionStatus()).toBe('error');
+
+    const serverPromise = firstValueFrom(permissionService.loadCurrentPermissions(true)).catch(error => error);
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`)
+      .flush({ message: 'Unexpected failure' }, { status: 500, statusText: 'Internal Server Error' });
+    expect((await serverPromise).status).toBe(500);
+    expect(authState.permissionStatus()).toBe('error');
+  });
+
+  it('preserves previously loaded permissions after a transient forced reload failure', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_ADMIN']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const initialPromise = firstValueFrom(permissionService.loadCurrentPermissions(true));
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`)
+      .flush({ userUuid: 'u-1', username: 'alice', roles: ['ADMIN'], permissions: ['SALES.VIEW'] });
+    await initialPromise;
+
+    const reloadPromise = firstValueFrom(permissionService.loadCurrentPermissions(true)).catch(error => error);
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`)
+      .flush({ message: 'Temporary failure' }, { status: 503, statusText: 'Service Unavailable' });
+    expect((await reloadPromise).status).toBe(503);
+
+    expect(authState.permissionsLoaded()).toBe(true);
+    expect(authState.permissions()).toEqual(['SALES.VIEW']);
+    expect(authState.permissionStatus()).toBe('error');
+  });
+
   it('forced retry restores permissions after a transient permission outage', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_ADMIN']),
@@ -201,6 +305,67 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     const err = await reqPromise;
     expect(err.status).toBe(403);
     expect(authState.isAuthenticated()).toBe(true);
+  });
+
+  it('keeps auth and loaded permissions intact when the default GST API returns 400', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_ADMIN']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+    authState.setPermissions(['TAX_RATES.VIEW', 'SALES.VIEW']);
+
+    const requestPromise = firstValueFrom(
+      http.get(`${API_BASE_URL}/api/v1/tax-rates/default-product-gst`)
+    ).catch(error => error);
+    const request = httpMock.expectOne(`${API_BASE_URL}/api/v1/tax-rates/default-product-gst`);
+    request.flush({ message: 'Invalid GST configuration' }, { status: 400, statusText: 'Bad Request' });
+
+    expect((await requestPromise).status).toBe(400);
+    httpMock.expectNone(AUTH_API.refresh);
+    expect(authState.isAuthenticated()).toBe(true);
+    expect(authState.permissionsLoaded()).toBe(true);
+    expect(authState.permissionStatus()).toBe('loaded');
+    expect(authState.permissions()).toEqual(['TAX_RATES.VIEW', 'SALES.VIEW']);
+  });
+
+  it('keeps a genuine permissions 403 as an error instead of empty permissions or logout', async () => {
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_CASHIER']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const requestPromise = firstValueFrom(permissionService.loadCurrentPermissions(true)).catch(error => error);
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`)
+      .flush({ message: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+
+    expect((await requestPromise).status).toBe(403);
+    httpMock.expectNone(AUTH_API.refresh);
+    expect(authState.isAuthenticated()).toBe(true);
+    expect(authState.permissionsLoaded()).toBe(false);
+    expect(authState.permissionStatus()).toBe('error');
+  });
+
+  it('clears the session when a genuine 401 cannot be refreshed', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    authState.setSession({
+      accessToken: makeJwt(['ROLE_ADMIN']),
+      refreshToken: null,
+      username: 'alice',
+      expiresInSeconds: 900
+    });
+
+    const requestPromise = firstValueFrom(http.get(`${API_BASE_URL}/api/v1/products/paged`)).catch(error => error);
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/products/paged`)
+      .flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne(AUTH_API.refresh)
+      .flush({ message: 'Invalid refresh token' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect((await requestPromise).status).toBe(401);
+    expect(authState.isAuthenticated()).toBe(false);
   });
 
   it('authGuard preserves deep-link returnUrl and guestGuard restores it', () => {

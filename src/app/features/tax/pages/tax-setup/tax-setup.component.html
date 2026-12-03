@@ -15,6 +15,31 @@
     </div>
   </header>
 
+  <section class="panel" style="margin-bottom: 16px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+    <div>
+      <strong>Default GST Rate for New Products</strong>
+      <p class="muted" style="margin: 2px 0 0; font-size: 13px;">Applied automatically when creating new products. Changing this does not modify existing products.</p>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <select aria-label="Default GST Rate for New Products"
+        [ngModel]="defaultProductGstUuid()"
+        (ngModelChange)="defaultProductGstUuid.set($event)">
+        @for (r of currentRates(); track r.uuid) {
+          <option [value]="r.uuid">{{ r.taxName }} ({{ r.gstRate }}%)</option>
+        }
+      </select>
+      @if (canCreateRate()) {
+        <button class="primary" type="button" [disabled]="defaultProductGstSaving() || !defaultProductGstUuid()"
+          (click)="saveDefaultProductGst(defaultProductGstUuid())">
+          {{ defaultProductGstSaving() ? 'Saving…' : 'Save default' }}
+        </button>
+      }
+    </div>
+  </section>
+  @if (defaultProductGstError()) {
+    <div class="error-banner" role="alert">{{ defaultProductGstError() }}</div>
+  }
+
   <div class="summary-grid">
     <article class="summary-card">
       <span>Active GST slabs</span>

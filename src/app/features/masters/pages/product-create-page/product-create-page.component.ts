@@ -36,6 +36,7 @@ export class ProductCreatePageComponent implements OnInit {
   readonly taxRates = signal<Option[]>([]);
   readonly saving = signal(false);
   readonly loadError = signal('');
+  readonly gstConfigurationError = signal('');
   readonly submitError = signal('');
   readonly rowErrors = signal<Map<FormGroup, string>>(new Map());
   readonly optionValue = (option: Option): string | number => option.id;
@@ -62,20 +63,40 @@ export class ProductCreatePageComponent implements OnInit {
       .subscribe({ next: items => {
         const options = (items ?? []).map(x => ({ id: x.uuid, name: `${x.taxName} (${Number(x.gstRate).toFixed(2)}%)` }));
         this.taxRates.set(options);
-        const defaultRate = options.find(x => x.name.includes('18.00%'));
-        if (defaultRate) {
-          this.defaultTaxRateUuid = String(defaultRate.id);
-          this.rows().forEach(row => {
-            if (!row.get('taxRateUuid')?.value) {
-              row.get('taxRateUuid')?.setValue(this.defaultTaxRateUuid, { emitEvent: false });
+        this.http.get<{ uuid: string }>(`${API_BASE_URL}/api/v1/tax-rates/default-product-gst`)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: def => {
+              const defaultRate = options.find(option => String(option.id) === def?.uuid);
+              if (!defaultRate) {
+                this.gstConfigurationError.set('The configured default GST rate is unavailable. Select a current rate or contact an administrator.');
+                return;
+              }
+              this.gstConfigurationError.set('');
+              this.applyDefaultTaxRate(String(defaultRate.id));
+            },
+            error: err => {
+              this.gstConfigurationError.set(
+                err?.error?.message || 'Unable to load the default GST configuration. The rest of product setup is still available.'
+              );
             }
           });
-        }
       }, error: () => this.loadError.set('Unable to load GST rates.') });
+  }
+
+  private applyDefaultTaxRate(taxRateUuid: string): void {
+    this.defaultTaxRateUuid = taxRateUuid;
+    this.rows().forEach(row => {
+      const ctrl = row.get('taxRateUuid');
+      if (ctrl && !ctrl.dirty && !ctrl.value) {
+        ctrl.setValue(taxRateUuid, { emitEvent: false });
+      }
+    });
   }
 
   private createRow(): FormGroup {
     const row = this.fb.group({
+      productCode: ['', [Validators.required, Validators.maxLength(50), Validators.pattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')]],
       partNo: ['', [Validators.required, Validators.maxLength(100)]],
       name: ['', [Validators.required, Validators.maxLength(200), Validators.pattern('^[a-zA-Z0-9 .,\\*#@&()]+$')]],
       description: ['', Validators.maxLength(1000)],
@@ -192,6 +213,25 @@ export class ProductCreatePageComponent implements OnInit {
     const invalid = enteredRows.filter(row => row.invalid);
     if (invalid.length) {
       const message = `Please correct the highlighted fields in ${invalid.length} product row(s).`;
+      this.submitError.set(message);
+      this.toast.error(message);
+      return;
+    }
+
+    // Check for duplicate product codes within the unsaved batch before API submission.
+    const seenCodes = new Map<string, FormGroup>();
+    const dupErrors = new Map<FormGroup, string>();
+    for (const row of enteredRows) {
+      const code = String(row.get('productCode')?.value ?? '').trim().toUpperCase();
+      if (code && seenCodes.has(code)) {
+        dupErrors.set(row, `Duplicate product code "${code}" in this batch.`);
+      } else if (code) {
+        seenCodes.set(code, row);
+      }
+    }
+    if (dupErrors.size > 0) {
+      this.rowErrors.set(dupErrors);
+      const message = 'Duplicate product codes found in the batch. Each product must have a unique code.';
       this.submitError.set(message);
       this.toast.error(message);
       return;

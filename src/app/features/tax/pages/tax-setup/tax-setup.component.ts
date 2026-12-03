@@ -240,6 +240,20 @@ export class TaxSetupComponent {
     return Math.abs(gst - (cgst + sgst)) > 0.001 || Math.abs(gst - igst) > 0.001;
   });
 
+  readonly defaultProductGstUuid = signal<string>('');
+  readonly defaultProductGstError = signal('');
+  readonly defaultProductGstSaving = signal(false);
+  readonly bulkTargetScope = signal<'ALL_ACTIVE' | 'BY_CURRENT_RATE' | 'UNMAPPED'>('ALL_ACTIVE');
+  readonly bulkSourceTaxRateUuid = signal<string>('');
+  readonly bulkPreview = signal<{
+    affectedCount: number;
+    excludedCount: number;
+    newTaxRateName: string;
+    currentDistribution: Record<string, number>;
+    affectedProductUuids: string[];
+  } | null>(null);
+  readonly bulkPreviewLoading = signal(false);
+
   constructor() {
     this.rateSearch$.pipe(
       debounceTime(300),
@@ -265,6 +279,95 @@ export class TaxSetupComponent {
     this.loadRates();
     this.loadCurrentRates();
     this.loadCategoriesAndBrands();
+    this.loadDefaultProductGst();
+  }
+
+  loadDefaultProductGst(): void {
+    this.http.get<TaxRate>(`${API_BASE_URL}/api/v1/tax-rates/default-product-gst`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: rate => {
+          if (rate?.uuid) {
+            this.defaultProductGstUuid.set(rate.uuid);
+            this.defaultProductGstError.set('');
+          } else {
+            this.defaultProductGstError.set('The default GST response did not contain a tax-rate UUID.');
+          }
+        },
+        error: err => {
+          this.defaultProductGstError.set(
+            err?.error?.message || 'Unable to load the default GST configuration. You can still select and save a current rate.'
+          );
+        }
+      });
+  }
+
+  saveDefaultProductGst(taxRateUuid: string): void {
+    if (!taxRateUuid || this.defaultProductGstSaving()) return;
+    this.defaultProductGstError.set('');
+    this.defaultProductGstSaving.set(true);
+    this.http.put<TaxRate>(`${API_BASE_URL}/api/v1/tax-rates/default-product-gst`, { taxRateUuid })
+      .pipe(finalize(() => this.defaultProductGstSaving.set(false)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: rate => {
+          this.defaultProductGstUuid.set(rate.uuid);
+          this.defaultProductGstError.set('');
+          this.toast.success(`Default GST rate for new products set to ${rate.taxName} (${rate.gstRate}%).`);
+        },
+        error: err => {
+          this.defaultProductGstError.set(err?.error?.message || 'Unable to update the default GST configuration.');
+          this.toast.error(err?.error?.message || 'Unable to update default GST rate.');
+        }
+      });
+  }
+
+  previewBulkGst(newTaxRateUuid: string, effectiveFrom: string): void {
+    if (!newTaxRateUuid) {
+      this.toast.warning('Select a target GST rate first.');
+      return;
+    }
+    this.bulkPreviewLoading.set(true);
+    this.http.post<{
+      affectedCount: number;
+      excludedCount: number;
+      newTaxRateName: string;
+      currentDistribution: Record<string, number>;
+      affectedProductUuids: string[];
+    }>(`${API_BASE_URL}/api/v1/product-tax-mappings/bulk-assign/preview`, {
+      targetScope: this.bulkTargetScope(),
+      sourceTaxRateUuid: this.bulkTargetScope() === 'BY_CURRENT_RATE' ? (this.bulkSourceTaxRateUuid() || null) : null,
+      newTaxRateUuid,
+      effectiveFrom: effectiveFrom || null
+    }).pipe(finalize(() => this.bulkPreviewLoading.set(false)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: preview => this.bulkPreview.set(preview),
+        error: err => this.toast.error(err?.error?.message || 'Unable to preview bulk GST update.')
+      });
+  }
+
+  confirmAndExecuteBulkGst(newTaxRateUuid: string, effectiveFrom: string): void {
+    const preview = this.bulkPreview();
+    if (!preview || preview.affectedCount === 0) {
+      this.toast.warning('No products matched for bulk GST update.');
+      return;
+    }
+    if (!window.confirm(`Apply ${preview.newTaxRateName} to ${preview.affectedCount} active product(s)? Historical tax mappings and issued invoices will remain unchanged.`)) {
+      return;
+    }
+    const batch = preview.affectedProductUuids.slice(0, 200);
+    this.http.post(`${API_BASE_URL}/api/v1/product-tax-mappings/bulk-assign`, {
+      productUuids: batch,
+      taxRateUuid: newTaxRateUuid,
+      effectiveFrom
+    }).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.toast.success(`Updated GST mapping for ${batch.length} product(s).`);
+          this.bulkPreview.set(null);
+          this.loadSummary();
+        },
+        error: err => this.toast.error(err?.error?.message || 'Bulk GST update failed.')
+      });
   }
 
   private today(): string {

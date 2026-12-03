@@ -48,6 +48,7 @@ export class MainLayoutComponent {
   readonly retryingPermissions = signal(false);
   readonly permissionStatus = this.authState.permissionStatus;
   readonly permissionError = this.authState.permissionError;
+  readonly permissionsLoaded = this.authState.permissionsLoaded;
   readonly currentUrl = signal(this.router.url);
   readonly collapsedGroups = signal<Record<string, boolean>>({});
 
@@ -117,14 +118,13 @@ export class MainLayoutComponent {
   ];
 
   readonly visibleNavigation = computed(() =>
-    this.authState.permissionStatus() === 'loaded'
-      ?
-    this.navigation
-      .map(group => ({
-        ...group,
-        items: group.items.filter(item => !item.permission || this.authState.hasPermission(item.permission))
-      }))
-      .filter(group => group.items.length > 0)
+    this.authState.permissionsLoaded()
+      ? this.navigation
+          .map(group => ({
+            ...group,
+            items: group.items.filter(item => !item.permission || this.authState.hasPermission(item.permission))
+          }))
+          .filter(group => group.items.length > 0)
       : []
   );
 

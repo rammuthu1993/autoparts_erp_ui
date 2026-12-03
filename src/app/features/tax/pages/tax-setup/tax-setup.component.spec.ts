@@ -60,6 +60,13 @@ describe('TaxSetupComponent', () => {
     httpMock.expectOne(`${API_BASE_URL}/api/v1/tax-rates/current`).flush([]);
     httpMock.expectOne(`${API_BASE_URL}/api/v1/product-categories`).flush([]);
     httpMock.expectOne(`${API_BASE_URL}/api/v1/product-brands`).flush([]);
+    const defaultGstRequest = httpMock.expectOne(`${API_BASE_URL}/api/v1/tax-rates/default-product-gst`);
+    expect(defaultGstRequest.request.method).toBe('GET');
+    expect(defaultGstRequest.request.body).toBeNull();
+    defaultGstRequest.flush({
+      uuid: 'r-0', taxName: 'GST 0%', gstRate: 0, cgstRate: 0, sgstRate: 0, igstRate: 0,
+      effectiveFrom: '2026-04-01', effectiveTo: null, active: true
+    });
   };
 
   it('loads summary and paginated rates and submits atomic supersede request', () => {
@@ -150,5 +157,21 @@ describe('TaxSetupComponent', () => {
     expect(component.canCreateRate()).toBe(false);
     expect(component.canUpdateRate()).toBe(false);
     expect(component.canManageMapping()).toBe(false);
+  });
+
+  it('updates the default GST using PUT with only the tax-rate UUID', () => {
+    const fixture = setup('ADMIN');
+    const component = fixture.componentInstance;
+    flushInitialLoads();
+
+    component.saveDefaultProductGst('a1000000-0000-4000-8000-000000000001');
+
+    const request = httpMock.expectOne(`${API_BASE_URL}/api/v1/tax-rates/default-product-gst`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ taxRateUuid: 'a1000000-0000-4000-8000-000000000001' });
+    request.flush({ uuid: 'a1000000-0000-4000-8000-000000000001', taxName: 'GST 0%', gstRate: 0 });
+
+    expect(component.defaultProductGstUuid()).toBe('a1000000-0000-4000-8000-000000000001');
+    expect(component.defaultProductGstError()).toBe('');
   });
 });
