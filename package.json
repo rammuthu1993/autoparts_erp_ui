@@ -8,7 +8,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "electron:dev": "concurrently \"ng serve\" \"wait-on http://localhost:4200 && electron .\"",
+    "electron:dev": "concurrently --kill-others \"ng serve --port 4300\" \"wait-on http://localhost:4300 && electron .\"",
     "electron:build": "ng build --configuration production",
     "electron:dist": "npm run electron:build && electron-builder --win"
   },

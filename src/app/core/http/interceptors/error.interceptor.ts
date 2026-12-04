@@ -1,6 +1,5 @@
 import { inject } from '@angular/core';
 import { HttpContext, HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../../auth/services/auth.service';
 import { AuthStateService } from '../../auth/services/auth-state.service';
@@ -37,7 +36,6 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
   const authService = inject(AuthService);
   const authState = inject(AuthStateService);
   const toast = inject(ToastService);
-  const router = inject(Router);
 
   const isExcludedAuthRequest = EXCLUDED_REFRESH_PATHS.some(path => request.url.includes(path));
   const skipAuthHandling = request.context.get(SKIP_AUTH_ERROR_HANDLING);
@@ -76,12 +74,7 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
             if (refreshError?.status === 401 || refreshError?.status === 403) {
               authState.clearSession();
               toast.error('Your session has expired. Please sign in again.', 'Session expired');
-              const currentUrl = router.url;
-              if (!currentUrl.startsWith('/auth/login')) {
-                void router.navigate(['/auth/login'], {
-                  queryParams: currentUrl && currentUrl !== '/' ? { returnUrl: currentUrl } : undefined
-                });
-              }
+              authService.redirectToLogin();
             } else {
               toast.error(errorMessage(refreshError), 'Request failed');
             }
@@ -93,12 +86,7 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
       if (error.status === 401 && !isExcludedAuthRequest) {
         authState.clearSession();
         toast.error('Your session has expired. Please sign in again.', 'Session expired');
-        const currentUrl = router.url;
-        if (!currentUrl.startsWith('/auth/login')) {
-          void router.navigate(['/auth/login'], {
-            queryParams: currentUrl && currentUrl !== '/' ? { returnUrl: currentUrl } : undefined
-          });
-        }
+        authService.redirectToLogin();
       } else if (!isExcludedAuthRequest) {
         toast.error(errorMessage(error), 'Request failed');
       }

@@ -545,6 +545,13 @@ tbody tr:hover {
   font-size: 12px;
 }
 
+.detail-lines .action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .detail-lines strong,
 .detail-total strong {
   color: var(--erp-text-primary);
@@ -554,6 +561,7 @@ tbody tr:hover {
   display: flex;
   justify-content: space-between;
   margin-top: 14px;
+  margin-bottom: 8px;
   padding: 12px 14px;
   border-radius: var(--erp-radius-sm);
   background: var(--erp-surface-subtle);
