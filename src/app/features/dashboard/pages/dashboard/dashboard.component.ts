@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { DashboardService } from '../../services/dashboard.service';
+import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import {
   DashboardSummary, DashboardTrendGroup, DashboardTrends,
   InventoryStock
@@ -20,6 +21,15 @@ type TrendMetric = 'salesRevenue' | 'collections' | 'purchaseValue' | 'expenses'
 })
 export class DashboardComponent {
   private readonly dashboardService = inject(DashboardService);
+  private readonly authState = inject(AuthStateService);
+  readonly canViewDashboard = computed(() => this.authState.hasPermission('DASHBOARD.VIEW'));
+  readonly canViewSales = computed(() => this.authState.hasPermission('SALES.VIEW'));
+  readonly canViewPurchases = computed(() => this.authState.hasPermission('PURCHASES.VIEW'));
+  readonly canViewExpenses = computed(() => this.authState.hasPermission('EXPENSES.VIEW'));
+  readonly canViewInventory = computed(() => this.authState.hasPermission('INVENTORY.VIEW'));
+  readonly canViewFunds = computed(() => this.authState.hasPermission('CASH_REGISTER.VIEW'));
+  readonly canViewTrends = computed(() => this.authState.hasPermission('REPORTS.VIEW'));
+
   private requestSequence = 0;
   private trendSequence = 0;
   private lowStockSequence = 0;
@@ -154,7 +164,7 @@ export class DashboardComponent {
     return max > 0 ? (Number(point?.purchaseValue ?? 0) / max) * 100 : 0;
   }
 
-  constructor() { this.loadDashboard(); }
+  constructor() { if (this.canViewDashboard()) this.loadDashboard(); }
 
   onFromDateChange(event: Event): void { this.fromDate.set((event.target as HTMLInputElement).value); this.activePreset.set('CUSTOM'); }
   onToDateChange(event: Event): void { this.toDate.set((event.target as HTMLInputElement).value); this.activePreset.set('CUSTOM'); }
@@ -185,6 +195,7 @@ export class DashboardComponent {
   setTrendMetric(metric: TrendMetric): void { this.trendMetric.set(metric); }
 
   loadDashboard(): void {
+    if (!this.canViewDashboard()) return;
     const from = this.fromDate();
     const to = this.toDate();
     if (!from || !to || from > to) {
@@ -204,12 +215,12 @@ export class DashboardComponent {
       error: error => {
         if (sequence !== this.requestSequence) return;
         this.loading.set(false);
-        this.errorMessage.set(error?.error?.message ?? 'Dashboard summary could not be loaded. Check backend connection and permissions.');
+        if (error?.status !== 403) this.errorMessage.set(error?.error?.message ?? 'Dashboard summary could not be loaded. Check backend connection.');
       }
     });
-    this.loadComparison(from, to, sequence);
-    this.loadTrends();
-    this.loadLowStock();
+    if (this.compareEnabled()) this.loadComparison(from, to, sequence);
+    if (this.canViewTrends()) this.loadTrends(); else { this.trends.set(null); this.trendsError.set(null); this.trendsLoading.set(false); }
+    if (this.canViewInventory()) this.loadLowStock(); else { this.lowStockItems.set([]); this.lowStockTotal.set(0); this.lowStockError.set(null); this.lowStockLoading.set(false); }
   }
 
   private loadComparison(from: string, to: string, sequence: number): void {
@@ -226,6 +237,7 @@ export class DashboardComponent {
   }
 
   private loadTrends(): void {
+    if (!this.canViewTrends()) return;
     const sequence = ++this.trendSequence;
     this.trendsLoading.set(true);
     this.trendsError.set(null);
@@ -238,12 +250,13 @@ export class DashboardComponent {
       error: error => {
         if (sequence !== this.trendSequence) return;
         this.trendsLoading.set(false);
-        this.trendsError.set(error?.error?.message ?? 'Business trends are temporarily unavailable.');
+        if (error?.status !== 403) this.trendsError.set(error?.error?.message ?? 'Business trends are temporarily unavailable.');
       }
     });
   }
 
   private loadLowStock(): void {
+    if (!this.canViewInventory()) return;
     const sequence = ++this.lowStockSequence;
     this.lowStockLoading.set(true);
     this.lowStockError.set(null);
@@ -257,7 +270,7 @@ export class DashboardComponent {
       error: error => {
         if (sequence !== this.lowStockSequence) return;
         this.lowStockLoading.set(false);
-        this.lowStockError.set(error?.error?.message ?? 'Low-stock information is temporarily unavailable.');
+        if (error?.status !== 403) this.lowStockError.set(error?.error?.message ?? 'Low-stock information is temporarily unavailable.');
       }
     });
   }

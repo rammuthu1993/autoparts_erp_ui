@@ -2,7 +2,6 @@ import { Injectable, computed, signal } from '@angular/core';
 
 interface AuthSession {
   accessToken: string;
-  refreshToken?: string | null;
   username: string;
   roles: string[];
   permissions: string[];
@@ -31,7 +30,6 @@ export class AuthStateService {
 
   setSession(response: {
     accessToken: string;
-    refreshToken?: string | null;
     username: string;
     expiresInSeconds: number;
   }): void {
@@ -39,11 +37,29 @@ export class AuthStateService {
     this.permissionErrorState.set(null);
     this.sessionState.set({
       accessToken: response.accessToken,
-      refreshToken: response.refreshToken ?? null,
       username: response.username,
       roles: this.extractRoles(response.accessToken),
       permissions: [],
       permissionsLoaded: false,
+      expiresAt: Date.now() + response.expiresInSeconds * 1000
+    });
+  }
+
+  refreshSession(response: {
+    accessToken: string;
+    username: string;
+    expiresInSeconds: number;
+  }): void {
+    const current = this.sessionState();
+    if (!current || current.username !== response.username) {
+      this.setSession(response);
+      return;
+    }
+
+    this.sessionState.set({
+      ...current,
+      accessToken: response.accessToken,
+      roles: this.extractRoles(response.accessToken),
       expiresAt: Date.now() + response.expiresInSeconds * 1000
     });
   }
@@ -67,7 +83,6 @@ export class AuthStateService {
   }
 
   getAccessToken(): string | null { return this.sessionState()?.accessToken ?? null; }
-  getRefreshToken(): string | null { return this.sessionState()?.refreshToken ?? null; }
 
   hasRole(role: string): boolean {
     const normalized = role.startsWith('ROLE_') ? role : `ROLE_${role}`;

@@ -49,6 +49,13 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
         return throwError(() => error);
       }
 
+      // A 403 is an expected authorization outcome for role-based UI. Never
+      // turn it into a global toast; feature components decide whether to hide
+      // the protected section. Backend authorization remains authoritative.
+      if (error.status === 403) {
+        return throwError(() => error);
+      }
+
       if (error.status === 401 && !isExcludedAuthRequest && !alreadyRetried) {
         return authService.refresh().pipe(
           switchMap(refreshed => {
@@ -93,7 +100,7 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
           });
         }
       } else if (!isExcludedAuthRequest) {
-        toast.error(errorMessage(error), error.status === 403 ? 'Access denied' : 'Request failed');
+        toast.error(errorMessage(error), 'Request failed');
       }
       return throwError(() => error);
     })

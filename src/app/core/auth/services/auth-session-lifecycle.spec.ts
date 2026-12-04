@@ -59,9 +59,9 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     const refreshReq = httpMock.expectOne(AUTH_API.refresh);
     expect(refreshReq.request.method).toBe('POST');
     expect(refreshReq.request.withCredentials).toBe(true);
+    expect(refreshReq.request.body).toEqual({});
     refreshReq.flush({
       accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
       tokenType: 'Bearer',
       expiresInSeconds: 900,
       refreshExpiresInSeconds: 604800,
@@ -81,7 +81,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('restores valid in-memory access token on startup without calling refresh', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_MANAGER']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -100,7 +99,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('marks permission loading as error without clearing an authenticated session', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_MANAGER']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -118,7 +116,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('accepts a successful empty permissions response as loaded with no access', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_CASHIER']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -140,7 +137,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('rejects invalid permission response structures instead of treating them as empty', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -161,7 +157,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('deduplicates concurrent permission requests', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -178,7 +173,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('marks network failures and backend 500 responses as permission errors', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -199,7 +193,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('preserves previously loaded permissions after a transient forced reload failure', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -222,7 +215,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('forced retry restores permissions after a transient permission outage', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -259,7 +251,7 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('deduplicates concurrent 401 responses into a single refresh request and retries both once', async () => {
     const oldToken = makeJwt(['ROLE_ADMIN']);
     const newToken = makeJwt(['ROLE_ADMIN']) + '2';
-    authState.setSession({ accessToken: oldToken, refreshToken: null, username: 'alice', expiresInSeconds: 900 });
+    authState.setSession({ accessToken: oldToken, username: 'alice', expiresInSeconds: 900 });
 
     const p1 = firstValueFrom(http.post<{ ok: boolean }>(`${API_BASE_URL}/api/v1/sales`, { note: 'a' }, { headers: { 'X-Custom': 'v1' } }));
     const p2 = firstValueFrom(http.get<{ ok: boolean }>(`${API_BASE_URL}/api/v1/products/paged`));
@@ -271,9 +263,10 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
 
     // Only ONE refresh request should be sent for both simultaneous 401s
     const refreshReq = httpMock.expectOne(AUTH_API.refresh);
+    expect(refreshReq.request.body).toEqual({});
+    expect(refreshReq.request.withCredentials).toBe(true);
     refreshReq.flush({
       accessToken: newToken,
-      refreshToken: null,
       tokenType: 'Bearer',
       expiresInSeconds: 900,
       refreshExpiresInSeconds: 604800,
@@ -295,7 +288,7 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   });
 
   it('does not refresh on 403 Forbidden', async () => {
-    authState.setSession({ accessToken: makeJwt(['ROLE_CASHIER']), refreshToken: null, username: 'bob', expiresInSeconds: 900 });
+    authState.setSession({ accessToken: makeJwt(['ROLE_CASHIER']), username: 'bob', expiresInSeconds: 900 });
 
     const reqPromise = firstValueFrom(http.get(`${API_BASE_URL}/api/v1/admin/users`)).catch(err => err);
     const req = httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users`);
@@ -310,7 +303,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('keeps auth and loaded permissions intact when the default GST API returns 400', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -333,7 +325,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('keeps a genuine permissions 403 as an error instead of empty permissions or logout', async () => {
     authState.setSession({
       accessToken: makeJwt(['ROLE_CASHIER']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -353,7 +344,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     authState.setSession({
       accessToken: makeJwt(['ROLE_ADMIN']),
-      refreshToken: null,
       username: 'alice',
       expiresInSeconds: 900
     });
@@ -378,18 +368,19 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
       queryParams: { returnUrl: '/operations/sales/billing?edit=inv-125' }
     });
 
-    authState.setSession({ accessToken: makeJwt(['ROLE_ADMIN']), refreshToken: null, username: 'alice', expiresInSeconds: 900 });
+    authState.setSession({ accessToken: makeJwt(['ROLE_ADMIN']), username: 'alice', expiresInSeconds: 900 });
     const guestRoute = { queryParamMap: { get: (k: string) => (k === 'returnUrl' ? '/operations/sales/billing?edit=inv-125' : null) } } as unknown as ActivatedRouteSnapshot;
     const guestResult = TestBed.runInInjectionContext(() => guestGuard(guestRoute, {} as RouterStateSnapshot)) as UrlTree;
     expect(router.serializeUrl(guestResult)).toBe('/operations/sales/billing?edit=inv-125');
   });
 
   it('logout revokes server session with credentials and clears local state', async () => {
-    authState.setSession({ accessToken: makeJwt(['ROLE_ADMIN']), refreshToken: null, username: 'alice', expiresInSeconds: 900 });
+    authState.setSession({ accessToken: makeJwt(['ROLE_ADMIN']), username: 'alice', expiresInSeconds: 900 });
     const logoutPromise = firstValueFrom(authService.logout());
 
     const req = httpMock.expectOne(AUTH_API.logout);
     expect(req.request.withCredentials).toBe(true);
+    expect(req.request.body).toEqual({});
     req.flush(null, { status: 204, statusText: 'No Content' });
 
     await logoutPromise;
@@ -399,7 +390,8 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   it('proactively refreshes expiring access token before sending API requests', async () => {
     const expiredToken = makeJwt(['ROLE_ADMIN']);
     const freshToken = makeJwt(['ROLE_ADMIN']) + '-fresh';
-    authState.setSession({ accessToken: expiredToken, refreshToken: null, username: 'alice', expiresInSeconds: 0 });
+    authState.setSession({ accessToken: expiredToken, username: 'alice', expiresInSeconds: 0 });
+    authState.setPermissions(['DASHBOARD.VIEW']);
 
     const refundPromise = firstValueFrom(
       http.post<{ ok: boolean }>(`${API_BASE_URL}/api/v1/sales/returns/ret-1/refund`, { amount: 100 })
@@ -408,7 +400,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     const refreshReq = httpMock.expectOne(AUTH_API.refresh);
     refreshReq.flush({
       accessToken: freshToken,
-      refreshToken: null,
       tokenType: 'Bearer',
       expiresInSeconds: 900,
       refreshExpiresInSeconds: 604800,
@@ -420,5 +411,7 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     refundReq.flush({ ok: true });
 
     expect(await refundPromise).toEqual({ ok: true });
+    expect(authState.permissionsLoaded()).toBe(true);
+    expect(authState.permissions()).toEqual(['DASHBOARD.VIEW']);
   });
 });

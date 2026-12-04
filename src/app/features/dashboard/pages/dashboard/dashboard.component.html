@@ -55,7 +55,8 @@
     </div>
 
     <div class="kpi-grid">
-      <article class="kpi-card">
+      @if (canViewSales()) {
+<article class="kpi-card">
         <div class="kpi-top">
           <span class="kpi-icon sales-icon"><app-icon name="receipt" [size]="19" /></span>
           <span class="kpi-label">Sales invoices</span>
@@ -67,8 +68,10 @@
           <span class="comparison-caption">{{ invoiceComparisonText() }}</span>
         </div>
       </article>
+}
 
-      <article class="kpi-card">
+      @if (canViewSales()) {
+<article class="kpi-card">
         <div class="kpi-top">
           <span class="kpi-icon collection-icon"><app-icon name="wallet" [size]="19" /></span>
           <span class="kpi-label">Net actual collections</span>
@@ -79,8 +82,10 @@
           <strong>{{ collectionComparisonText() }}</strong>
         </div>
       </article>
+}
 
-      <article class="kpi-card">
+      @if (canViewSales()) {
+<article class="kpi-card">
         <div class="kpi-top">
           <span class="kpi-icon outstanding-icon"><app-icon name="receipt" [size]="19" /></span>
           <span class="kpi-label">Sales outstanding</span>
@@ -91,8 +96,10 @@
           <strong>{{ sales()?.outstandingInvoiceCount ?? 0 }} open invoices</strong>
         </div>
       </article>
+}
 
-      <article class="kpi-card">
+      @if (canViewPurchases()) {
+<article class="kpi-card">
         <div class="kpi-top">
           <span class="kpi-icon purchase-icon"><app-icon name="shopping-cart" [size]="19" /></span>
           <span class="kpi-label">Purchases</span>
@@ -103,8 +110,10 @@
           <strong>{{ purchases()?.purchaseCount ?? 0 }} records</strong>
         </div>
       </article>
+}
 
-      <article class="kpi-card">
+      @if (canViewExpenses()) {
+<article class="kpi-card">
         <div class="kpi-top">
           <span class="kpi-icon expense-icon"><app-icon name="wallet" [size]="19" /></span>
           <span class="kpi-label">Expenses</span>
@@ -115,8 +124,10 @@
           <strong>{{ expenses()?.expenseCount ?? 0 }} records</strong>
         </div>
       </article>
+}
 
-      <article class="kpi-card" [class.kpi-warning]="lowStockTotal() > 0">
+      @if (canViewInventory()) {
+<article class="kpi-card" [class.kpi-warning]="lowStockTotal() > 0">
         <div class="kpi-top">
           <span class="kpi-icon stock-icon"><app-icon name="alert" [size]="19" /></span>
           <span class="kpi-label">Low stock items</span>
@@ -127,9 +138,10 @@
           <strong>{{ lowStockTotal() > 0 ? 'Attention needed' : 'No alerts' }}</strong>
         </div>
       </article>
+}
     </div>
 
-    @if (funds(); as f) {
+    @if (canViewFunds() && funds(); as f) {
       <div class="section-caption" style="margin-top: 1.25rem;">
         <span>DUAL FUND BALANCES (PETTY CASH &amp; ACCOUNT)</span>
       </div>
@@ -173,7 +185,8 @@
     }
 
     <div class="charts-overview-grid">
-      <section class="panel grouped-chart-panel">
+      @if (canViewTrends()) {
+<section class="panel grouped-chart-panel">
         <div class="panel-heading trend-heading">
           <div>
             <h2>Sales &amp; Purchase Overview</h2>
@@ -220,8 +233,10 @@
           <div class="trend-empty">No sales or purchase trend data for this period.</div>
         }
       </section>
+}
 
-      <section class="panel donut-panel">
+      @if (canViewSales()) {
+<section class="panel donut-panel">
         <div class="panel-heading">
           <div>
             <h2>Collections by Method</h2>
@@ -270,8 +285,10 @@
           <div class="trend-empty">No collection data for this period.</div>
         }
       </section>
+}
     </div>
 
+    @if (canViewTrends()) {
     <section class="panel trend-panel">
       <div class="panel-heading trend-heading">
         <div>
@@ -320,8 +337,10 @@
         <div class="trend-empty">No business trend data is available for this date range.</div>
       }
     </section>
+    }
 
     <div class="content-grid">
+      @if (canViewSales()) {
       <section class="panel payment-panel">
         <div class="panel-heading">
           <div>
@@ -349,7 +368,9 @@
           <div class="empty-state">No collection data for this period.</div>
         }
       </section>
+      }
 
+      @if (canViewPurchases()) {
       <section class="panel purchase-panel">
         <div class="panel-heading">
           <div>
@@ -377,9 +398,11 @@
           <div class="empty-state">No purchase payment data for this period.</div>
         }
       </section>
+      }
     </div>
 
-    <section class="panel stock-panel">
+    @if (canViewInventory()) {
+<section class="panel stock-panel">
       <div class="panel-heading stock-heading">
         <div>
           <div class="panel-title-row">
@@ -432,6 +455,7 @@
       }
       <div class="panel-footnote">Showing up to 6 items · Inventory quantities are current, not date-filtered.</div>
     </section>
+}
 
     <footer class="dashboard-footnote">
       <span>Figures are calculated by the ERP backend for the selected business-date range.</span>

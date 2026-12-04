@@ -11,7 +11,7 @@ import {
   tap
 } from 'rxjs';
 
-import { LoginRequest, RefreshTokenRequest } from '../models/auth-request.model';
+import { LoginRequest } from '../models/auth-request.model';
 import { LoginResponse } from '../models/auth-response.model';
 import { AuthStateService } from './auth-state.service';
 import { PermissionService } from './permission.service';
@@ -54,20 +54,17 @@ export class AuthService {
       return this.inFlightRefresh$;
     }
 
-    const refreshToken = this.authState.getRefreshToken();
-    const request: RefreshTokenRequest = refreshToken ? { refreshToken } : {};
-
     const context = new HttpContext()
       .set(SKIP_GLOBAL_LOADING, true)
       .set(SKIP_AUTH_ERROR_HANDLING, true);
 
     this.inFlightRefresh$ = this.http
-      .post<LoginResponse>(AUTH_API.refresh, request, {
+      .post<LoginResponse>(AUTH_API.refresh, {}, {
         withCredentials: true,
         context
       })
       .pipe(
-        tap(response => this.authState.setSession(response)),
+        tap(response => this.authState.refreshSession(response)),
         shareReplay({ bufferSize: 1, refCount: false }),
         finalize(() => {
           this.inFlightRefresh$ = null;
@@ -106,14 +103,12 @@ export class AuthService {
   }
 
   logout(): Observable<void> {
-    const refreshToken = this.authState.getRefreshToken();
-    const body: RefreshTokenRequest = refreshToken ? { refreshToken } : {};
     const context = new HttpContext()
       .set(SKIP_GLOBAL_LOADING, true)
       .set(SKIP_AUTH_ERROR_HANDLING, true);
 
     return this.http
-      .post<void>(AUTH_API.logout, body, {
+      .post<void>(AUTH_API.logout, {}, {
         withCredentials: true,
         context
       })

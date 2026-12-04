@@ -93,12 +93,36 @@ describe('MainLayoutComponent permission navigation', () => {
     fixture.detectChanges();
 
     const failedRefresh = firstValueFrom(permissionService.loadCurrentPermissions(true)).catch(error => error);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a.nav-item')?.textContent).toContain('Dashboard');
+
     httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`)
       .flush({ message: 'Temporary outage' }, { status: 503, statusText: 'Service Unavailable' });
     await failedRefresh;
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.nav-error')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('a.nav-item')?.textContent).toContain('Dashboard');
+  });
+
+  it('retries menu permissions when the tab regains focus after a transient failure', async () => {
+    const failedLoad = firstValueFrom(permissionService.loadCurrentPermissions(true)).catch(error => error);
+    httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`)
+      .flush({ message: 'Temporary outage' }, { status: 503, statusText: 'Service Unavailable' });
+    await failedLoad;
+
+    window.dispatchEvent(new Event('focus'));
+
+    const retryRequest = httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`);
+    retryRequest.flush({
+      userUuid: 'u-1',
+      username: 'alice',
+      roles: ['ADMIN'],
+      permissions: ['DASHBOARD.VIEW']
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.nav-error')).toBeNull();
     expect(fixture.nativeElement.querySelector('a.nav-item')?.textContent).toContain('Dashboard');
   });
 });
