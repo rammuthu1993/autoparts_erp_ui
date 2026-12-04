@@ -413,7 +413,7 @@
         <div class="open-session-heading">
           <div>
             <strong>Step 1 · Reconcile cash sessions ({{ openSessionsForSelectedDate().length }} open for {{ dailyForm.controls.businessDate.value | date:'dd MMM yyyy' }})</strong>
-            <p>Each session has its own reconciliation. Reconcile &amp; close every open session for this date before finalizing.</p>
+            <p>These sessions are still open. Reconcile and close them from the Cash Register page. Daily Closing only checks their status and cannot close sessions.</p>
           </div>
           <span class="warning-pill">Action required</span>
         </div>
@@ -428,11 +428,10 @@
                 <span>Expected cash</span>
                 <strong>{{ money(session.expectedClosingBalance) }}</strong>
               </div>
-              @if (canCloseRegister) {
-                <button type="button" class="primary" [disabled]="saving()" (click)="closeDailySession(session)">Reconcile &amp; Close Session</button>
-              } @else {
-                <span class="permission-hint">CASH_REGISTER.CLOSE permission required</span>
-              }
+              <span class="session-action-hint">
+                <span class="session-open-status">Open</span>
+                Close from Cash Register
+              </span>
             </div>
           }
         </div>

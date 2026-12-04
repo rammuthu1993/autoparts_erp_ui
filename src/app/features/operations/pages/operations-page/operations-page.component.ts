@@ -1215,26 +1215,6 @@ export class OperationsPageComponent implements OnInit {
     });
   }
 
-  closeDailySession(session: Session): void {
-    if (!session?.uuid || !session.registerUuid) {
-      this.toast.error('The open-session record is missing its session or register identifier. Refresh and try again.');
-      this.loadOpenSessionsForDailyClosing();
-      return;
-    }
-
-    // The paged session response already contains registerUuid/registerName.
-    // Do not depend on a second register-list request being available on this page.
-    const register = this.registers().find(r => r.uuid === session.registerUuid) ?? ({
-      uuid: session.registerUuid,
-      registerCode: '',
-      name: session.registerName || 'Cash register',
-      active: true
-    } as Register);
-
-    this.activeSessions.update(current => ({ ...current, [register.uuid]: session }));
-    this.closeSession(register, (session.fundType ?? 'PETTY_CASH') as FundType);
-  }
-
   loadClosings(): void {
     this.loading.set(true);
     let params = new HttpParams().set('page', String(this.page())).set('size', '20').set('sortBy', 'businessDate').set('sortDir', 'desc');
