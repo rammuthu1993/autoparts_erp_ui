@@ -11,7 +11,7 @@ import * as XLSX from 'xlsx';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { catchError, finalize, forkJoin, fromEvent, of, Subscription, filter } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
@@ -1076,9 +1076,39 @@ export class OperationsPageComponent implements OnInit {
   }
 
   openSession(r: Register, fundType: FundType = 'PETTY_CASH'): void {
-    this.selectedRegister.set(r);
-    this.openingForm.reset({ fundType, openingBalance: 0, openingNotes: '' });
-    this.showOpenSession.set(true);
+    // Load the latest session for this register + fund before showing the dialog.
+    // A closed session's actual closing balance becomes the next session's opening balance.
+    this.saving.set(true);
+    this.http.get<Session>(`${this.base}/cash-registers/${r.uuid}/sessions/latest`, {
+      params: new HttpParams().set('fundType', fundType)
+    }).pipe(
+      catchError(error => {
+        // No previous session is a valid first-session scenario; other failures must not
+        // silently initialize the opening balance to zero.
+        if (error instanceof HttpErrorResponse && error.status === 404) return of(null);
+        throw error;
+      }),
+      finalize(() => this.saving.set(false))
+    ).subscribe({
+      next: previous => {
+        if (previous?.status === 'OPEN') {
+          this.toast.error(`A ${this.fundLabel(fundType)} session is already open for this register.`);
+          this.loadLatestSession(r);
+          return;
+        }
+        const carriedForwardBalance = previous
+          ? Number(previous.actualClosingBalance ?? previous.expectedClosingBalance ?? 0)
+          : 0;
+        this.selectedRegister.set(r);
+        this.openingForm.reset({
+          fundType,
+          openingBalance: Number.isFinite(carriedForwardBalance) ? carriedForwardBalance : 0,
+          openingNotes: ''
+        });
+        this.showOpenSession.set(true);
+      },
+      error: e => this.toast.error(e?.error?.message || 'Previous session balance could not be loaded. Please try again.')
+    });
   }
   confirmOpenSession(): void {
     const r = this.selectedRegister();
