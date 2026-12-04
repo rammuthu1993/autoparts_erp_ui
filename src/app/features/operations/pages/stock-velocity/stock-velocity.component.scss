@@ -328,3 +328,20 @@ td.strong { font-weight: 600; }
 @media (max-width: 540px) {
   .kpi-grid { grid-template-columns: 1fr; }
 }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 1rem; background: rgba(15, 23, 42, .55); }
+.threshold-modal { width: min(760px, 100%); max-height: min(90vh, 820px); overflow: auto; background: var(--surface, #fff); color: var(--text-primary, #172033); border: 1px solid var(--border, #dce3eb); border-radius: 14px; padding: 1.25rem; box-shadow: 0 24px 70px rgba(0,0,0,.24); }
+.threshold-modal-head { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; margin-bottom:1rem; }
+.threshold-modal-head h2 { margin:.25rem 0; font-size:1.25rem; }
+.threshold-modal-head p,.threshold-help { color:var(--text-secondary,#64748b); font-size:.86rem; line-height:1.5; margin:.35rem 0; }
+.threshold-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:1rem; }
+.threshold-group { border:1px solid var(--border,#dce3eb); border-radius:10px; padding:1rem; }
+.threshold-group h3 { margin:0 0 .8rem; font-size:1rem; }
+.threshold-fields { display:grid; gap:.75rem; }
+.threshold-fields label { display:grid; gap:.35rem; color:var(--text-secondary,#64748b); font-size:.78rem; }
+.threshold-fields input { width:100%; min-width:0; padding:.65rem .7rem; border:1px solid var(--border,#cbd5e1); border-radius:7px; background:var(--surface,#fff); color:inherit; }
+.threshold-help { margin:1rem 0; }
+.threshold-error { color:#b42318; font-size:.85rem; }
+.threshold-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1.25rem; }
+.threshold-spacer { flex:1; }
+@media (max-width:640px) { .threshold-grid { grid-template-columns:1fr; } .threshold-actions { align-items:stretch; } .threshold-spacer { display:none; } .threshold-actions button { flex:1 1 auto; } }

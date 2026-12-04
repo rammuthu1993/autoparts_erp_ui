@@ -64,7 +64,7 @@ export class AuthService {
         context
       })
       .pipe(
-        tap(response => this.authState.refreshSession(response)),
+        tap(response => this.authState.setSession(response)),
         shareReplay({ bufferSize: 1, refCount: false }),
         finalize(() => {
           this.inFlightRefresh$ = null;

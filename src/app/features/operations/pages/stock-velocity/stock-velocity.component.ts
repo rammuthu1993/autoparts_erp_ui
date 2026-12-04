@@ -26,6 +26,12 @@ export type VelocityPeriodPreset =
   | 'PREVIOUS_YEAR'
   | 'CUSTOM';
 
+
+export interface VelocityThresholdSettings {
+  fastDailyDemandThreshold: number; fastMinimumUnits: number; fastSellingDays: number;
+  mediumDailyDemandThreshold: number; mediumMinimumUnits: number; mediumSellingDays: number; updatedAt?: string;
+}
+
 export interface ProductVelocityItem {
   productUuid: string;
   productCode: string;
@@ -451,6 +457,16 @@ export class StockVelocityComponent implements OnInit {
   readonly categories = signal<{ uuid: string; name: string }[]>([]);
   readonly brands = signal<{ uuid: string; name: string }[]>([]);
   readonly showRules = signal(false);
+  readonly thresholdModalOpen = signal(false);
+  readonly thresholdLoading = signal(false);
+  readonly thresholdSaving = signal(false);
+  readonly thresholdError = signal<string | null>(null);
+  readonly canAdjustInventory = computed(() => this.auth.hasPermission('INVENTORY.ADJUST'));
+  readonly thresholdDefaults: VelocityThresholdSettings = {
+    fastDailyDemandThreshold: 0.50, fastMinimumUnits: 10, fastSellingDays: 3,
+    mediumDailyDemandThreshold: 0.15, mediumMinimumUnits: 3, mediumSellingDays: 2
+  };
+  readonly thresholdForm = signal<VelocityThresholdSettings>({ ...this.thresholdDefaults });
   readonly exportScope = signal<'ALL_MATCHING' | 'CURRENT_PAGE'>('ALL_MATCHING');
 
   readonly detailLoading = signal(false);
@@ -645,6 +661,66 @@ export class StockVelocityComponent implements OnInit {
     this.size.set(parsed);
     this.page.set(0);
     this.loadVelocity();
+  }
+
+  openThresholdModal(): void {
+    if (!this.canAdjustInventory()) return;
+    this.thresholdModalOpen.set(true);
+    this.thresholdLoading.set(true);
+    this.thresholdError.set(null);
+    this.http.get<VelocityThresholdSettings>(`${this.base}/inventory/velocity/thresholds`)
+      .pipe(finalize(() => this.thresholdLoading.set(false)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: value => this.thresholdForm.set({ ...value }),
+        error: () => this.thresholdError.set('Unable to load movement thresholds. Please try again.') });
+  }
+
+  updateThresholdField(field: keyof VelocityThresholdSettings, value: string | number): void {
+    this.thresholdForm.update(current => ({ ...current, [field]: Number(value) }));
+  }
+
+  resetThresholdDefaults(): void {
+    this.thresholdForm.set({ ...this.thresholdDefaults });
+    this.thresholdError.set(null);
+  }
+
+  thresholdFormValid(): boolean {
+    const t = this.thresholdForm();
+    return Number.isFinite(t.fastDailyDemandThreshold) && t.fastDailyDemandThreshold > t.mediumDailyDemandThreshold
+      && t.mediumDailyDemandThreshold > 0
+      && Number.isInteger(t.fastMinimumUnits) && t.fastMinimumUnits > t.mediumMinimumUnits
+      && Number.isInteger(t.mediumMinimumUnits) && t.mediumMinimumUnits > 0
+      && Number.isInteger(t.fastSellingDays) && t.fastSellingDays >= t.mediumSellingDays
+      && Number.isInteger(t.mediumSellingDays) && t.mediumSellingDays > 0;
+  }
+
+  saveThresholdSettings(): void {
+    if (!this.thresholdFormValid() || this.thresholdSaving()) return;
+    const form = this.thresholdForm();
+    const payload = {
+      fastDailyDemandThreshold: form.fastDailyDemandThreshold,
+      fastMinimumUnits: form.fastMinimumUnits,
+      fastSellingDays: form.fastSellingDays,
+      mediumDailyDemandThreshold: form.mediumDailyDemandThreshold,
+      mediumMinimumUnits: form.mediumMinimumUnits,
+      mediumSellingDays: form.mediumSellingDays
+    };
+    this.thresholdSaving.set(true);
+    this.thresholdError.set(null);
+    this.http.put<VelocityThresholdSettings>(`${this.base}/inventory/velocity/thresholds`, payload)
+      .pipe(finalize(() => this.thresholdSaving.set(false)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: saved => {
+        this.thresholdForm.set({ ...saved });
+        this.thresholdModalOpen.set(false);
+        this.toast.success('Movement thresholds saved successfully.');
+        this.page.set(0);
+        this.loadVelocity();
+      }, error: err => this.thresholdError.set(err?.error?.message || 'Unable to save movement thresholds.') });
+  }
+
+  closeThresholdModal(): void {
+    if (this.thresholdSaving()) return;
+    this.thresholdModalOpen.set(false);
+    this.thresholdError.set(null);
   }
 
   loadVelocity(): void {

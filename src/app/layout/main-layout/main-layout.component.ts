@@ -268,14 +268,6 @@ export class MainLayoutComponent {
     this.userMenuOpen.set(false);
   }
 
-  @HostListener('window:focus')
-  onWindowFocus(): void {
-    if (!this.authState.isAuthenticated()) return;
-    if (this.permissionStatus() === 'error' || this.authState.isAccessTokenExpiringSoon()) {
-      this.retryPermissions();
-    }
-  }
-
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     if (!this.userMenuOpen()) return;

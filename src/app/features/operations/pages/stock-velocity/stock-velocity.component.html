@@ -1,4 +1,38 @@
 <section class="velocity-page">
+  @if (thresholdModalOpen()) {
+    <div class="modal-backdrop" (click)="closeThresholdModal()">
+      <section class="threshold-modal" role="dialog" aria-modal="true" aria-labelledby="threshold-modal-title" (click)="$event.stopPropagation()">
+        <header class="threshold-modal-head">
+          <div><span class="eyebrow">INVENTORY CONFIGURATION</span><h2 id="threshold-modal-title">Movement Thresholds</h2><p>Configure both classification conditions. Selling days remain scaled to the selected reporting period.</p></div>
+          <button type="button" class="close-btn" aria-label="Close" (click)="closeThresholdModal()">×</button>
+        </header>
+        @if (thresholdLoading()) { <p class="muted">Loading saved thresholds…</p> }
+        @else {
+          <div class="threshold-grid">
+            <div class="threshold-group"><h3>Fast Moving</h3><div class="threshold-fields">
+              <label>Average daily demand (units/day)<input type="number" min="0.001" step="0.001" [ngModel]="thresholdForm().fastDailyDemandThreshold" (ngModelChange)="updateThresholdField('fastDailyDemandThreshold', $event)"></label>
+              <label>Minimum units sold<input type="number" min="1" step="1" [ngModel]="thresholdForm().fastMinimumUnits" (ngModelChange)="updateThresholdField('fastMinimumUnits', $event)"></label>
+              <label>Required selling days<input type="number" min="1" step="1" [ngModel]="thresholdForm().fastSellingDays" (ngModelChange)="updateThresholdField('fastSellingDays', $event)"></label>
+            </div></div>
+            <div class="threshold-group"><h3>Medium Moving</h3><div class="threshold-fields">
+              <label>Average daily demand (units/day)<input type="number" min="0.001" step="0.001" [ngModel]="thresholdForm().mediumDailyDemandThreshold" (ngModelChange)="updateThresholdField('mediumDailyDemandThreshold', $event)"></label>
+              <label>Minimum units sold<input type="number" min="1" step="1" [ngModel]="thresholdForm().mediumMinimumUnits" (ngModelChange)="updateThresholdField('mediumMinimumUnits', $event)"></label>
+              <label>Required selling days<input type="number" min="1" step="1" [ngModel]="thresholdForm().mediumSellingDays" (ngModelChange)="updateThresholdField('mediumSellingDays', $event)"></label>
+            </div></div>
+          </div>
+          <p class="threshold-help">A product qualifies when its average daily demand meets the configured threshold OR when both its minimum units and required selling days are met. Fast is evaluated before Medium.</p>
+          @if (!thresholdFormValid()) { <p class="threshold-error">Fast values must be stricter than Medium values. Units and selling days must be positive whole numbers.</p> }
+          @if (thresholdError()) { <p class="threshold-error">{{ thresholdError() }}</p> }
+          <footer class="threshold-actions">
+            <button type="button" class="secondary" (click)="resetThresholdDefaults()" [disabled]="thresholdSaving()">Reset to Defaults</button>
+            <span class="threshold-spacer"></span>
+            <button type="button" class="secondary" (click)="closeThresholdModal()" [disabled]="thresholdSaving()">Cancel</button>
+            <button type="button" class="primary" (click)="saveThresholdSettings()" [disabled]="!thresholdFormValid() || thresholdSaving()">{{ thresholdSaving() ? 'Saving…' : 'Save Changes' }}</button>
+          </footer>
+        }
+      </section>
+    </div>
+  }
   <header class="page-head">
     <div>
       <span class="eyebrow">INVENTORY INTELLIGENCE</span>
@@ -6,6 +40,12 @@
       <p>Analyse product demand, stock movement, sales velocity and replenishment requirements.</p>
     </div>
     <div class="head-actions">
+      @if (canAdjustInventory()) {
+        <button type="button" class="secondary" (click)="openThresholdModal()">
+          <app-icon name="sliders" [size]="15" />
+          <span>Movement Thresholds</span>
+        </button>
+      }
       <button type="button" class="secondary" (click)="showRules.set(!showRules())">
         <app-icon name="alert" [size]="15" />
         <span>{{ showRules() ? 'Hide rules' : 'Classification rules' }}</span>

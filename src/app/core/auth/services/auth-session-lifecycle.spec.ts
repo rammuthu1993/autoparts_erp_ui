@@ -391,7 +391,6 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     const expiredToken = makeJwt(['ROLE_ADMIN']);
     const freshToken = makeJwt(['ROLE_ADMIN']) + '-fresh';
     authState.setSession({ accessToken: expiredToken, username: 'alice', expiresInSeconds: 0 });
-    authState.setPermissions(['DASHBOARD.VIEW']);
 
     const refundPromise = firstValueFrom(
       http.post<{ ok: boolean }>(`${API_BASE_URL}/api/v1/sales/returns/ret-1/refund`, { amount: 100 })
@@ -411,7 +410,5 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
     refundReq.flush({ ok: true });
 
     expect(await refundPromise).toEqual({ ok: true });
-    expect(authState.permissionsLoaded()).toBe(true);
-    expect(authState.permissions()).toEqual(['DASHBOARD.VIEW']);
   });
 });

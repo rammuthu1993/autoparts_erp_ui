@@ -45,25 +45,6 @@ export class AuthStateService {
     });
   }
 
-  refreshSession(response: {
-    accessToken: string;
-    username: string;
-    expiresInSeconds: number;
-  }): void {
-    const current = this.sessionState();
-    if (!current || current.username !== response.username) {
-      this.setSession(response);
-      return;
-    }
-
-    this.sessionState.set({
-      ...current,
-      accessToken: response.accessToken,
-      roles: this.extractRoles(response.accessToken),
-      expiresAt: Date.now() + response.expiresInSeconds * 1000
-    });
-  }
-
   markInitialized(): void {
     this.initializedState.set(true);
   }
