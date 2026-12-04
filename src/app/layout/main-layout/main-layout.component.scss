@@ -524,6 +524,44 @@
   background: var(--erp-surface-hover);
 }
 
+.header-icon-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--erp-radius-sm);
+  color: var(--erp-text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.header-icon-button:hover:not(:disabled) {
+  color: var(--erp-primary);
+  border-color: var(--erp-primary-border);
+  background: var(--erp-primary-soft);
+}
+
+.header-icon-button:focus-visible {
+  outline: 2px solid var(--erp-primary);
+  outline-offset: 2px;
+}
+
+.header-icon-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.refresh-page-btn:active:not(:disabled) {
+  transform: rotate(-18deg);
+}
+
 .user-menu-wrapper {
   position: relative;
   padding-left: 10px;

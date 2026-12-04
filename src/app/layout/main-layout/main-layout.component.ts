@@ -45,6 +45,7 @@ export class MainLayoutComponent {
   readonly sidebarPinned = signal(this.readPinnedState());
   readonly userMenuOpen = signal(false);
   readonly isLoggingOut = signal(false);
+  readonly isRefreshing = signal(false);
   readonly retryingPermissions = signal(false);
   readonly permissionStatus = this.authState.permissionStatus;
   readonly permissionError = this.authState.permissionError;
@@ -303,6 +304,19 @@ export class MainLayoutComponent {
         this.retryingPermissions.set(false);
       }
     });
+  }
+
+  refreshCurrentPage(): void {
+    if (this.isRefreshing()) return;
+    this.isRefreshing.set(true);
+
+    // Reload the current ERP view and its data from the server.
+    // The browser/Electron runtime keeps the current URL and query parameters.
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    } else {
+      this.isRefreshing.set(false);
+    }
   }
 
   logout(): void {

@@ -290,13 +290,16 @@
   }
 
   @if (!loading() && type() === 'daily-closing') {
-    <section class="closing-action"><div><strong>Close business day</strong><p>Preview transactions, verify no open sessions remain, and close the business date.</p></div>
+    <section class="closing-action"><div><strong>Close business day</strong><p>Close and count each cash session first. Petty cash actual balance comes from its closed session; enter only the verified bank balance below. Preview updates automatically.</p>
+        @if (previewUpdatedAt(); as updatedAt) {
+          <small class="preview-updated-at">Preview updated {{ updatedAt | date:'dd MMM yyyy, h:mm:ss a' }}</small>
+        }
+      </div>
       <form [formGroup]="dailyForm" (ngSubmit)="performClosing()" class="closing-form" appFormValidation>
         <input type="date" formControlName="businessDate">
         <input type="number" min="0" step="0.01" formControlName="accountActualBalance" placeholder="Verified bank balance (₹)">
         <input formControlName="accountReconciliationNotes" maxlength="1000" placeholder="Account reconciliation notes">
         <input formControlName="notes" maxlength="1000" placeholder="Closing notes (optional)">
-        <button class="secondary" type="button" (click)="previewDailyClosing(true)" [disabled]="previewLoading()">{{ previewLoading() ? 'Loading…' : 'Refresh Preview' }}</button>
         @if (canPerformClosing && !dailyPreview()?.alreadyClosed) {
           <button class="primary" type="submit" [disabled]="saving() || previewLoading() || openSessionsForSelectedDate().length > 0 || !dailyPreview() || dailyPreview().alreadyClosed || dailyPreview().businessDate !== dailyForm.controls.businessDate.value || !dailyPreview().canClose" [title]="openSessionsForSelectedDate().length > 0 ? 'Reconcile and close all open cash sessions for this date first.' : (!dailyPreview()?.canClose ? 'Generate a valid preview first.' : 'Finalize this business day')">{{ saving() ? 'Finalizing…' : 'Finalize Business Day' }}</button>
         }
@@ -338,10 +341,59 @@
           <div><span>Sales returns ({{ prev.summary.salesReturnCount }}) / Refunds</span><strong>{{ money(prev.summary.salesReturnTotal) }} / {{ money(prev.summary.salesRefundTotal) }}</strong></div>
           <div><span>Purchases ({{ prev.summary.purchaseCount }})</span><strong>{{ money(prev.summary.purchaseTotal) }}</strong></div>
           <div><span>Expenses ({{ prev.summary.expenseCount }})</span><strong>{{ money(prev.summary.expenseTotal) }}</strong></div>
-          <div><span>Petty Cash reconciliation</span><strong>Opening {{ money(prev.summary.pettyCashOpeningTotal) }} · IN {{ money(prev.summary.pettyCashInTotal) }} · OUT {{ money(prev.summary.pettyCashOutTotal) }} · Expected {{ money(prev.summary.pettyCashExpectedTotal) }} · Actual {{ money(prev.summary.pettyCashActualTotal) }} · Diff {{ money(prev.summary.pettyCashDifferenceTotal) }}</strong></div>
-          <div><span>Account (Bank) reconciliation</span><strong>Opening {{ money(prev.summary.accountOpeningTotal) }} · IN {{ money(prev.summary.accountInTotal) }} · OUT {{ money(prev.summary.accountOutTotal) }} · Expected {{ money(prev.summary.accountExpectedTotal) }} · Actual {{ money(prev.summary.accountActualTotal) }} · Diff {{ money(prev.summary.accountDifferenceTotal) }}</strong></div>
-          <div><span>Internal fund transfers</span><strong>{{ money(prev.summary.fundTransferTotal) }}</strong></div>
-          <div><span>Combined fund total ({{ prev.summary.registerCount }} closed sessions)</span><strong>Expected {{ money(prev.summary.cashExpectedTotal) }} · Actual {{ money(prev.summary.cashActualTotal) }} · Diff {{ money(prev.summary.cashDifferenceTotal) }}</strong></div>
+          <div class="closing-reconciliation-grid">
+            <article class="closing-reconciliation-card">
+              <header>
+                <div><strong>Cash Register Reconciliation</strong><small>Based on closed cash-register sessions</small></div>
+                <span class="reconciliation-status" [class.reconciled]="!hasCashDifference(prev.summary.cashDifferenceTotal)" [class.has-difference]="hasCashDifference(prev.summary.cashDifferenceTotal)">
+                  {{ hasCashDifference(prev.summary.cashDifferenceTotal) ? 'Difference' : 'Reconciled' }}
+                </span>
+              </header>
+              <dl>
+                <div><dt>Opening balance</dt><dd>{{ money(prev.summary.cashOpeningTotal) }}</dd></div>
+                <div><dt>Cash in</dt><dd>{{ money(prev.summary.cashInTotal) }}</dd></div>
+                <div><dt>Cash out</dt><dd>{{ money(prev.summary.cashOutTotal) }}</dd></div>
+                <div><dt>Expected balance</dt><dd>{{ money(prev.summary.cashExpectedTotal) }}</dd></div>
+                <div><dt>Actual counted</dt><dd>{{ money(prev.summary.cashActualTotal) }}</dd></div>
+                <div class="difference"><dt>Difference</dt><dd>{{ money(prev.summary.cashDifferenceTotal) }}</dd></div>
+              </dl>
+            </article>
+
+            <article class="closing-reconciliation-card">
+              <header>
+                <div><strong>Petty Cash Reconciliation</strong><small>Actual amount is recorded when the Petty Cash session is closed</small></div>
+                <span class="reconciliation-status" [class.reconciled]="!hasCashDifference(prev.summary.pettyCashDifferenceTotal)" [class.has-difference]="hasCashDifference(prev.summary.pettyCashDifferenceTotal)">
+                  {{ hasCashDifference(prev.summary.pettyCashDifferenceTotal) ? 'Difference' : 'Reconciled' }}
+                </span>
+              </header>
+              <dl>
+                <div><dt>Opening balance</dt><dd>{{ money(prev.summary.pettyCashOpeningTotal) }}</dd></div>
+                <div><dt>Cash in</dt><dd>{{ money(prev.summary.pettyCashInTotal) }}</dd></div>
+                <div><dt>Cash out</dt><dd>{{ money(prev.summary.pettyCashOutTotal) }}</dd></div>
+                <div><dt>Expected balance</dt><dd>{{ money(prev.summary.pettyCashExpectedTotal) }}</dd></div>
+                <div><dt>Actual counted</dt><dd>{{ money(prev.summary.pettyCashActualTotal) }}</dd></div>
+                <div class="difference"><dt>Difference</dt><dd>{{ money(prev.summary.pettyCashDifferenceTotal) }}</dd></div>
+              </dl>
+            </article>
+
+            <article class="closing-reconciliation-card">
+              <header>
+                <div><strong>Bank / Account Reconciliation</strong><small>Verified bank balance entered above</small></div>
+                <span class="reconciliation-status" [class.reconciled]="!hasCashDifference(prev.summary.accountDifferenceTotal)" [class.has-difference]="hasCashDifference(prev.summary.accountDifferenceTotal)">
+                  {{ hasCashDifference(prev.summary.accountDifferenceTotal) ? 'Difference' : 'Reconciled' }}
+                </span>
+              </header>
+              <dl>
+                <div><dt>Opening balance</dt><dd>{{ money(prev.summary.accountOpeningTotal) }}</dd></div>
+                <div><dt>Funds in</dt><dd>{{ money(prev.summary.accountInTotal) }}</dd></div>
+                <div><dt>Funds out</dt><dd>{{ money(prev.summary.accountOutTotal) }}</dd></div>
+                <div><dt>Expected balance</dt><dd>{{ money(prev.summary.accountExpectedTotal) }}</dd></div>
+                <div><dt>Verified balance</dt><dd>{{ money(prev.summary.accountActualTotal) }}</dd></div>
+                <div class="difference"><dt>Difference</dt><dd>{{ money(prev.summary.accountDifferenceTotal) }}</dd></div>
+              </dl>
+            </article>
+          </div>
+          <div class="closing-fund-transfer"><span>Internal fund transfers</span><strong>{{ money(prev.summary.fundTransferTotal) }}</strong></div>
         </div>
       </section>
     }

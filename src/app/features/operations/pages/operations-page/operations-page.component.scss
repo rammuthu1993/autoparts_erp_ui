@@ -848,3 +848,117 @@ tbody tr:hover {
     flex-direction: column;
   }
 }
+
+
+/* Daily closing: clearly separated, auditable fund reconciliations */
+.closing-reconciliation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.closing-reconciliation-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+}
+
+.closing-reconciliation-card > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.closing-reconciliation-card > header > div {
+  display: grid;
+  gap: 4px;
+}
+
+.closing-reconciliation-card > header strong {
+  color: var(--erp-text-primary);
+  font-size: 13px;
+}
+
+.closing-reconciliation-card > header small {
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.reconciliation-status {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.reconciliation-status.reconciled {
+  color: var(--erp-success, #15803d);
+  background: var(--erp-success-soft, #dcfce7);
+}
+
+.reconciliation-status.has-difference {
+  color: var(--erp-warning, #b45309);
+  background: var(--erp-warning-soft, #fef3c7);
+}
+
+.closing-reconciliation-card dl {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+
+.closing-reconciliation-card dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.closing-reconciliation-card dt {
+  color: var(--erp-text-secondary);
+}
+
+.closing-reconciliation-card dd {
+  margin: 0;
+  color: var(--erp-text-primary);
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.closing-reconciliation-card dl > .difference {
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: 1px solid var(--erp-border);
+}
+
+.closing-fund-transfer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+}
+
+.closing-fund-transfer strong {
+  color: var(--erp-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1050px) {
+  .closing-reconciliation-grid {
+    grid-template-columns: 1fr;
+  }
+}

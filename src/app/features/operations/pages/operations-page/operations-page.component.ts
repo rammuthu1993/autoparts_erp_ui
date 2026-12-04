@@ -12,7 +12,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { catchError, finalize, forkJoin, of, Subscription } from 'rxjs';
+import { catchError, finalize, forkJoin, fromEvent, of, Subscription, filter } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
@@ -141,6 +141,7 @@ export class OperationsPageComponent implements OnInit {
   readonly openDailySessionsLoadError = signal(false);
   readonly previewLoading = signal(false);
   readonly previewError = signal<string | null>(null);
+  readonly previewUpdatedAt = signal<Date | null>(null);
   readonly closingFromDate = signal('');
   readonly closingToDate = signal('');
   readonly selectedClosing = signal<Closing | null>(null);
@@ -264,6 +265,16 @@ export class OperationsPageComponent implements OnInit {
       this.dailyForm.controls.accountReconciliationNotes.valueChanges
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.invalidateAndRefreshDailyPreview());
+      // Refresh the preview when the user returns to this tab.
+      fromEvent(document, 'visibilitychange')
+        .pipe(
+          filter(() => document.visibilityState === 'visible'),
+          takeUntilDestroyed(this.destroyRef)
+        )
+        .subscribe(() => {
+          this.loadOpenSessionsForDailyClosing();
+          this.previewDailyClosing();
+        });
     }
   }
 
@@ -1243,7 +1254,7 @@ export class OperationsPageComponent implements OnInit {
     this.previewDailyClosing();
   }
 
-  previewDailyClosing(manual = false): void {
+  previewDailyClosing(): void {
     const date = this.dailyForm.controls.businessDate.value;
     if (!date) {
       this.dailyPreview.set(null);
@@ -1291,9 +1302,7 @@ export class OperationsPageComponent implements OnInit {
             return;
           }
           this.dailyPreview.set({ ...preview, businessDate: responseDate });
-          if (manual) {
-            this.toast.success(`Daily closing preview loaded for ${responseDate}.`);
-          }
+          this.previewUpdatedAt.set(new Date());
         },
         error: error => {
           this.dailyPreview.set(null);

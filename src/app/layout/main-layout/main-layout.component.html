@@ -137,6 +137,16 @@
             <span>AI Assistant</span>
           </a>
         }
+        <button
+          class="header-icon-button refresh-page-btn"
+          type="button"
+          (click)="refreshCurrentPage()"
+          [disabled]="isRefreshing()"
+          title="Refresh page"
+          aria-label="Refresh current page"
+        >
+          <app-icon name="rotate-cw" [size]="17" />
+        </button>
         @if (canAccessSettings()) {
           <a class="header-icon-link" routerLink="/admin/settings" title="Settings" aria-label="Settings">
             <app-icon name="settings" [size]="17" />

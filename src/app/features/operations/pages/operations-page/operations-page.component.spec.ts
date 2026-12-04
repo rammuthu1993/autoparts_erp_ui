@@ -64,35 +64,15 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     fixture.detectChanges();
   });
 
-  it('renders preview summary card when Preview button is clicked', () => {
-    const previewBtn = Array.from(fixture.nativeElement.querySelectorAll('button'))
-      .find((b: any) => b.textContent?.trim() === 'Refresh Preview') as HTMLButtonElement;
-    expect(previewBtn).toBeTruthy();
-
-    previewBtn.click();
-    const req = httpMock.expectOne(r => r.url.includes('/api/v1/daily-closings/preview'));
-    req.flush({
-      businessDate: component.today,
-      alreadyClosed: false,
-      canClose: true,
-      hasOpenSessions: false,
-      openSessionCount: 0,
-      summary: {
-        salesCount: 5, salesTotal: 9500, salesPaidTotal: 9500, salesBalanceTotal: 0,
-        salesCashTotal: 5500, salesUpiTotal: 4000, salesCardTotal: 0, salesBankTotal: 0, salesCreditTotal: 0,
-        salesReturnCount: 0, salesReturnTotal: 0, salesRefundTotal: 0,
-        purchaseCount: 2, purchaseTotal: 3000, expenseCount: 0, expenseTotal: 0,
-        registerCount: 1, cashExpectedTotal: 5500, cashActualTotal: 5500, cashDifferenceTotal: 0
-      },
-      cashRegisters: [],
-      validationErrors: []
-    });
-    fixture.detectChanges();
+  it('loads the closing preview automatically without a manual refresh button', () => {
+    const refreshButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+      .find((button: any) => button.textContent?.trim() === 'Refresh Preview');
+    expect(refreshButton).toBeUndefined();
 
     const previewCard = fixture.nativeElement.querySelector('.preview-card');
     expect(previewCard).toBeTruthy();
-    expect(previewCard.textContent).toContain('5 invoices');
-    expect(mockToast.success).toHaveBeenCalled();
+    expect(previewCard.textContent).toContain('3 invoices');
+    expect(component.previewUpdatedAt()).toBeInstanceOf(Date);
   });
 
   it('computes purchase line taxable, GST and line total dynamically based on quantity', () => {
