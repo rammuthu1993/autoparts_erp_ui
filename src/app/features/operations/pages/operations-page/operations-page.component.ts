@@ -12,7 +12,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { catchError, finalize, forkJoin, fromEvent, of, Subscription, filter } from 'rxjs';
+import { catchError, debounceTime, finalize, forkJoin, fromEvent, of, Subscription, filter } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
@@ -256,14 +256,16 @@ export class OperationsPageComponent implements OnInit {
       this.loadClosings();
       this.loadOpenSessionsForDailyClosing();
       this.previewDailyClosing();
+      // Debounce preview refreshes so typing does not trigger a request for every
+      // character. Keep the current preview visible while the refreshed one loads.
       this.dailyForm.controls.businessDate.valueChanges
-        .pipe(takeUntilDestroyed(this.destroyRef))
+        .pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.invalidateAndRefreshDailyPreview());
       this.dailyForm.controls.accountActualBalance.valueChanges
-        .pipe(takeUntilDestroyed(this.destroyRef))
+        .pipe(debounceTime(500), takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.invalidateAndRefreshDailyPreview());
       this.dailyForm.controls.accountReconciliationNotes.valueChanges
-        .pipe(takeUntilDestroyed(this.destroyRef))
+        .pipe(debounceTime(500), takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.invalidateAndRefreshDailyPreview());
       // Refresh the preview when the user returns to this tab.
       fromEvent(document, 'visibilitychange')
@@ -1259,7 +1261,6 @@ export class OperationsPageComponent implements OnInit {
     this.dailyPreviewRequest?.unsubscribe();
     this.dailyPreviewRequest = null;
     this.previewLoading.set(false);
-    this.dailyPreview.set(null);
     this.previewError.set(null);
     this.previewDailyClosing();
   }
@@ -1280,7 +1281,6 @@ export class OperationsPageComponent implements OnInit {
     this.dailyPreviewRequest?.unsubscribe();
     this.previewLoading.set(true);
     this.previewError.set(null);
-    this.dailyPreview.set(null);
 
     let params = new HttpParams().set('businessDate', date);
     if (accountActualBalance !== null && accountActualBalance !== undefined) {

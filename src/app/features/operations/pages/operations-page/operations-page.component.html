@@ -301,7 +301,7 @@
         <input formControlName="accountReconciliationNotes" maxlength="1000" placeholder="Account reconciliation notes">
         <input formControlName="notes" maxlength="1000" placeholder="Closing notes (optional)">
         @if (canPerformClosing && !dailyPreview()?.alreadyClosed) {
-          <button class="primary" type="submit" [disabled]="saving() || previewLoading() || openSessionsForSelectedDate().length > 0 || !dailyPreview() || dailyPreview().alreadyClosed || dailyPreview().businessDate !== dailyForm.controls.businessDate.value || !dailyPreview().canClose" [title]="openSessionsForSelectedDate().length > 0 ? 'Reconcile and close all open cash sessions for this date first.' : (!dailyPreview()?.canClose ? 'Generate a valid preview first.' : 'Finalize this business day')">{{ saving() ? 'Finalizing…' : 'Finalize Business Day' }}</button>
+          <button class="primary" type="submit" [disabled]="saving() || previewLoading() || !!previewError() || openSessionsForSelectedDate().length > 0 || !dailyPreview() || dailyPreview().alreadyClosed || dailyPreview().businessDate !== dailyForm.controls.businessDate.value || !dailyPreview().canClose" [title]="openSessionsForSelectedDate().length > 0 ? 'Reconcile and close all open cash sessions for this date first.' : (!dailyPreview()?.canClose ? 'Generate a valid preview first.' : 'Finalize this business day')">{{ saving() ? 'Finalizing…' : 'Finalize Business Day' }}</button>
         }
       </form>
     </section>
@@ -312,7 +312,7 @@
         <p>{{ previewError() }}</p>
         <button type="button" class="secondary" (click)="previewDailyClosing()" [disabled]="previewLoading()">Retry preview</button>
       </section>
-    } @else if (previewLoading()) {
+    } @else if (previewLoading() && !dailyPreview()) {
       <section class="table-card preview-loading" aria-live="polite">Generating daily-closing preview…</section>
     }
 
@@ -322,6 +322,7 @@
           <div>
             <strong>{{ prev.alreadyClosed ? 'Saved Daily Closing Report — ' : 'Step 2 · Review Daily Summary — ' }}{{ prev.businessDate | date:'dd MMM yyyy' }}</strong>
             <p>{{ prev.alreadyClosed ? 'This business date is already finalized. Showing the saved immutable closing report.' : 'Review sales, collections, returns, expenses, purchases, and reconciliations before finalizing.' }}</p>
+            @if (previewLoading()) { <small class="preview-refreshing" aria-live="polite">Updating preview…</small> }
           </div>
           <span class="pill" [class.warning]="!prev.canClose && !prev.alreadyClosed">{{ prev.alreadyClosed ? 'ALREADY CLOSED' : (prev.canClose ? 'READY TO FINALIZE' : 'BLOCKED') }}</span>
         </div>

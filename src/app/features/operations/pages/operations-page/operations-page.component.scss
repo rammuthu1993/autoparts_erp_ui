@@ -962,3 +962,11 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* Keep preview refresh feedback subtle; do not replace or collapse the report while typing. */
+.preview-refreshing {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--text-muted, #64748b);
+  font-size: 0.75rem;
+}
