@@ -24,7 +24,7 @@ import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.d
 type OperationType = 'purchases' | 'inventory' | 'cash-register' | 'daily-closing';
 export type FundType = 'PETTY_CASH' | 'ACCOUNT';
 interface Page<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number; }
-interface Product { id: number; uuid: string; productCode: string; name: string; partNo: string; purchasePrice: number; sellingPrice: number; minimumStock: number; qty?: number; unit: string; active: boolean; gstRate?: number | null; hsnCode?: string | null; }
+interface Product { id: number; uuid: string; productCode: string; name: string; partNo: string; barcode?: string | null; purchasePrice: number; sellingPrice: number; minimumStock: number; qty?: number; unit: string; active: boolean; gstRate?: number | null; hsnCode?: string | null; }
 interface Supplier { id: number; uuid: string; supplierName: string; active: boolean; }
 interface Purchase { id: number; uuid: string; purchaseNumber: string; supplierId: number; supplierName: string; supplierInvoiceNo: string; purchaseDate: string; status: string; grandTotal: number; notes?: string; products: any[]; }
 interface Stock { productUuid: string; productCode: string; partNo: string; productName: string; quantity: number; minimumStock: number; unit: string; lowStock: boolean; }
@@ -307,6 +307,55 @@ export class OperationsPageComponent implements OnInit {
     }
     this.purchaseLineHints.set(nextHints);
   }
+  scanPurchaseProductBarcode(rawCode: string): void {
+    const code = rawCode.trim();
+    if (!code || this.saving()) return;
+
+    this.http.get<Product>(`${this.base}/products/barcode/lookup`, {
+      params: { code }
+    }).subscribe({
+      next: product => {
+        if (!product?.active) {
+          this.toast.error('This barcode belongs to an inactive product.');
+          return;
+        }
+
+        const existingIndex = this.purchaseLines.controls.findIndex(
+          line => Number(line.get('productId')?.value) === product.id
+        );
+        if (existingIndex >= 0) {
+          const line = this.purchaseLines.at(existingIndex);
+          line.get('quantity')?.setValue(Number(line.get('quantity')?.value ?? 0) + 1);
+          this.toast.success(`${product.name}: quantity increased by 1.`);
+          return;
+        }
+
+        this.products.update(items => items.some(item => item.id === product.id)
+          ? items
+          : [...items, product]);
+        let targetIndex = this.purchaseLines.controls.findIndex(
+          line => line.get('productId')?.value == null
+        );
+        if (targetIndex < 0) {
+          this.addPurchaseLine(1);
+          targetIndex = this.purchaseLines.length - 1;
+        }
+
+        this.purchaseLines.at(targetIndex).patchValue({
+          productId: product.id,
+          quantity: 1
+        });
+        this.onPurchaseProductSelected(targetIndex);
+        this.toast.success(`${product.name} added from barcode.`);
+      },
+      error: error => this.toast.error(
+        error?.status === 404
+          ? `No active product found for barcode "${code}".`
+          : error?.error?.message || 'Barcode lookup failed. Check the scanner input and try again.'
+      )
+    });
+  }
+
   onPurchaseProductSelected(i: number): void {
     const line = this.purchaseLines.at(i);
     const productId = line.get('productId')?.value;

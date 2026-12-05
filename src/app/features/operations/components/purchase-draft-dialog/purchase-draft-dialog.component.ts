@@ -20,6 +20,14 @@ import { AppFormValidationDirective } from '../../../../shared/directives/app-fo
 export class PurchaseDraftDialogComponent {
   @Input({ required: true }) vm!: OperationsPageComponent;
 
+  barcodeInput = '';
+  scanBarcode(): void {
+    const code = this.barcodeInput.trim();
+    if (!code) return;
+    this.vm.scanPurchaseProductBarcode(code);
+    this.barcodeInput = '';
+  }
+
   readonly supplierValue = (supplier: any) => supplier?.id ?? null;
   readonly supplierDisplay = (supplier: any) => supplier?.supplierName || '';
 

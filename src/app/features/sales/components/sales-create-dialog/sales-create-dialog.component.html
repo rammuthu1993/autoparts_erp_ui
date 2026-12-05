@@ -44,6 +44,16 @@
           @if(vm.fieldError(vm.form.controls.notes); as error) { <small class="field-error">{{ error }}</small> }
         </label>
       </div>
+      <div class="barcode-scan-toolbar">
+        <label for="sales-barcode-scan">Scan product barcode</label>
+        <div class="barcode-scan-control">
+          <input id="sales-barcode-scan" type="text" inputmode="none" autocomplete="off" autofocus
+            placeholder="Scan barcode and press Enter" [(ngModel)]="barcodeInput"
+            [ngModelOptions]="{ standalone: true }" (keydown.enter)="$event.preventDefault(); scanBarcode()">
+          <button type="button" class="secondary-button" (click)="scanBarcode()">Add scanned product</button>
+        </div>
+        <small>Works with USB/Bluetooth barcode scanners that type the code and send Enter.</small>
+      </div>
       <div class="line-heading">
         <div><strong>Products</strong><span>Search by part number, SKU, barcode or product name. A new row is added automatically as you bill.</span></div>
         <div class="line-heading-actions">

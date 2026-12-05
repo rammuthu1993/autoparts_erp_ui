@@ -21,6 +21,14 @@ import { AppValidationMessageComponent } from '../../../../shared/components/app
 export class SalesCreateDialogComponent {
   @Input({ required: true }) vm!: SalesPageComponent;
 
+  barcodeInput = '';
+  scanBarcode(): void {
+    const code = this.barcodeInput.trim();
+    if (!code) return;
+    this.vm.scanProductBarcode(code);
+    this.barcodeInput = '';
+  }
+
   readonly customerValue = (customer: any) => customer?.uuid ?? null;
   readonly customerDisplay = (customer: any) => customer?.customerName || 'Walk-in customer';
   readonly customerDetail = (customer: any) => [customer?.customerCode, customer?.phone].filter(Boolean).join(' · ');

@@ -150,6 +150,7 @@ export interface ProductLookup {
   productCode: string;
   partNo: string;
   name: string;
+  barcode?: string | null;
   sellingPrice: number;
   unit: string;
   active: boolean;

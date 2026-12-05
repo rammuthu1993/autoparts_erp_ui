@@ -36,6 +36,16 @@
           <input formControlName="notes" maxlength="1000">
         </label>
       </div>
+      <div class="barcode-scan-toolbar">
+        <label for="purchase-barcode-scan">Scan product barcode</label>
+        <div class="barcode-scan-control">
+          <input id="purchase-barcode-scan" type="text" inputmode="none" autocomplete="off" autofocus
+            placeholder="Scan barcode and press Enter" [(ngModel)]="barcodeInput"
+            [ngModelOptions]="{ standalone: true }" (keydown.enter)="$event.preventDefault(); scanBarcode()">
+          <button type="button" class="secondary" (click)="scanBarcode()">Add scanned product</button>
+        </div>
+        <small>Works with USB/Bluetooth barcode scanners that type the code and send Enter.</small>
+      </div>
       <div class="line-title">
         <div>
           <strong>Purchase Items</strong>

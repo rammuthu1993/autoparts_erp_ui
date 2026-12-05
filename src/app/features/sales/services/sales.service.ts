@@ -109,6 +109,11 @@ export class SalesService {
     );
   }
 
+  productByBarcode(code: string): Observable<ProductLookup> {
+    const params = new HttpParams().set('code', code.trim());
+    return this.http.get<ProductLookup>(`${this.base}/products/barcode/lookup`, { params });
+  }
+
   products(search = ''): Observable<PageResponse<ProductLookup>> {
     let params = new HttpParams().set('page', '0').set('size', '200').set('sortBy', 'name').set('sortDir', 'asc');
     if (search) params = params.set('search', search);

@@ -180,6 +180,56 @@ export class SalesPageComponent implements OnInit {
     this.refreshTaxPreview();
   }
 
+  scanProductBarcode(rawCode: string): void {
+    const code = rawCode.trim();
+    if (!code || this.saving()) return;
+
+    this.service.productByBarcode(code).subscribe({
+      next: product => {
+        if (!product?.active) {
+          this.toast.error('This barcode belongs to an inactive product.');
+          return;
+        }
+
+        const existingIndex = this.productLines.controls.findIndex(
+          line => line.get('productUuid')?.value === product.uuid
+        );
+        if (existingIndex >= 0) {
+          const line = this.productLines.at(existingIndex);
+          line.get('quantity')?.setValue(Number(line.get('quantity')?.value ?? 0) + 1);
+          this.validateSaleLine(existingIndex);
+          this.refreshTaxPreview();
+          this.toast.success(`${product.name}: quantity increased by 1.`);
+          return;
+        }
+
+        let targetIndex = this.productLines.controls.findIndex(
+          line => !line.get('productUuid')?.value
+        );
+        if (targetIndex < 0) {
+          this.addLine(1);
+          targetIndex = this.productLines.length - 1;
+        }
+
+        this.products.update(items => items.some(item => item.uuid === product.uuid)
+          ? items
+          : [...items, product]);
+        this.productLines.at(targetIndex).patchValue({
+          productUuid: product.uuid,
+          quantity: 1,
+          discountAmount: 0
+        });
+        this.onProductSelected(targetIndex);
+        this.toast.success(`${product.name} added from barcode.`);
+      },
+      error: error => this.toast.error(
+        error?.status === 404
+          ? `No active product found for barcode "${code}".`
+          : error?.error?.message || 'Barcode lookup failed. Check the scanner input and try again.'
+      )
+    });
+  }
+
   onProductSelected(index: number): void {
     const line = this.productLines.at(index);
     const product = this.products().find(item => item.uuid === line.get('productUuid')?.value);
