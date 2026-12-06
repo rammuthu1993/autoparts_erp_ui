@@ -213,4 +213,28 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     expect(component.purchaseLineHints()[0].hasHistory).toBe(false);
     expect(component.purchaseLineHints()[0].manualOverride).toBe(true);
   });
+
+);
+
+  it('displays clear Step 1 open-session warning and Go to Cash Register action on Daily Closing', () => {
+    component.openDailySessions.set([
+      {
+        uuid: 'sess-1',
+        registerUuid: 'reg-1',
+        registerName: 'Main Billing Counter',
+        fundType: 'PETTY_CASH',
+        openingBalance: 3000,
+        expectedClosingBalance: 4200,
+        status: 'OPEN',
+        openedAt: `${component.dailyForm.controls.businessDate.value}T09:00:00Z`
+      }
+    ]);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Step 1 · Reconcile and close cash sessions');
+    expect(text).toContain('Go to Cash Register');
+    expect(text).toContain('Close in Cash Register');
+    expect(text).not.toContain('Open / Close from Cash Register');
+  });
 });

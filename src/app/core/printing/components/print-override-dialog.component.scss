@@ -1,0 +1,214 @@
+.print-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.print-dialog-card {
+  width: min(980px, 100%);
+  max-height: 90vh;
+  background: var(--erp-surface, #fff);
+  border: 1px solid var(--erp-border, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.print-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--erp-border, #e2e8f0);
+}
+
+.print-dialog-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--erp-text-primary, #0f172a);
+}
+
+.print-dialog-subtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--erp-text-secondary, #64748b);
+}
+
+.close-btn {
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--erp-text-secondary, #64748b);
+  cursor: pointer;
+}
+
+.print-warning-banner {
+  margin: 12px 20px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.print-dialog-body {
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  overflow: auto;
+}
+
+.print-dialog-body.with-preview {
+  grid-template-columns: 300px 1fr;
+}
+
+.print-controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-group label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--erp-text-secondary, #475569);
+}
+
+.field-group select,
+.field-group input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--erp-border-strong, #cbd5e1);
+  border-radius: 6px;
+  background: var(--erp-surface, #fff);
+  color: var(--erp-text-primary, #0f172a);
+  font: inherit;
+  font-size: 13px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.profile-summary {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--erp-surface-subtle, #f8fafc);
+  border: 1px solid var(--erp-border, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--erp-text-secondary, #475569);
+}
+
+.preview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--erp-text-primary, #0f172a);
+  cursor: pointer;
+}
+
+.print-preview-panel {
+  border: 1px solid var(--erp-border, #e2e8f0);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 460px;
+  background: #e2e8f0;
+}
+
+.preview-bar {
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+  background: #f1f5f9;
+  border-bottom: 1px solid var(--erp-border, #cbd5e1);
+}
+
+.preview-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 430px;
+  border: 0;
+  background: #fff;
+}
+
+.print-dialog-footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--erp-border, #e2e8f0);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.secondary-btn,
+.primary-btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-btn {
+  border: 1px solid var(--erp-border-strong, #cbd5e1);
+  background: var(--erp-surface, #fff);
+  color: var(--erp-text-primary, #0f172a);
+}
+
+.primary-btn {
+  border: 0;
+  background: var(--erp-primary, #2563eb);
+  color: #fff;
+}
+
+.primary-btn:disabled,
+.secondary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 780px) {
+  .print-dialog-body.with-preview {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profile-compatibility-hint {
+  display: block;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.4;
+}

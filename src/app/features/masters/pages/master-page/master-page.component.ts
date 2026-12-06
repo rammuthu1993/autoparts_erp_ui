@@ -15,6 +15,7 @@ import * as XLSX from 'xlsx';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { PrintManagerService } from '../../../../core/printing/services/print-manager.service';
 import { MastersService } from '../../services/masters.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
@@ -107,6 +108,7 @@ export class MasterPageComponent implements OnInit {
   private readonly service = inject(MastersService);
   private readonly authState = inject(AuthStateService);
   private readonly toast = inject(ToastService);
+  private readonly printManager = inject(PrintManagerService);
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly search$ = new Subject<string>();
@@ -912,16 +914,32 @@ export class MasterPageComponent implements OnInit {
   printBarcode(): void {
     const barcode = this.selectedBarcode();
     if (!barcode) return;
-    const printWindow = window.open('', '_blank', 'width=720,height=520');
-    if (!printWindow) {
-      this.toast.warning('Allow pop-ups to print the barcode.', 'Print window blocked');
-      return;
-    }
     const safeName = this.escapeHtml(barcode.productName);
     const safeCode = this.escapeHtml(barcode.productCode);
+    const safePart = barcode.partNo ? this.escapeHtml(barcode.partNo) : '';
     const safeValue = this.escapeHtml(barcode.barcode);
-    printWindow.document.write(`<!doctype html><html><head><title>${safeCode} barcode</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:36px;color:#172033}.label{width:420px;margin:30px auto;padding:22px;border:1px solid #dbe2ea;border-radius:8px}img{display:block;width:100%;height:auto;margin:18px auto 8px}h2{font-size:18px;margin:0 0 8px}.code{font-size:14px;letter-spacing:2px;font-weight:700}.value{font-size:12px;color:#475569;margin-top:8px}@media print{body{padding:0}.label{border:0;margin:0 auto}}</style></head><body><div class="label"><h2>${safeName}</h2><div class="code">${safeCode}</div><img src="${barcode.imageUrl}" alt="Product barcode"><div class="value">${safeValue}</div></div><script>window.onload=()=>{window.focus();window.print();};</script></body></html>`);
-    printWindow.document.close();
+    const labelBody = `
+      <div class="product-barcode-label" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5mm;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;color:#172033;text-align:center;overflow:hidden;">
+        <div class="label-product-name" style="width:100%;font-size:7px;font-weight:700;line-height:1.05;overflow-wrap:anywhere;word-break:break-word;">${safeName}</div>
+        <div class="label-product-identifiers" style="width:100%;font-size:6px;font-weight:600;line-height:1.05;overflow-wrap:anywhere;word-break:break-word;">${safeCode}${safePart ? ' · ' + safePart : ''}</div>
+        <img class="label-barcode-image" src="${barcode.imageUrl}" alt="Product barcode" style="display:block;width:auto;max-width:82%;height:auto;max-height:11mm;object-fit:contain;margin:0 auto;" />
+        <div class="label-barcode-value" style="width:100%;font-size:6px;line-height:1.05;color:#475569;overflow-wrap:anywhere;">${safeValue}</div>
+      </div>
+    `;
+    void this.printManager.print({
+      documentType: 'PRODUCT_BARCODE_LABEL',
+      documentId: barcode.productUuid,
+      documentNumber: barcode.productCode,
+      documentTitle: `${barcode.productCode} Barcode Label`,
+      htmlContent: labelBody,
+      labelData: {
+        productName: barcode.productName,
+        productCode: barcode.productCode,
+        partNumber: barcode.partNo ?? undefined,
+        barcodeValue: barcode.barcode,
+        barcodeImageDataUrl: barcode.imageUrl
+      }
+    });
   }
 
   private escapeHtml(value: string): string {

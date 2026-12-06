@@ -1,0 +1,127 @@
+@if (printManager.dialogState(); as state) {
+  <div class="print-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="print-dialog-title">
+    <div class="print-dialog-card">
+      <header class="print-dialog-header">
+        <div>
+          <h3 id="print-dialog-title">Print {{ documentTypeLabel() }}</h3>
+          <p class="print-dialog-subtitle">
+            {{ state.request.documentTitle }}
+            @if (state.request.documentNumber) {
+              <span>· {{ state.request.documentNumber }}</span>
+            }
+          </p>
+        </div>
+        <button type="button" class="close-btn" (click)="printManager.cancelDialog()" aria-label="Close print dialog">×</button>
+      </header>
+
+      @if (state.unavailableWarning) {
+        <div class="print-warning-banner" role="alert">
+          <strong>Printer unavailable</strong>
+          <span>{{ state.unavailableWarning }}</span>
+        </div>
+      }
+
+      <div class="print-dialog-body" [class.with-preview]="showPreview()">
+        <div class="print-controls-panel">
+          <div class="field-group">
+            <label for="print-override-printer">Printer</label>
+            <select
+              id="print-override-printer"
+              [ngModel]="selectedPrinterId()"
+              (ngModelChange)="selectedPrinterId.set($event ? +$event : null)"
+            >
+              <option [ngValue]="null">
+                {{ printManager.isElectron() ? 'System Default Printer' : 'Browser Print Dialog' }}
+              </option>
+              @for (printer of state.printers; track printer.id) {
+                <option [ngValue]="printer.id">
+                  {{ printer.printerName }} ({{ printer.printerCategory }}){{ printer.isDefault ? ' ★ Default' : '' }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="print-override-profile">Print Profile</label>
+            <small class="profile-compatibility-hint">
+              @if (state.request.documentType === 'PRODUCT_BARCODE_LABEL' || state.request.documentType === 'PRODUCT_PRICE_LABEL') {
+                Barcode label profiles are available for product label documents.
+              } @else {
+                Barcode label profiles are not available for invoices, receipts or reports.
+              }
+            </small>
+            <select
+              id="print-override-profile"
+              [ngModel]="selectedProfileId()"
+              (ngModelChange)="onProfileChange($event)"
+            >
+              @for (profile of compatibleProfiles(); track profile.id) {
+                <option [ngValue]="profile.id">
+                  {{ profile.profileName }} ({{ profile.paperSize }})
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="field-row">
+            <div class="field-group">
+              <label for="print-override-copies">Copies</label>
+              <input
+                id="print-override-copies"
+                type="number"
+                min="1"
+                max="20"
+                [ngModel]="copies()"
+                (ngModelChange)="copies.set($event)"
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="print-override-orientation">Orientation</label>
+              <select
+                id="print-override-orientation"
+                [ngModel]="orientation()"
+                (ngModelChange)="orientation.set($event)"
+              >
+                <option value="PORTRAIT">Portrait</option>
+                <option value="LANDSCAPE">Landscape</option>
+              </select>
+            </div>
+          </div>
+
+          @if (selectedProfile(); as profile) {
+            <div class="profile-summary">
+              <span>Paper: <strong>{{ profile.paperWidth }} × {{ profile.paperHeight }} mm</strong></span>
+              <span>Scale: <strong>{{ profile.scale }}×</strong></span>
+            </div>
+          }
+
+          <label class="preview-toggle">
+            <input type="checkbox" [ngModel]="showPreview()" (ngModelChange)="showPreview.set($event)" />
+            <span>Show live print preview</span>
+          </label>
+        </div>
+
+        @if (showPreview()) {
+          <div class="print-preview-panel">
+            <div class="preview-bar">Print Preview</div>
+            <iframe
+              class="preview-frame"
+              title="Document print preview"
+              [srcdoc]="previewHtml()"
+            ></iframe>
+          </div>
+        }
+      </div>
+
+      <footer class="print-dialog-footer">
+        <button type="button" class="secondary-btn" (click)="printManager.cancelDialog()" [disabled]="printManager.printingInProgress()">
+          Cancel
+        </button>
+        <button type="button" class="primary-btn" (click)="submitPrint()" [disabled]="printManager.printingInProgress()">
+          {{ printManager.printingInProgress() ? 'Printing…' : (state.unavailableWarning ? 'Retry Print' : 'Print') }}
+        </button>
+      </footer>
+    </div>
+  </div>
+}

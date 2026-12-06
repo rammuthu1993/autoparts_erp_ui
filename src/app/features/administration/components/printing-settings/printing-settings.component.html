@@ -1,0 +1,615 @@
+<div class="printing-settings">
+  <div class="printing-subtabs" role="tablist" aria-label="Printing configuration sections">
+    <button type="button" role="tab" [class.active]="subTab() === 'devices'" (click)="subTab.set('devices')">
+      Printer Devices ({{ printers().length }})
+    </button>
+    <button type="button" role="tab" [class.active]="subTab() === 'profiles'" (click)="subTab.set('profiles')">
+      Print Profiles ({{ profiles().length }})
+    </button>
+    <button type="button" role="tab" [class.active]="subTab() === 'mappings'" (click)="subTab.set('mappings')">
+      Document Printer Mapping
+    </button>
+    <button type="button" role="tab" [class.active]="subTab() === 'templates'" (click)="subTab.set('templates')">
+      Print Templates
+    </button>
+    <button type="button" role="tab" [class.active]="subTab() === 'history'" (click)="subTab.set('history'); loadJobs(0)">
+      Print History
+    </button>
+  </div>
+
+  <div class="env-banner">
+    @if (isElectron) {
+      <span><strong>Desktop Mode (Electron):</strong> Direct OS printer discovery and silent printing are available for this workstation.</span>
+    } @else {
+      <span><strong>Browser Mode:</strong> Printing uses the browser's native print dialog and CSS page sizing. Install/open the Windows desktop app for direct OS printer discovery.</span>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="state-box">Loading printing configuration…</div>
+  } @else {
+    <!-- 1. PRINTER DEVICES -->
+    @if (subTab() === 'devices') {
+      <div class="toolbar">
+        <div class="filters">
+          <input
+            type="search"
+            placeholder="Search printer name or OS device…"
+            [ngModel]="printerSearch()"
+            (ngModelChange)="printerSearch.set($event)"
+          />
+          <select [ngModel]="printerCategoryFilter()" (ngModelChange)="printerCategoryFilter.set($event)">
+            <option value="">All Categories</option>
+            <option value="THERMAL">Thermal Receipt</option>
+            <option value="LASER">Laser</option>
+            <option value="INKJET">Inkjet</option>
+            <option value="BARCODE_LABEL">Barcode Label</option>
+            <option value="DOT_MATRIX">Dot Matrix</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button type="button" class="ghost" (click)="refreshOsPrinters(false)" [disabled]="discovering()">
+            {{ discovering() ? 'Refreshing…' : 'Refresh Printer List' }}
+          </button>
+          @if (canCreate()) {
+            <button type="button" class="primary" (click)="openAddPrinter()">+ Add Printer</button>
+          }
+        </div>
+      </div>
+
+      @if (enabledPrinters().length > 0 && canManage()) {
+        <div class="default-printer-bar">
+          <label for="quick-default-printer"><strong>Default Workstation Printer:</strong></label>
+          <select
+            id="quick-default-printer"
+            [ngModel]="defaultPrinter()?.id ?? null"
+            (ngModelChange)="onQuickDefaultPrinterChange($event)"
+          >
+            <option [ngValue]="null" disabled>Select default printer…</option>
+            @for (p of enabledPrinters(); track p.id) {
+              <option [ngValue]="p.id">{{ p.printerName }} ({{ p.printerCategory }} · {{ p.systemPrinterName }})</option>
+            }
+          </select>
+        </div>
+      }
+
+      @if (isElectron && osPrinters().length > 0) {
+        <div class="detected-strip">
+          <span>Detected OS Printers:</span>
+          @for (os of osPrinters(); track os.name) {
+            <button type="button" class="detected-chip" (click)="openAddPrinter(os)" title="Click to register this OS printer">
+              {{ os.displayName }}{{ os.isDefault ? ' (OS Default)' : '' }} +
+            </button>
+          }
+        </div>
+      }
+
+      @if (filteredPrinters().length === 0) {
+        <div class="state-box">
+          No printers registered for this workstation yet.
+          @if (canCreate()) {
+            <button type="button" class="link-btn" (click)="openAddPrinter()">Register your first printer</button>
+          }
+        </div>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Printer Name</th>
+                <th>OS Printer</th>
+                <th>Category</th>
+                <th>Connection</th>
+                <th>Status</th>
+                <th>Docs</th>
+                <th>Last Detected</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (printer of filteredPrinters(); track printer.id) {
+                <tr>
+                  <td>
+                    <strong>{{ printer.printerName }}</strong>
+                    @if (printer.isDefault) {
+                      <span class="badge default">Default</span>
+                    }
+                  </td>
+                  <td><code>{{ printer.systemPrinterName }}</code></td>
+                  <td>{{ printer.printerCategory }}</td>
+                  <td>{{ printer.connectionType }} · {{ printer.protocol }}</td>
+                  <td>
+                    @switch (isPrinterDetectedOnline(printer)) {
+                      @case ('online') { <span class="badge ok">Available</span> }
+                      @case ('browser') { <span class="badge info">Browser Dialog</span> }
+                      @case ('offline') { <span class="badge warn">Unavailable</span> }
+                      @case ('disabled') { <span class="badge muted">Disabled</span> }
+                    }
+                  </td>
+                  <td>{{ printer.assignedDocumentCount }}</td>
+                  <td>{{ printer.lastDetectedAt ? (printer.lastDetectedAt | date:'short') : '—' }}</td>
+                  <td class="row-actions">
+                    @if (canTest()) {
+                      <button type="button" class="mini-btn" (click)="testPrinter(printer)">Test Print</button>
+                    }
+                    @if (canManage()) {
+                      <button type="button" class="mini-btn" (click)="openEditPrinter(printer)">Edit</button>
+                      @if (!printer.isDefault && printer.isEnabled) {
+                        <button type="button" class="mini-btn" (click)="setDefaultPrinter(printer)">Set Default</button>
+                      }
+                      <button type="button" class="mini-btn" (click)="togglePrinterEnabled(printer)">
+                        {{ printer.isEnabled ? 'Disable' : 'Enable' }}
+                      </button>
+                    }
+                    @if (canDelete()) {
+                      <button type="button" class="mini-btn danger" (click)="deleteConfirm.set({ kind: 'printer', id: printer.id, name: printer.printerName })">
+                        Remove
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
+    <!-- 2. PRINT PROFILES -->
+    @if (subTab() === 'profiles') {
+      <div class="toolbar">
+        <div><strong>Reusable Print Profiles</strong></div>
+        @if (canCreate()) {
+          <button type="button" class="primary" (click)="openAddProfile()">+ Add Profile</button>
+        }
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Profile Name</th>
+              <th>Category</th>
+              <th>Paper Size</th>
+              <th>Dimensions (mm)</th>
+              <th>Orientation</th>
+              <th>Copies</th>
+              <th>Options</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (profile of profiles(); track profile.id) {
+              <tr>
+                <td>
+                  <strong>{{ profile.profileName }}</strong>
+                  @if (profile.isSystemDefault) { <span class="badge info">Default</span> }
+                </td>
+                <td>{{ profile.printerCategory }}</td>
+                <td>{{ profile.paperSize }}</td>
+                <td>{{ profile.paperWidth }} × {{ profile.paperHeight }}</td>
+                <td>{{ profile.orientation }}</td>
+                <td>{{ profile.copies }}</td>
+                <td>
+                  {{ profile.scale }}×
+                  @if (profile.cutAfterPrint) { · Cut }
+                  @if (profile.drawerKick) { · Drawer }
+                </td>
+                <td class="row-actions">
+                  @if (canManage()) {
+                    <button type="button" class="mini-btn" (click)="openEditProfile(profile)">Edit</button>
+                  }
+                  @if (canDelete() && !profile.isSystemDefault) {
+                    <button type="button" class="mini-btn danger" (click)="deleteConfirm.set({ kind: 'profile', id: profile.id, name: profile.profileName })">
+                      Delete
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <!-- 3. DOCUMENT PRINTER MAPPING -->
+    @if (subTab() === 'mappings') {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Document Type</th>
+              <th>Assigned Printer</th>
+              <th>Print Profile</th>
+              <th>Copies</th>
+              <th>Auto-Print</th>
+              <th>Preview</th>
+              <th>Override</th>
+              <th>Active</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of mappings(); track m.documentType) {
+              <tr>
+                <td><strong>{{ docLabel(m.documentType) }}</strong></td>
+                <td>
+                  <select [(ngModel)]="m.printerDeviceId" [disabled]="!canManage()">
+                    <option [ngValue]="null">Workstation Default / Dialog</option>
+                    @for (p of enabledPrinters(); track p.id) {
+                      <option [ngValue]="p.id">{{ p.printerName }} ({{ p.printerCategory }})</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <select [(ngModel)]="m.printProfileId" [disabled]="!canManage()">
+                    @for (prof of profiles(); track prof.id) {
+                      <option [ngValue]="prof.id">{{ prof.profileName }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <input type="number" min="1" max="20" class="copies-input" [(ngModel)]="m.defaultCopies" [disabled]="!canManage()" />
+                </td>
+                <td><input type="checkbox" [(ngModel)]="m.autoPrint" [disabled]="!canManage()" /></td>
+                <td><input type="checkbox" [(ngModel)]="m.requirePreview" [disabled]="!canManage()" /></td>
+                <td><input type="checkbox" [(ngModel)]="m.allowManualOverride" [disabled]="!canManage()" /></td>
+                <td><input type="checkbox" [(ngModel)]="m.isEnabled" [disabled]="!canManage()" /></td>
+                <td>
+                  @if (canManage()) {
+                    <button type="button" class="mini-btn primary" (click)="saveMapping(m)">Save</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <!-- 4. PRINT TEMPLATES -->
+    @if (subTab() === 'templates') {
+      <div class="toolbar">
+        <div><strong>Document Print Templates</strong></div>
+        @if (canCreate()) {
+          <button type="button" class="primary" (click)="openAddTemplate()">+ Add Template</button>
+        }
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Template Name</th>
+              <th>Document Type</th>
+              <th>Layout Type</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tpl of templates(); track tpl.id) {
+              <tr>
+                <td>
+                  <strong>{{ tpl.templateName }}</strong>
+                  @if (tpl.isDefault) { <span class="badge default">Default</span> }
+                </td>
+                <td>{{ docLabel(tpl.documentType) }}</td>
+                <td>{{ tpl.layoutType }}</td>
+                <td><span class="badge" [class.ok]="tpl.isEnabled" [class.muted]="!tpl.isEnabled">{{ tpl.isEnabled ? 'Active' : 'Disabled' }}</span></td>
+                <td class="row-actions">
+                  @if (canManage()) {
+                    <button type="button" class="mini-btn" (click)="openEditTemplate(tpl)">Edit</button>
+                    @if (!tpl.isDefault) {
+                      <button type="button" class="mini-btn" (click)="setDefaultTemplate(tpl)">Set Default</button>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <!-- 5. PRINT HISTORY -->
+    @if (subTab() === 'history') {
+      <div class="toolbar">
+        <div class="filters">
+          <select [ngModel]="jobDocFilter()" (ngModelChange)="jobDocFilter.set($event); loadJobs(0)">
+            <option value="">All Documents</option>
+            @for (doc of documentTypeEntries; track doc.code) {
+              <option [value]="doc.code">{{ doc.label }}</option>
+            }
+          </select>
+          <select [ngModel]="jobStatusFilter()" (ngModelChange)="jobStatusFilter.set($event); loadJobs(0)">
+            <option value="">All Statuses</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="SUBMITTED_TO_OS">Submitted to OS</option>
+            <option value="DIALOG_OPENED">Print Dialog Opened</option>
+            <option value="FAILED">Failed</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        </div>
+        <button type="button" class="ghost" (click)="loadJobs(jobsPage())">Refresh</button>
+      </div>
+
+      @if (jobs().length === 0) {
+        <div class="state-box">No print jobs recorded yet.</div>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Document</th>
+                <th>Ref #</th>
+                <th>Printer</th>
+                <th>Profile</th>
+                <th>Env</th>
+                <th>Copies</th>
+                <th>Status</th>
+                <th>User</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (job of jobs(); track job.id) {
+                <tr>
+                  <td>{{ job.requestedAt | date:'short' }}</td>
+                  <td>{{ docLabel(job.documentType) }}</td>
+                  <td>{{ job.documentNumber || job.documentId || '—' }}</td>
+                  <td>{{ job.printerNameSnapshot || '—' }}</td>
+                  <td>{{ job.profileNameSnapshot || '—' }}</td>
+                  <td>{{ job.executionEnvironment }}</td>
+                  <td>{{ job.copies }}</td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.ok]="job.status === 'COMPLETED' || job.status === 'SUBMITTED_TO_OS'"
+                      [class.info]="job.status === 'DIALOG_OPENED'"
+                      [class.danger]="job.status === 'FAILED'"
+                      [class.muted]="job.status === 'CANCELLED'"
+                      [title]="job.errorMessage || ''"
+                    >
+                      {{ job.status }}
+                    </span>
+                  </td>
+                  <td>{{ job.requestedBy || '—' }}</td>
+                  <td>
+                    <button type="button" class="mini-btn" (click)="reprintJob(job)">Reprint</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span>Showing page {{ jobsPage() + 1 }} of {{ jobsTotalPages() || 1 }} ({{ jobsTotalElements() }} total)</span>
+          <div class="pager-btns">
+            <button type="button" class="mini-btn" [disabled]="jobsPage() <= 0" (click)="loadJobs(jobsPage() - 1)">Previous</button>
+            <button type="button" class="mini-btn" [disabled]="jobsPage() + 1 >= jobsTotalPages()" (click)="loadJobs(jobsPage() + 1)">Next</button>
+          </div>
+        </div>
+      }
+    }
+  }
+</div>
+
+<!-- PRINTER MODAL -->
+@if (showPrinterModal()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>{{ editingPrinterId() ? 'Edit Printer Device' : 'Register Printer Device' }}</h3>
+      <div class="form-grid">
+        <label>
+          <span>Printer Name *</span>
+          <input type="text" [ngModel]="printerForm().printerName" (ngModelChange)="updatePrinterFormField('printerName', $event)" placeholder="e.g. Counter POS Thermal" />
+        </label>
+        <label>
+          <span>Operating System Printer Name *</span>
+          <input type="text" [ngModel]="printerForm().systemPrinterName" (ngModelChange)="updatePrinterFormField('systemPrinterName', $event)" placeholder="e.g. EPSON TM-T82" />
+        </label>
+        <label>
+          <span>Printer Category *</span>
+          <select [ngModel]="printerForm().printerCategory" (ngModelChange)="updatePrinterFormField('printerCategory', $event)">
+            <option value="THERMAL">Thermal Receipt</option>
+            <option value="LASER">Laser</option>
+            <option value="INKJET">Inkjet</option>
+            <option value="BARCODE_LABEL">Barcode Label</option>
+            <option value="DOT_MATRIX">Dot Matrix</option>
+          </select>
+        </label>
+        <label>
+          <span>Connection Type *</span>
+          <select [ngModel]="printerForm().connectionType" (ngModelChange)="updatePrinterFormField('connectionType', $event)">
+            <option value="OS_INSTALLED">OS Installed Printer</option>
+            <option value="USB_DRIVER">USB Driver</option>
+            <option value="NETWORK">Network (TCP/IP)</option>
+            <option value="BROWSER_DIALOG">Browser Print Dialog</option>
+          </select>
+        </label>
+      </div>
+
+      <button type="button" class="expand-btn" (click)="showAdvancedPrinter.set(!showAdvancedPrinter())">
+        {{ showAdvancedPrinter() ? '▾ Hide' : '▸ Show' }} Advanced Protocol &amp; Network Options
+      </button>
+
+      @if (showAdvancedPrinter()) {
+        <div class="form-grid advanced-box">
+          <label>
+            <span>Protocol</span>
+            <select [ngModel]="printerForm().protocol" (ngModelChange)="updatePrinterFormField('protocol', $event)">
+              <option value="OS_DRIVER">OS Driver (Standard)</option>
+              <option value="ESC_POS">ESC/POS (Thermal only)</option>
+              <option value="ZPL">ZPL (Barcode Label only)</option>
+              <option value="TSPL">TSPL (Barcode Label only)</option>
+            </select>
+          </label>
+          @if (printerForm().connectionType === 'NETWORK') {
+            <label>
+              <span>Host / IP Address *</span>
+              <input type="text" [ngModel]="printerForm().host" (ngModelChange)="updatePrinterFormField('host', $event)" placeholder="192.168.1.50" />
+            </label>
+            <label>
+              <span>Port *</span>
+              <input type="number" min="1" max="65535" [ngModel]="printerForm().port" (ngModelChange)="updatePrinterFormField('port', $event)" />
+            </label>
+          }
+        </div>
+      }
+
+      <div class="checkbox-row">
+        <label><input type="checkbox" [ngModel]="printerForm().isEnabled" (ngModelChange)="updatePrinterFormField('isEnabled', $event)" /> Enabled</label>
+        <label><input type="checkbox" [ngModel]="printerForm().isDefault" (ngModelChange)="updatePrinterFormField('isDefault', $event)" /> Set as workstation default</label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="ghost" (click)="showPrinterModal.set(false)" [disabled]="saving()">Cancel</button>
+        <button type="button" class="primary" (click)="savePrinter()" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save Printer' }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- PROFILE MODAL -->
+@if (showProfileModal()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>{{ editingProfileId() ? 'Edit Print Profile' : 'Create Print Profile' }}</h3>
+      <div class="form-grid">
+        <label>
+          <span>Profile Name *</span>
+          <input type="text" [ngModel]="profileForm().profileName" (ngModelChange)="updateProfileField('profileName', $event)" />
+        </label>
+        <label>
+          <span>Category *</span>
+          <select [ngModel]="profileForm().printerCategory" (ngModelChange)="updateProfileField('printerCategory', $event)">
+            <option value="THERMAL">Thermal</option>
+            <option value="LASER">Laser</option>
+            <option value="INKJET">Inkjet</option>
+            <option value="BARCODE_LABEL">Barcode Label</option>
+            <option value="DOT_MATRIX">Dot Matrix</option>
+          </select>
+        </label>
+        <label>
+          <span>Paper Size *</span>
+          <select [ngModel]="profileForm().paperSize" (ngModelChange)="onProfilePaperSizeChange($event)">
+            @for (ps of paperSizeEntries; track ps.code) {
+              <option [value]="ps.code">{{ ps.label }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <span>Orientation</span>
+          <select [ngModel]="profileForm().orientation" (ngModelChange)="updateProfileField('orientation', $event)">
+            <option value="PORTRAIT">Portrait</option>
+            <option value="LANDSCAPE">Landscape</option>
+          </select>
+        </label>
+        <label>
+          <span>Width (mm)</span>
+          <input type="number" step="0.1" [ngModel]="profileForm().paperWidth" (ngModelChange)="updateProfileField('paperWidth', +$event)" />
+        </label>
+        <label>
+          <span>Height (mm)</span>
+          <input type="number" step="0.1" [ngModel]="profileForm().paperHeight" (ngModelChange)="updateProfileField('paperHeight', +$event)" />
+        </label>
+        <label>
+          <span>Copies</span>
+          <input type="number" min="1" max="20" [ngModel]="profileForm().copies" (ngModelChange)="updateProfileField('copies', +$event)" />
+        </label>
+        <label>
+          <span>Scale (0.25 – 2.0)</span>
+          <input type="number" step="0.05" min="0.25" max="2" [ngModel]="profileForm().scale" (ngModelChange)="updateProfileField('scale', +$event)" />
+        </label>
+      </div>
+
+      <button type="button" class="expand-btn" (click)="showAdvancedProfile.set(!showAdvancedProfile())">
+        {{ showAdvancedProfile() ? '▾ Hide' : '▸ Show' }} Advanced Margins, Hardware &amp; Label Options
+      </button>
+
+      @if (showAdvancedProfile()) {
+        <div class="form-grid advanced-box">
+          <label><span>Margin Top (mm)</span><input type="number" [ngModel]="profileForm().marginTop" (ngModelChange)="updateProfileField('marginTop', +$event)" /></label>
+          <label><span>Margin Bottom (mm)</span><input type="number" [ngModel]="profileForm().marginBottom" (ngModelChange)="updateProfileField('marginBottom', +$event)" /></label>
+          <label><span>Margin Left (mm)</span><input type="number" [ngModel]="profileForm().marginLeft" (ngModelChange)="updateProfileField('marginLeft', +$event)" /></label>
+          <label><span>Margin Right (mm)</span><input type="number" [ngModel]="profileForm().marginRight" (ngModelChange)="updateProfileField('marginRight', +$event)" /></label>
+          <label><span>Encoding</span><input type="text" [ngModel]="profileForm().encoding" (ngModelChange)="updateProfileField('encoding', $event)" /></label>
+          <label><span>DPI</span><input type="number" [ngModel]="profileForm().dpi" (ngModelChange)="updateProfileField('dpi', +$event)" /></label>
+          <label><span>Footer Text</span><input type="text" [ngModel]="profileForm().footerText" (ngModelChange)="updateProfileField('footerText', $event)" /></label>
+          @if (profileForm().printerCategory === 'THERMAL') {
+            <div class="checkbox-row">
+              <label><input type="checkbox" [ngModel]="profileForm().cutAfterPrint" (ngModelChange)="updateProfileField('cutAfterPrint', $event)" /> Cut paper</label>
+              <label><input type="checkbox" [ngModel]="profileForm().drawerKick" (ngModelChange)="updateProfileField('drawerKick', $event)" /> Cash drawer kick</label>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="ghost" (click)="showProfileModal.set(false)" [disabled]="saving()">Cancel</button>
+        <button type="button" class="primary" (click)="saveProfile()" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save Profile' }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- TEMPLATE MODAL -->
+@if (showTemplateModal()) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>{{ editingTemplateId() ? 'Edit Print Template' : 'Create Print Template' }}</h3>
+      <div class="form-grid">
+        <label>
+          <span>Template Name *</span>
+          <input type="text" [ngModel]="templateForm().templateName" (ngModelChange)="updateTemplateField('templateName', $event)" />
+        </label>
+        <label>
+          <span>Document Type *</span>
+          <select [ngModel]="templateForm().documentType" (ngModelChange)="updateTemplateField('documentType', $event)">
+            @for (doc of documentTypeEntries; track doc.code) {
+              <option [value]="doc.code">{{ doc.label }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <span>Layout Type *</span>
+          <select [ngModel]="templateForm().layoutType" (ngModelChange)="updateTemplateField('layoutType', $event)">
+            <option value="THERMAL_RECEIPT">Thermal Receipt</option>
+            <option value="A4_DOCUMENT">A4 Document</option>
+            <option value="A5_DOCUMENT">A5 Document</option>
+            <option value="BARCODE_LABEL">Barcode Label</option>
+            <option value="DOT_MATRIX">Dot Matrix</option>
+          </select>
+        </label>
+        <label>
+          <span>Footer Text</span>
+          <input type="text" [ngModel]="templateForm().footerText" (ngModelChange)="updateTemplateField('footerText', $event)" />
+        </label>
+      </div>
+      <div class="checkbox-row">
+        <label><input type="checkbox" [ngModel]="templateForm().showLogo" (ngModelChange)="updateTemplateField('showLogo', $event)" /> Show Business Logo</label>
+        <label><input type="checkbox" [ngModel]="templateForm().showGstBreakup" (ngModelChange)="updateTemplateField('showGstBreakup', $event)" /> Show GST Breakup</label>
+        <label><input type="checkbox" [ngModel]="templateForm().showHsnSac" (ngModelChange)="updateTemplateField('showHsnSac', $event)" /> Show HSN/SAC</label>
+        <label><input type="checkbox" [ngModel]="templateForm().isDefault" (ngModelChange)="updateTemplateField('isDefault', $event)" /> Default Template</label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="ghost" (click)="showTemplateModal.set(false)" [disabled]="saving()">Cancel</button>
+        <button type="button" class="primary" (click)="saveTemplate()" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save Template' }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- DELETE CONFIRM MODAL -->
+@if (deleteConfirm(); as target) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card small">
+      <h3>Confirm Removal</h3>
+      <p>Are you sure you want to remove {{ target.kind }} <strong>{{ target.name }}</strong>?</p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" (click)="deleteConfirm.set(null)">Cancel</button>
+        <button type="button" class="danger-btn" (click)="confirmDelete()">Remove</button>
+      </div>
+    </div>
+  </div>
+}

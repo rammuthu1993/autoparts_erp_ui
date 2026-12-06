@@ -12,11 +12,13 @@ import { ToastService } from '../../../../core/notifications/toast.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
+import { PrintingSettingsComponent } from '../../components/printing-settings/printing-settings.component';
 
 type AdminTab = 'users' | 'roles' | 'audit' | 'settings';
 type SettingsSection =
   | 'business-profile'
   | 'invoice'
+  | 'printing'
   | 'financial-year'
   | 'audit-retention'
   | 'security-policy'
@@ -174,7 +176,7 @@ const CRITICAL_ADMIN_PERMISSIONS = [
 @Component({
   selector: 'app-administration',
   standalone: true,
-  imports: [CommonModule, FormsModule, SkeletonComponent, AppIconComponent, AppTooltipDirective],
+  imports: [CommonModule, FormsModule, SkeletonComponent, AppIconComponent, AppTooltipDirective, PrintingSettingsComponent],
   templateUrl: './administration.component.html',
   styleUrl: './administration.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -300,6 +302,7 @@ export class AdministrationComponent {
     switch (section) {
       case 'business-profile': return this.auth.hasPermission('SETTINGS.BUSINESS_PROFILE.VIEW');
       case 'invoice': return this.auth.hasPermission('SETTINGS.INVOICE.VIEW');
+      case 'printing': return this.isAdmin() || this.auth.hasPermission('SETTINGS.PRINTING.VIEW');
       case 'financial-year': return this.auth.hasPermission('SETTINGS.FINANCIAL_YEAR.VIEW');
       case 'audit-retention': return this.auth.hasPermission('SETTINGS.AUDIT_RETENTION.VIEW');
       case 'security-policy': return this.auth.hasPermission('SETTINGS.SECURITY_POLICY.VIEW');
@@ -1118,6 +1121,11 @@ export class AdministrationComponent {
   loadSettingsSection(section: SettingsSection): void {
     if (!this.canSettingsView(section)) {
       this.settingsError.set('You do not have permission to view this settings section.');
+      return;
+    }
+    if (section === 'printing') {
+      this.settingsError.set(null);
+      this.settingsLoading.set(false);
       return;
     }
     this.settingsError.set(null);

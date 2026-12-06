@@ -349,6 +349,10 @@
           <strong>Invoice &amp; document</strong>
           <small>Prefix, padding, print &amp; terms</small>
         </button>
+        <button type="button" class="role-option" [class.selected]="settingsSection() === 'printing'" (click)="selectSettingsSection('printing')">
+          <strong>Printing configuration</strong>
+          <small>Printers, profiles, mappings &amp; history</small>
+        </button>
         <button type="button" class="role-option" [class.selected]="settingsSection() === 'financial-year'" (click)="selectSettingsSection('financial-year')">
           <strong>Financial year</strong>
           <small>FY dates &amp; period lock controls</small>
@@ -379,6 +383,7 @@
                 @switch (settingsSection()) {
                   @case ('business-profile') { Business profile }
                   @case ('invoice') { Invoice &amp; document settings }
+                  @case ('printing') { Printing configuration }
                   @case ('financial-year') { Financial year &amp; period lock }
                   @case ('audit-retention') { Audit retention policy }
                   @case ('security-policy') { Security policy <span class="readonly">Read only</span> }
@@ -389,7 +394,7 @@
                 }
               </h2>
             </div>
-            @if (settingsSection() !== 'security-policy' && settingsSection() !== 'runtime-status' && canSettingsUpdate(settingsSection())) {
+            @if (settingsSection() !== 'security-policy' && settingsSection() !== 'runtime-status' && settingsSection() !== 'printing' && canSettingsUpdate(settingsSection())) {
               <div class="actions">
                 @if (!settingsEditMode()) {
                   <button class="primary" type="button" (click)="startSettingsEdit()">Edit settings</button>
@@ -565,6 +570,10 @@
               <div><span>Business time zone</span><strong>{{ rs.businessTimeZone }}</strong></div>
               <div><span>Checked at</span><strong>{{ rs.checkedAt | date:'dd MMM yyyy, HH:mm:ss' }}</strong></div>
             </div>
+          }
+
+          @if (settingsSection() === 'printing') {
+            <app-printing-settings />
           }
         }
       </article>

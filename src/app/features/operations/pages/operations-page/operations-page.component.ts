@@ -10,7 +10,7 @@ import { PurchaseDraftDialogComponent } from '../../components/purchase-draft-di
 import * as XLSX from 'xlsx';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { catchError, debounceTime, finalize, forkJoin, fromEvent, of, Subscription, filter } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
@@ -31,6 +31,17 @@ interface Stock { productUuid: string; productCode: string; partNo: string; prod
 interface Register { uuid: string; registerCode: string; name: string; description?: string; active: boolean; }
 interface Session { uuid: string; registerUuid: string; registerName: string; fundType?: FundType; openingBalance: number; totalCashIn?: number; totalCashOut?: number; expectedClosingBalance: number; actualClosingBalance?: number; difference?: number; status: string; openedAt: string; closedAt?: string; openedByUsername?: string; closedByUsername?: string; openingNotes?: string; differenceReason?: string; }
 interface Closing { uuid: string; businessDate: string; closedAt: string; notes?: string; summary: any; }
+export interface DailyClosingTransaction {
+  timestamp: string;
+  transactionNumber: string;
+  transactionType: string;
+  referenceDocument?: string | null;
+  paymentMethod: string;
+  cashAccount: string;
+  amount: number;
+  username: string;
+  status: string;
+}
 export interface PurchaseLineRateHint {
   loading: boolean;
   supplierUuid: string | null;
@@ -53,7 +64,7 @@ export interface PurchaseLineRateHint {
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -116,6 +127,9 @@ export class OperationsPageComponent implements OnInit {
 
   // Cash register active session, history & movements
   readonly cashTab = signal<'registers' | 'sessions' | 'movements'>('registers');
+  readonly dailyTransactions = signal<DailyClosingTransaction[]>([]);
+  readonly dailyTransactionsLoading = signal(false);
+  readonly showDailyTransactions = signal(false);
   readonly myActiveCashSession = signal<Session | null>(null);
   readonly activeFundSessions = signal<{ PETTY_CASH: Session | null; ACCOUNT: Session | null }>({ PETTY_CASH: null, ACCOUNT: null });
   readonly registerFundSessions = signal<Record<string, { PETTY_CASH: Session | null; ACCOUNT: Session | null }>>({});
@@ -251,7 +265,10 @@ export class OperationsPageComponent implements OnInit {
       }
     }
     if (this.type() === 'inventory') { this.loadInventorySummary(); this.loadStock(); this.loadStockOptions(); }
-    if (this.type() === 'cash-register') { this.loadRegisters(); this.loadSessionHistory(); }
+    if (this.type() === 'cash-register') {
+      this.loadRegisters();
+      this.loadSessionHistory();
+    }
     if (this.type() === 'daily-closing') {
       this.loadClosings();
       this.loadOpenSessionsForDailyClosing();
@@ -1186,6 +1203,19 @@ export class OperationsPageComponent implements OnInit {
           this.toast.success(`${this.fundLabel(fundType)} session opened for ${r.name}.`);
         },
         error: e => this.toast.error(e?.error?.message || 'Could not open session.')
+      });
+  }
+  loadDailyTransactions(): void {
+    const businessDate = this.dailyForm.controls.businessDate.value;
+    if (!businessDate) return;
+    this.showDailyTransactions.set(true);
+    this.dailyTransactionsLoading.set(true);
+    this.http.get<DailyClosingTransaction[]>(`${this.base}/daily-closings/transactions`, {
+      params: new HttpParams().set('businessDate', businessDate)
+    }).pipe(finalize(() => this.dailyTransactionsLoading.set(false)))
+      .subscribe({
+        next: list => this.dailyTransactions.set(list ?? []),
+        error: () => this.toast.error('Could not load transaction details for this business date.')
       });
   }
   closeSession(r: Register, fundType?: FundType): void {

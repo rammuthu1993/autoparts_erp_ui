@@ -9,6 +9,7 @@ import { finalize, forkJoin, of } from 'rxjs';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { Router } from '@angular/router';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { PrintManagerService } from '../../../../core/printing/services/print-manager.service';
 import {
   CustomerLookup, FundType, PaymentMethod, ProductLookup, SalePaymentRequest, SaleResponse,
   SalesCancellationPreviewResponse, SalesCancellationRefundResponse,
@@ -44,6 +45,7 @@ export class SalesPageComponent implements OnInit {
   private readonly service = inject(SalesService);
   private readonly auth = inject(AuthStateService);
   private readonly toast = inject(ToastService);
+  private readonly printManager = inject(PrintManagerService);
   private readonly router = inject(Router);
   readonly isBillingPage = signal(false);
 
@@ -1383,15 +1385,22 @@ export class SalesPageComponent implements OnInit {
   }
 
   printInvoice(sale: SaleResponse): void {
-    const doc = this.buildInvoicePrintHtml(sale);
-    const popup = window.open('', '_blank', 'width=1000,height=800');
-    if (!popup) {
-      this.toast.error('Allow pop-ups to print the invoice.');
-      return;
-    }
-    popup.document.open();
-    popup.document.write(doc);
-    popup.document.close();
+    const doc = this.buildInvoicePrintHtml(sale).replace(/<script>window\.onload=\(\)=>window\.print\(\);<\/script>/i, '');
+    void this.printManager.print({
+      documentType: 'SALES_INVOICE',
+      documentId: sale.uuid,
+      documentNumber: sale.invoiceNumber,
+      documentTitle: `Tax Invoice ${sale.invoiceNumber}`,
+      htmlContent: doc,
+      receiptLines: [
+        sale.sellerProfile?.businessName || 'Autoparts ERP',
+        `Invoice: ${sale.invoiceNumber}`,
+        `Date: ${sale.saleDate}`,
+        `Customer: ${sale.customerName || 'Walk-in customer'}`,
+        ...(sale.products ?? []).map(item => `${item.productName} x${item.quantity} = ${this.money(item.lineTotal)}`),
+        `Grand Total: ${this.money(sale.grandTotal)}`
+      ]
+    });
   }
 
   openPayment(sale: SaleResponse): void {
