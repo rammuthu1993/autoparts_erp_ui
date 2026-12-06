@@ -67,7 +67,7 @@
             <tr>
               <th class="col-index">#</th>
               <th class="col-product">Product *</th>
-              <th class="col-product-code">Product code</th>
+              <!-- <th class="col-product-code">Product code</th> -->
               <th class="col-part-number">Part number</th>
               <th class="col-qty">Qty *</th>
               <th class="col-price">Unit price (₹) *</th>
@@ -97,6 +97,7 @@
                 <app-validation-message [control]="line.get('productUuid')" label="Product" requiredMessage="Product is required." />
                 @if (selectedProduct) {
                 <div class="product-row-meta">
+                  @if (selectedProduct.productCode) { <span>Code: {{ selectedProduct.productCode }}</span> }
                   @if (selectedProduct.hsnCode) { <span>HSN: {{ selectedProduct.hsnCode }}</span> }
                   @if (vm.stockLoaded()) {
                   <span>Stock: {{ vm.availableQuantity(selectedProduct.uuid) ?? 0 }} {{ selectedProduct.unit || 'units' }}</span>
@@ -104,11 +105,19 @@
                 </div>
                 }
               </td>
-              <td class="col-product-code identifier-cell">
+              <!-- <td class="col-product-code identifier-cell">
                 <span class="product-identifier" [class.is-placeholder]="!selectedProduct?.productCode">{{ selectedProduct?.productCode || '—' }}</span>
-              </td>
+              </td> -->
               <td class="col-part-number identifier-cell">
-                <span class="product-identifier" [class.is-placeholder]="!selectedProduct?.partNo">{{ selectedProduct?.partNo || '—' }}</span>
+                <input
+                  type="text"
+                  class="part-number-readonly"
+                  [class.is-placeholder]="!selectedProduct?.partNo"
+                  [value]="selectedProduct?.partNo || '—'"
+                  readonly
+                  tabindex="-1"
+                  aria-label="Part number"
+                />
               </td>
               <td class="col-qty">
                 <div class="qty-input-wrap">

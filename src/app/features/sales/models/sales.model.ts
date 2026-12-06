@@ -43,6 +43,7 @@ export interface SaleProductResponse {
   uuid: string;
   productUuid: string;
   productCode: string;
+  partNo?: string | null;
   productName: string;
   quantity: number;
   unit: string;

@@ -411,4 +411,42 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
 
     expect(await refundPromise).toEqual({ ok: true });
   });
+
+  it('proactively refreshes an idle session before the access token expires', async () => {
+    vi.useFakeTimers();
+    try {
+      authState.setSession({
+        accessToken: makeJwt(['ROLE_ADMIN']),
+        username: 'alice',
+        expiresInSeconds: 31
+      });
+
+      const initPromise = firstValueFrom(authService.initializeSession());
+      httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`).flush({
+        userUuid: 'u-1',
+        username: 'alice',
+        roles: ['ADMIN'],
+        permissions: ['SALES.VIEW']
+      });
+      await initPromise;
+
+      // The refresh is scheduled 30 seconds before the 31-second access-token expiry.
+      await vi.advanceTimersByTimeAsync(1_000);
+      const refreshReq = httpMock.expectOne(AUTH_API.refresh);
+      expect(refreshReq.request.withCredentials).toBe(true);
+      refreshReq.flush({
+        accessToken: makeJwt(['ROLE_ADMIN']) + '-rotated',
+        tokenType: 'Bearer',
+        expiresInSeconds: 900,
+        refreshExpiresInSeconds: 604800,
+        username: 'alice'
+      });
+
+      expect(authState.isAuthenticated()).toBe(true);
+      expect(authState.isAccessTokenExpiringSoon()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
 });

@@ -363,12 +363,15 @@ export class SalesPageComponent implements OnInit {
   }
 
   fieldError(control: any): string | null {
-    // Show validation as the user types; do not wait for blur/touched.
-    if (!control || (!control.touched && !control.dirty)) return null;
+    if (!control) return null;
+    // Product-driven line errors (duplicate product / stock) must show immediately on product selection
+    // even before the user edits the quantity input.
+    if (control.hasError('duplicateProduct')) return 'This product is already added. Update its quantity in the existing row.';
+    if (control.hasError('insufficientStock')) return `Only ${this.availableQuantity(control.parent?.get('productUuid')?.value) ?? 0} available. Reduce the quantity.`;
+    // Show other validation as the user types; do not wait for blur/touched.
+    if (!control.touched && !control.dirty) return null;
     if (control.hasError('required')) return 'This field is required.';
     if (control.hasError('min')) return 'Enter a value greater than or equal to the minimum.';
-    if (control.hasError('insufficientStock')) return `Only ${this.availableQuantity(control.parent?.get('productUuid')?.value) ?? 0} available. Reduce the quantity.`;
-    if (control.hasError('duplicateProduct')) return 'This product is already added. Update its quantity in the existing row.';
     if (control.hasError('exceedsLineValue')) return 'Discount cannot exceed the line amount (quantity × unit price).';
     if (control.hasError('maxlength')) return 'Maximum allowed length exceeded.';
     return null;
@@ -1113,11 +1116,52 @@ export class SalesPageComponent implements OnInit {
     const money = (value: number | null | undefined) => new Intl.NumberFormat('en-IN', {
       style: 'currency', currency: 'INR'
     }).format(Number(value ?? 0));
+    const twoDigits = (n: number): string => {
+      const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+        'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      if (n < 20) return units[n];
+      return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ` ${units[n % 10]}` : '');
+    };
+    const indianWords = (n: number): string => {
+      if (n === 0) return 'Zero';
+      if (n < 0) return `Minus ${indianWords(-n)}`;
+      const parts: string[] = [];
+      let rem = Math.floor(n);
+      if (rem >= 10_000_000) {
+        parts.push(`${indianWords(Math.floor(rem / 10_000_000))} Crore`);
+        rem %= 10_000_000;
+      }
+      if (rem >= 100_000) {
+        parts.push(`${twoDigits(Math.floor(rem / 100_000))} Lakh`);
+        rem %= 100_000;
+      }
+      if (rem >= 1_000) {
+        parts.push(`${twoDigits(Math.floor(rem / 1_000))} Thousand`);
+        rem %= 1_000;
+      }
+      if (rem >= 100) {
+        parts.push(`${twoDigits(Math.floor(rem / 100))} Hundred`);
+        rem %= 100;
+      }
+      if (rem > 0) {
+        if (parts.length > 0) parts.push('and');
+        parts.push(twoDigits(rem));
+      }
+      return parts.join(' ').trim();
+    };
+    const amountInWordsInr = (value: number | null | undefined): string => {
+      const amt = Math.round(Number(value ?? 0) * 100) / 100;
+      const rupees = Math.trunc(amt);
+      const paise = Math.round(Math.abs(amt - rupees) * 100);
+      let text = `INR ${indianWords(rupees)}`;
+      if (paise > 0) text += ` and ${indianWords(paise)} Paise`;
+      return `${text} Only`;
+    };
 
     const seller = sale.sellerProfile;
     const settings = sale.invoiceSettings;
     const validation = sale.invoiceValidation;
-    const showHsn = settings?.showHsnSac !== false;
     const showGst = settings?.showGstBreakdown !== false;
     const paperSize = (settings?.printPageSize || 'A4').toUpperCase();
     const cssPageSize = paperSize === 'A5' ? 'A5' : paperSize === 'LETTER' ? 'letter' : 'A4';
@@ -1150,29 +1194,33 @@ export class SalesPageComponent implements OnInit {
       ? `<div class="warning-banner"><strong>Invoice Notice:</strong> ${escapeHtml(missingFieldsText)}</div>`
       : '';
 
-    const rows = (sale.products ?? []).map((item, idx) => `
+    const rows = (sale.products ?? []).map((item, idx) => {
+      const partNo = item.partNo?.trim() || item.productCode?.trim() || '—';
+      const showSubCode = Boolean(item.productCode && item.productCode.trim() && item.productCode.trim() !== partNo);
+      return `
       <tr>
         <td class="center">${idx + 1}</td>
+        <td class="part-no">${escapeHtml(partNo)}</td>
         <td>
           <strong>${escapeHtml(item.productName)}</strong>
-          <small>${escapeHtml(item.productCode)}</small>
+          ${showSubCode ? `<small>Code: ${escapeHtml(item.productCode)}</small>` : ''}
         </td>
-        ${showHsn ? `<td>${escapeHtml(item.hsnCode || '—')}</td>` : ''}
-        <td class="right">${escapeHtml(item.quantity)} ${escapeHtml(item.unit)}</td>
-        <td class="right">${money(item.unitPrice)}</td>
-        <td class="right">${money(item.discountAmount)}</td>
-        ${showGst ? `<td class="right">${money(item.taxableAmount)}</td>
-        <td class="right">${escapeHtml(item.gstRate)}%</td>
-        <td class="right">${money(item.totalTaxAmount)}</td>` : ''}
-        <td class="right"><strong>${money(item.lineTotal)}</strong></td>
-      </tr>`).join('');
+        <td class="right num">${escapeHtml(item.quantity)} ${escapeHtml(item.unit)}</td>
+        <td class="right num">${money(item.unitPrice)}</td>
+        <td class="right num">${money(item.discountAmount)}</td>
+        ${showGst ? `<td class="right num">${money(item.taxableAmount)}</td>
+        <td class="right num">${escapeHtml(item.gstRate)}%</td>
+        <td class="right num">${money(item.totalTaxAmount)}</td>` : ''}
+        <td class="right num"><strong>${money(item.lineTotal)}</strong></td>
+      </tr>`;
+    }).join('');
 
     const isInterState = sale.supplyType === 'INTER_STATE';
     const taxLinesHtml = showGst
       ? (isInterState
-        ? `<div><span>IGST</span><b>${money(sale.igstAmount)}</b></div>`
-        : `<div><span>CGST</span><b>${money(sale.cgstAmount)}</b></div>
-           <div><span>SGST</span><b>${money(sale.sgstAmount)}</b></div>`)
+        ? `<div><span>IGST</span><b class="num">${money(sale.igstAmount)}</b></div>`
+        : `<div><span>CGST</span><b class="num">${money(sale.cgstAmount)}</b></div>
+           <div><span>SGST</span><b class="num">${money(sale.sgstAmount)}</b></div>`)
       : '';
 
     const defaultTerms = [
@@ -1188,44 +1236,54 @@ export class SalesPageComponent implements OnInit {
       : '';
 
     const shippingBlock = sale.shippingAddress && sale.shippingAddress !== sale.billingAddress
-      ? `<div><b>Ship To:</b> ${escapeHtml(sale.shippingAddress)}</div>`
+      ? `<div class="meta-row"><span>Ship To</span><b>${escapeHtml(sale.shippingAddress)}</b></div>`
       : '';
 
     return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(sale.invoiceNumber)} - ${escapeHtml(documentTitle)}</title>
       <style>
       @page{size:${cssPageSize};margin:12mm 10mm 16mm 10mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:9px;color:#526071}}
-      *{box-sizing:border-box}
-      body{font:11.5px/1.4 Arial,Helvetica,sans-serif;color:#1b2430;margin:18px}
-      .copy{border:1px solid #2c3e50;padding:18px;margin-bottom:24px;page-break-after:always}
+      *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{font:11px/1.42 "Segoe UI",Arial,Helvetica,sans-serif;color:#1b2430;margin:18px;background:#fff}
+      .copy{border:1px solid #334155;padding:16px 18px;margin-bottom:24px;page-break-after:always}
       .copy:last-child{page-break-after:auto}
-      .doc-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #1b2430;padding-bottom:12px}
+      .doc-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #0f2942;padding-bottom:10px}
       .seller-brand{display:flex;gap:12px;align-items:flex-start}
-      .seller-logo{max-width:64px;max-height:64px;object-fit:contain}
-      .seller-name{font-size:18px;font-weight:700;margin:0 0 2px}
-      .seller-meta{font-size:11px;color:#3f4d5e;line-height:1.45}
+      .seller-logo{max-width:60px;max-height:60px;object-fit:contain}
+      .seller-name{font-size:17px;font-weight:700;margin:0 0 2px;color:#0f172a}
+      .seller-meta{font-size:10.5px;color:#334155;line-height:1.45}
       .doc-title-box{text-align:right;min-width:190px}
-      .doc-title{font-size:16px;font-weight:700;letter-spacing:.4px;color:#0f2942}
-      .copy-badge{display:inline-block;margin-top:4px;padding:2px 8px;border:1px solid #334155;font-size:10px;font-weight:700;background:#f8fafc}
-      .warning-banner{margin:10px 0 0;padding:8px 10px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-size:11px}
-      .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0;padding:10px;background:#f8fafc;border:1px solid #cbd5e1}
-      .meta-grid div{font-size:11px;line-height:1.5}
-      table{width:100%;border-collapse:collapse;margin:10px 0;font-size:10.5px}
+      .doc-title{font-size:16px;font-weight:800;letter-spacing:.6px;color:#0f2942}
+      .copy-badge{display:inline-block;margin-top:4px;padding:2px 8px;border:1px solid #334155;font-size:9.5px;font-weight:700;background:#f1f5f9;color:#1e293b;letter-spacing:.3px}
+      .warning-banner{margin:10px 0 0;padding:8px 10px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-size:10.5px}
+      .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+      .meta-card{border:1px solid #cbd5e1;background:#f8fafc;padding:8px 10px}
+      .meta-card-title{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#475569;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px}
+      .meta-row{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;line-height:1.45;padding:1px 0}
+      .meta-row span{color:#475569;white-space:nowrap}
+      .meta-row b{text-align:right;color:#0f172a;font-weight:600}
+      table{width:100%;border-collapse:collapse;margin:10px 0 6px;font-size:10px}
       thead{display:table-header-group}
       tfoot{display:table-footer-group}
       tr{break-inside:avoid;page-break-inside:avoid}
+      tbody tr:nth-child(even){background:#f8fafc}
       th,td{border:1px solid #cbd5e1;padding:5px 6px;text-align:left;vertical-align:top}
-      th{background:#eef2f7;font-weight:700;color:#1e293b}
+      th{background:#e2e8f0;font-weight:700;color:#0f172a;font-size:9.5px;text-transform:uppercase;letter-spacing:.25px}
       .right{text-align:right}.center{text-align:center}
-      small{display:block;color:#64748b;font-size:9.5px;margin-top:2px}
-      .totals-summary-block{break-inside:avoid;page-break-inside:avoid;margin-top:12px;display:flex;justify-content:space-between;gap:20px;align-items:flex-start}
-      .payment-summary{flex:1;font-size:11px;border:1px solid #cbd5e1;padding:10px;background:#f8fafc}
-      .totals{width:300px;margin-left:auto;border:1px solid #cbd5e1;padding:8px 10px}
-      .totals div{display:flex;justify-content:space-between;padding:3px 0;font-size:11px}
-      .grand{border-top:2px solid #1b2430;font-weight:700;font-size:13.5px;margin-top:5px;padding-top:6px}
-      .terms{break-inside:avoid;page-break-inside:avoid;margin-top:14px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:10px;line-height:1.5;color:#334155}
-      .footer-note{margin-top:6px;font-weight:600;color:#1e293b}
+      .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+      .part-no{font-family:Consolas,"Courier New",monospace;font-size:9.5px;font-weight:600;color:#0f172a;white-space:nowrap}
+      small{display:block;color:#64748b;font-size:9px;margin-top:1px}
+      .amount-words{border:1px solid #cbd5e1;background:#f8fafc;padding:6px 10px;font-size:10.5px;margin-top:6px;break-inside:avoid;page-break-inside:avoid}
+      .totals-summary-block{break-inside:avoid;page-break-inside:avoid;margin-top:10px;display:flex;justify-content:space-between;gap:16px;align-items:stretch}
+      .payment-summary{flex:1;font-size:10.5px;border:1px solid #cbd5e1;padding:9px 10px;background:#f8fafc;line-height:1.55}
+      .payment-summary-title{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#475569;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px}
+      .totals{width:295px;margin-left:auto;border:1px solid #cbd5e1;padding:8px 10px;background:#fff}
+      .totals div{display:flex;justify-content:space-between;padding:2.5px 0;font-size:10.5px}
+      .grand{border-top:2px solid #0f2942;font-weight:700;font-size:13px;margin-top:5px;padding-top:6px;color:#0f172a}
+      .terms{break-inside:avoid;page-break-inside:avoid;margin-top:12px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:9.5px;line-height:1.45;color:#334155}
+      .declaration{margin-top:6px;font-size:9.5px;color:#475569;display:flex;justify-content:space-between;gap:12px}
+      .footer-note{margin-top:6px;font-weight:600;color:#0f172a}
       .sign{break-inside:avoid;page-break-inside:avoid;display:flex;justify-content:space-between;margin-top:28px}
-      .sign span{border-top:1px solid #475569;padding-top:5px;width:210px;text-align:center;font-size:10.5px}
+      .sign span{border-top:1px solid #475569;padding-top:5px;width:220px;text-align:center;font-size:10px;color:#1e293b}
       @media print{body{margin:0}.copy{border:none;padding:0;margin:0}}
       </style></head><body>
       ${copyLabels.map(copy => `
@@ -1254,20 +1312,23 @@ export class SalesPageComponent implements OnInit {
         </header>
         ${warningHtml}
         <div class="meta-grid">
-          <div>
-            <b>Invoice No:</b> ${escapeHtml(sale.invoiceNumber)}<br>
-            <b>Invoice Date:</b> ${escapeHtml(sale.saleDate)}<br>
-            <b>Status:</b> ${escapeHtml(sale.status)}<br>
-            <b>Supply Type:</b> ${isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}<br>
-            <b>Place of Supply:</b> ${escapeHtml(sale.placeOfSupply || seller?.state || 'Not specified')}
-            ${sale.dueDate ? `<br><b>Due Date:</b> ${escapeHtml(sale.dueDate)}` : ''}
-            ${sale.customerReference ? `<br><b>Reference:</b> ${escapeHtml(sale.customerReference)}` : ''}
+          <div class="meta-card">
+            <div class="meta-card-title">Invoice Details</div>
+            <div class="meta-row"><span>Invoice No</span><b>${escapeHtml(sale.invoiceNumber)}</b></div>
+            <div class="meta-row"><span>Invoice Date</span><b>${escapeHtml(sale.saleDate)}</b></div>
+            <div class="meta-row"><span>Status</span><b>${escapeHtml(sale.status)}</b></div>
+            <div class="meta-row"><span>Supply Type</span><b>${isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}</b></div>
+            <div class="meta-row"><span>Place of Supply</span><b>${escapeHtml(sale.placeOfSupply || seller?.state || 'Not specified')}</b></div>
+            ${sale.paymentTerms ? `<div class="meta-row"><span>Payment Terms</span><b>${escapeHtml(sale.paymentTerms)}</b></div>` : ''}
+            ${sale.dueDate ? `<div class="meta-row"><span>Due Date</span><b>${escapeHtml(sale.dueDate)}</b></div>` : ''}
+            ${sale.customerReference ? `<div class="meta-row"><span>Reference</span><b>${escapeHtml(sale.customerReference)}</b></div>` : ''}
           </div>
-          <div>
-            <b>Bill To:</b> ${escapeHtml(sale.customerName || 'Walk-in Customer')}<br>
-            <b>Phone:</b> ${escapeHtml(sale.customerPhone || 'Not provided')}<br>
-            <b>Customer GSTIN:</b> ${escapeHtml(sale.customerGstin || 'Unregistered / Not provided')}<br>
-            <b>Billing Address:</b> ${escapeHtml(sale.billingAddress || 'Not provided')}
+          <div class="meta-card">
+            <div class="meta-card-title">Bill To</div>
+            <div class="meta-row"><span>Customer</span><b>${escapeHtml(sale.customerName || 'Walk-in Customer')}</b></div>
+            <div class="meta-row"><span>Phone</span><b>${escapeHtml(sale.customerPhone || 'Not provided')}</b></div>
+            <div class="meta-row"><span>Customer GSTIN</span><b>${escapeHtml(sale.customerGstin || 'Unregistered / Not provided')}</b></div>
+            <div class="meta-row"><span>Billing Address</span><b>${escapeHtml(sale.billingAddress || 'Not provided')}</b></div>
             ${shippingBlock}
           </div>
         </div>
@@ -1275,8 +1336,8 @@ export class SalesPageComponent implements OnInit {
           <thead>
             <tr>
               <th class="center">#</th>
+              <th>Part No.</th>
               <th>Item Description</th>
-              ${showHsn ? '<th>HSN/SAC</th>' : ''}
               <th class="right">Qty</th>
               <th class="right">Rate</th>
               <th class="right">Disc.</th>
@@ -1286,26 +1347,31 @@ export class SalesPageComponent implements OnInit {
           </thead>
           <tbody>${rows}</tbody>
         </table>
+        <div class="amount-words"><b>Amount Chargeable (in words):</b> ${escapeHtml(amountInWordsInr(sale.grandTotal))}</div>
         <div class="totals-summary-block">
           <div class="payment-summary">
-            <b>Payment Summary</b><br>
-            Paid: <b>${money(sale.paidAmount)}</b><br>
-            Balance Due: <b>${money(sale.balanceAmount)}</b><br>
+            <div class="payment-summary-title">Payment Summary</div>
+            Paid: <b class="num">${money(sale.paidAmount)}</b><br>
+            Balance Due: <b class="num">${money(sale.balanceAmount)}</b><br>
             Payment Status: <b>${escapeHtml(sale.paymentStatus || 'UNPAID')}</b>
             ${sale.notes ? `<br>Notes: ${escapeHtml(sale.notes)}` : ''}
           </div>
           <div class="totals">
-            <div><span>Subtotal</span><b>${money(sale.subtotal)}</b></div>
-            <div><span>Discount</span><b>${money(sale.discountAmount)}</b></div>
-            <div><span>Taxable Value</span><b>${money(sale.taxableAmount)}</b></div>
+            <div><span>Subtotal</span><b class="num">${money(sale.subtotal)}</b></div>
+            <div><span>Discount</span><b class="num">${money(sale.discountAmount)}</b></div>
+            <div><span>Taxable Value</span><b class="num">${money(sale.taxableAmount)}</b></div>
             ${taxLinesHtml}
-            <div><span>Round Off</span><b>${money(sale.roundOffAmount)}</b></div>
-            <div class="grand"><span>Grand Total</span><b>${money(sale.grandTotal)}</b></div>
+            <div><span>Round Off</span><b class="num">${money(sale.roundOffAmount)}</b></div>
+            <div class="grand"><span>Grand Total</span><b class="num">${money(sale.grandTotal)}</b></div>
           </div>
         </div>
         <div class="terms">
           <b>Terms &amp; Conditions</b><br>
           ${termsLines.map(line => `${escapeHtml(line)}<br>`).join('')}
+          <div class="declaration">
+            <span><i>Declaration:</i> We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</span>
+            <span><b>E. &amp; O.E.</b></span>
+          </div>
           ${footerNote}
         </div>
         <div class="sign">

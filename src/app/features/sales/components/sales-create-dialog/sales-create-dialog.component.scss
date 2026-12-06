@@ -114,13 +114,19 @@
 }
 
 .billing-items-table th.col-product-code,
-.billing-items-table th.col-part-number,
+.billing-items-table th.col-part-number {
+  min-width: 112px;
+  max-width: 150px;
+  text-align: center;
+  vertical-align: middle;
+}
+
 .billing-items-table td.col-product-code,
 .billing-items-table td.col-part-number {
   min-width: 112px;
   max-width: 150px;
   text-align: center;
-  vertical-align: middle;
+  vertical-align: top;
 }
 
 .billing-items-table .product-identifier {
@@ -142,10 +148,37 @@
   text-align: center;
 }
 
+.billing-items-table .part-number-readonly {
+  display: block;
+  width: 100%;
+  height: var(--erp-input-height);
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface-subtle, #f8fafc);
+  color: var(--erp-text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+  cursor: default;
+}
+
+.billing-items-table .part-number-readonly:focus {
+  outline: none;
+}
+
+.billing-items-table .part-number-readonly.is-placeholder {
+  color: var(--erp-text-tertiary, var(--erp-text-secondary));
+  font-weight: 400;
+}
+
 .billing-items-table tbody td.identifier-cell {
-  vertical-align: middle;
-  padding-left: 8px;
-  padding-right: 8px;
+  vertical-align: top;
+  padding: 8px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -194,13 +227,11 @@
 }
 
 .identifier-cell {
-  padding-top: 15px !important;
   color: var(--erp-text-primary);
   font-family: var(--erp-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  vertical-align: middle !important;
 }
 
 .identifier-cell .is-placeholder {

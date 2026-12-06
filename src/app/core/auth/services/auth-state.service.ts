@@ -79,6 +79,10 @@ export class AuthStateService {
   }
 
   getAccessToken(): string | null { return this.sessionState()?.accessToken ?? null; }
+  getMillisecondsUntilExpiry(): number {
+    const session = this.sessionState();
+    return session ? Math.max(0, session.expiresAt - Date.now()) : 0;
+  }
 
   hasRole(role: string): boolean {
     const normalized = role.startsWith('ROLE_') ? role : `ROLE_${role}`;

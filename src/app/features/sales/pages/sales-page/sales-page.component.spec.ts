@@ -221,19 +221,44 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     const headers = fixture.nativeElement.querySelectorAll('.billing-items-table thead th') as NodeListOf<HTMLElement>;
     const headerText = Array.from(headers).map(header => header.textContent?.trim());
     expect(headerText).toEqual([
-      '#', 'Product *', 'Product code', 'Part number', 'Qty *', 'Unit price (₹) *',
+      '#', 'Product *', 'Part number', 'Qty *', 'Unit price (₹) *',
       'Discount (₹)', 'GST', 'Line total (₹)', 'Action'
     ]);
 
     const rows = fixture.nativeElement.querySelectorAll('.billing-items-table tbody tr');
-    const selectedCells = rows[0].querySelectorAll('td');
-    const blankCells = rows[1].querySelectorAll('td');
-    expect(selectedCells[1].textContent).not.toContain('BRK-01');
-    expect(selectedCells[1].textContent).not.toContain('BP-100');
-    expect(selectedCells[2].textContent?.trim()).toBe('BRK-01');
-    expect(selectedCells[3].textContent?.trim()).toBe('BP-100');
-    expect(blankCells[2].textContent?.trim()).toBe('—');
-    expect(blankCells[3].textContent?.trim()).toBe('—');
+    const selectedPartInput = rows[0].querySelector('td.col-part-number input') as HTMLInputElement;
+    const blankPartInput = rows[1].querySelector('td.col-part-number input') as HTMLInputElement;
+    expect(selectedPartInput).not.toBeNull();
+    expect(selectedPartInput.readOnly).toBe(true);
+    expect(selectedPartInput.value).toBe('BP-100');
+    expect(blankPartInput).not.toBeNull();
+    expect(blankPartInput.readOnly).toBe(true);
+    expect(blankPartInput.value).toBe('—');
+  });
+
+  it('shows duplicate product error immediately when the same product is selected in another billing row', () => {
+    component.products.set([
+      {
+        uuid: 'prod-1',
+        name: 'Bearing',
+        productCode: 'BR123',
+        partNo: 'er34',
+        sellingPrice: 115,
+        unit: 'PCS',
+        active: true
+      }
+    ]);
+    component.isBillingPage.set(true);
+    component.openCreate();
+    component.productLines.at(0).patchValue({ productUuid: 'prod-1' });
+    component.onProductSelected(0);
+    component.productLines.at(1).patchValue({ productUuid: 'prod-1' });
+    component.onProductSelected(1);
+
+    expect(component.fieldError(component.productLines.at(1).get('quantity'))).toBe(
+      'This product is already added. Update its quantity in the existing row.'
+    );
+    expect(component.form.invalid).toBe(true);
   });
 
   it('blocks billing creation when no active cash register exists', () => {
@@ -291,6 +316,10 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     expect(html).toContain('CGST');
     expect(html).toContain('SGST');
     expect(html).toContain('Thank you for your business!');
+    expect(html).toContain('<th>Part No.</th>');
+    expect(html).not.toContain('HSN/SAC');
+    expect(html).toContain('Amount Chargeable (in words):');
+    expect(html).toContain('E. &amp; O.E.');
   });
 
   it('renders incomplete profile warning banner with missing fields and inter-state IGST', () => {
@@ -324,6 +353,7 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
       uuid: `prod-${i + 1}`,
       productUuid: `pu-${i + 1}`,
       productCode: `BP-${String(i + 1).padStart(4, '0')}`,
+      partNo: `PN-${String(i + 1).padStart(4, '0')}`,
       productName: `Brake Pad Heavy Duty #${i + 1}`,
       quantity: 1,
       unit: 'PCS',
@@ -349,6 +379,10 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
 
     expect(html).toContain('thead{display:table-header-group}');
     expect(html).toContain('tr{break-inside:avoid;page-break-inside:avoid}');
+    expect(html).toContain('PN-0001');
+    expect(html).toContain('PN-0100');
+    expect(html).not.toContain('87083000');
+    expect(html).not.toContain('HSN/SAC');
     expect(html).toContain('BP-0001');
     expect(html).toContain('BP-0100');
   });

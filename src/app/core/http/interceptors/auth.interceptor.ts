@@ -46,9 +46,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       switchMap(refreshed => next(withBearer(refreshed.accessToken, true))),
       catchError((refreshError: HttpErrorResponse) => {
         if (refreshError?.status === 401 || refreshError?.status === 403) {
-          authState.clearSession();
-          toast.error('Your refresh session has expired. Please sign in again.', 'Session expired');
-          authService.redirectToLogin();
+          authService.clearLocalSession();
+          authService.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
         } else {
           // Keep the existing access token and UI during network/5xx outages.
           return next(withBearer(token, true));

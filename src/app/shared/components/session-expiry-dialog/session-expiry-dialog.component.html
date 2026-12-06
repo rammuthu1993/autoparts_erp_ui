@@ -1,0 +1,18 @@
+@if (sessionExpiry.notice(); as notice) {
+  <div class="session-expiry-backdrop" role="presentation">
+    <section class="session-expiry-dialog" role="alertdialog" aria-modal="true"
+      aria-labelledby="session-expiry-title" aria-describedby="session-expiry-message">
+      <div class="session-expiry-icon" aria-hidden="true">!</div>
+      <h2 id="session-expiry-title">{{ notice.title }}</h2>
+      <p id="session-expiry-message">{{ notice.message }}</p>
+      <div class="session-expiry-actions">
+        <button type="button" class="session-expiry-secondary" (click)="stayOnPage()">
+          Stay on this page
+        </button>
+        <button type="button" class="session-expiry-primary" (click)="goToSignIn()">
+          Sign in again
+        </button>
+      </div>
+    </section>
+  </div>
+}

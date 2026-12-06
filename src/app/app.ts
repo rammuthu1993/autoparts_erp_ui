@@ -4,10 +4,11 @@ import { filter } from 'rxjs';
 import { LoadingService } from './core/loading/loading.service';
 import { LoaderComponent } from './shared/components/loader/loader.component';
 import { ToastComponent } from './shared/components/toast/toast.component';
+import { SessionExpiryDialogComponent } from './shared/components/session-expiry-dialog/session-expiry-dialog.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ToastComponent, LoaderComponent],
+  imports: [RouterOutlet, ToastComponent, SessionExpiryDialogComponent, LoaderComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })

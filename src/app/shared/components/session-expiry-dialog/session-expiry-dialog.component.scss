@@ -1,0 +1,28 @@
+:host { position: relative; z-index: 12000; }
+.session-expiry-backdrop {
+  position: fixed; inset: 0; z-index: 12000; display: grid; place-items: center;
+  padding: 20px; background: rgba(15, 23, 42, .58); backdrop-filter: blur(2px);
+}
+.session-expiry-dialog {
+  width: min(100%, 460px); padding: 28px; border-radius: 16px; background: var(--surface, #fff);
+  color: var(--text-primary, #172033); box-shadow: 0 24px 80px rgba(0,0,0,.28);
+  border: 1px solid rgba(148,163,184,.25);
+}
+.session-expiry-icon {
+  display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 16px;
+  border-radius: 50%; background: #fff4e5; color: #b45309; font-size: 24px; font-weight: 800;
+}
+.session-expiry-dialog h2 { margin: 0 0 10px; font-size: 20px; font-weight: 700; }
+.session-expiry-dialog p { margin: 0; color: var(--text-secondary, #536174); line-height: 1.6; }
+.session-expiry-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+.session-expiry-actions button {
+  min-height: 40px; padding: 0 16px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.session-expiry-secondary { color: var(--text-primary, #172033); background: transparent; border: 1px solid #cbd5e1; }
+.session-expiry-primary { color: #fff; background: #b45309; border: 1px solid #b45309; }
+.session-expiry-actions button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+@media (max-width: 480px) {
+  .session-expiry-dialog { padding: 22px; }
+  .session-expiry-actions { flex-direction: column-reverse; }
+  .session-expiry-actions button { width: 100%; }
+}

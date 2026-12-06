@@ -2,7 +2,6 @@ import { inject } from '@angular/core';
 import { HttpContext, HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../../auth/services/auth.service';
-import { AuthStateService } from '../../auth/services/auth-state.service';
 import { ToastService } from '../../notifications/toast.service';
 
 export const SKIP_AUTH_ERROR_HANDLING = new HttpContextToken<boolean>(() => false);
@@ -34,7 +33,6 @@ function errorMessage(error: HttpErrorResponse): string {
 
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {
   const authService = inject(AuthService);
-  const authState = inject(AuthStateService);
   const toast = inject(ToastService);
 
   const isExcludedAuthRequest = EXCLUDED_REFRESH_PATHS.some(path => request.url.includes(path));
@@ -72,9 +70,8 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
           }),
           catchError((refreshError: HttpErrorResponse) => {
             if (refreshError?.status === 401 || refreshError?.status === 403) {
-              authState.clearSession();
-              toast.error('Your session has expired. Please sign in again.', 'Session expired');
-              authService.redirectToLogin();
+              authService.clearLocalSession();
+              authService.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
             } else {
               toast.error(errorMessage(refreshError), 'Request failed');
             }
@@ -84,9 +81,8 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
       }
 
       if (error.status === 401 && !isExcludedAuthRequest) {
-        authState.clearSession();
-        toast.error('Your session has expired. Please sign in again.', 'Session expired');
-        authService.redirectToLogin();
+        authService.clearLocalSession();
+        authService.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
       } else if (!isExcludedAuthRequest) {
         toast.error(errorMessage(error), 'Request failed');
       }
