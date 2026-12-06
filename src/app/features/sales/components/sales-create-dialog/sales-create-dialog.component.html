@@ -67,12 +67,14 @@
             <tr>
               <th class="col-index">#</th>
               <th class="col-product">Product *</th>
+              <th class="col-product-code">Product code</th>
+              <th class="col-part-number">Part number</th>
               <th class="col-qty">Qty *</th>
               <th class="col-price">Unit price (₹) *</th>
               <th class="col-discount">Discount (₹)</th>
               <th class="col-gst">GST</th>
               <th class="col-total">Line total (₹)</th>
-              <th class="col-action" aria-label="Remove"></th>
+              <th class="col-action">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -95,13 +97,18 @@
                 <app-validation-message [control]="line.get('productUuid')" label="Product" requiredMessage="Product is required." />
                 @if (selectedProduct) {
                 <div class="product-row-meta">
-                  @if (selectedProduct.productCode) { <span>Code: {{ selectedProduct.productCode }}</span> }
                   @if (selectedProduct.hsnCode) { <span>HSN: {{ selectedProduct.hsnCode }}</span> }
                   @if (vm.stockLoaded()) {
                   <span>Stock: {{ vm.availableQuantity(selectedProduct.uuid) ?? 0 }} {{ selectedProduct.unit || 'units' }}</span>
                   }
                 </div>
                 }
+              </td>
+              <td class="col-product-code identifier-cell">
+                <span class="product-identifier" [class.is-placeholder]="!selectedProduct?.productCode">{{ selectedProduct?.productCode || '—' }}</span>
+              </td>
+              <td class="col-part-number identifier-cell">
+                <span class="product-identifier" [class.is-placeholder]="!selectedProduct?.partNo">{{ selectedProduct?.partNo || '—' }}</span>
               </td>
               <td class="col-qty">
                 <div class="qty-input-wrap">
@@ -145,7 +152,7 @@
           </tbody>
           <tfoot>
             <tr>
-              <td colspan="2" class="tfoot-summary">
+              <td colspan="4" class="tfoot-summary">
                 <strong>{{ vm.selectedLinesCount() }}</strong> item(s) billed
               </td>
               <td class="tfoot-qty">Qty {{ vm.totalLineQuantity() | number:'1.0-3' }}</td>

@@ -383,7 +383,16 @@
         <table>
           <thead>
             <tr>
-              <th>Select</th>
+              <th>
+                <label class="bulk-select-all">
+                  <input type="checkbox"
+                    aria-label="Select all products on this page"
+                    [checked]="isCurrentPageFullySelected()"
+                    [indeterminate]="isCurrentPagePartiallySelected()"
+                    (change)="toggleCurrentPageSelection($any($event.target).checked)">
+                  <span>Select</span>
+                </label>
+              </th>
               <th>Code</th>
               <th>Product name</th>
               <th>Current GST</th>

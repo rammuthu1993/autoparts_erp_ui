@@ -132,7 +132,7 @@
 
       <div class="topbar-actions">
         @if (canAccessAi()) {
-          <a class="header-action-link" routerLink="/ai-assistant" title="AI Assistant">
+          <a class="header-action-link" routerLink="/ai-assistant" appTooltip="AI Assistant">
             <app-icon name="brain" [size]="16" />
             <span>AI Assistant</span>
           </a>
@@ -142,13 +142,13 @@
           type="button"
           (click)="refreshCurrentPage()"
           [disabled]="isRefreshing()"
-          title="Refresh page"
+          appTooltip="Refresh page"
           aria-label="Refresh current page"
         >
           <app-icon name="rotate-cw" [size]="17" />
         </button>
         @if (canAccessSettings()) {
-          <a class="header-icon-link" routerLink="/admin/settings" title="Settings" aria-label="Settings">
+          <a class="header-icon-link" routerLink="/admin/settings" appTooltip="Settings" aria-label="Settings">
             <app-icon name="settings" [size]="17" />
           </a>
         }
@@ -160,7 +160,7 @@
             (click)="toggleUserMenu()"
             [attr.aria-expanded]="userMenuOpen()"
             aria-haspopup="menu"
-            [attr.title]="displayName"
+            [appTooltip]="displayName"
           >
             <div class="avatar">{{ initials }}</div>
             <div class="user-meta">

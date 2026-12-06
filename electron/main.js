@@ -2,6 +2,12 @@ const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
 
 const isDev = !app.isPackaged;
+const appIcon = path.join(__dirname, 'assets', 'autoparts-erp.ico');
+
+// Gives Windows a stable application identity for taskbar grouping and icon caching.
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.autoparts.erp');
+}
 
 function createWindow() {
   const mainWindow = new BrowserWindow({
@@ -10,6 +16,7 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 700,
     show: false,
+    icon: appIcon,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -32,7 +39,7 @@ function createWindow() {
   });
 
   if (isDev) {
-    mainWindow.loadURL('http://localhost:4200');
+    mainWindow.loadURL('http://localhost:4300');
     mainWindow.webContents.openDevTools();
   } else {
     // Adjust this path to match your Angular outputPath.

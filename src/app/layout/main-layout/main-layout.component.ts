@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth/services/auth.service';
 import { AuthStateService } from '../../core/auth/services/auth-state.service';
 import { PermissionService } from '../../core/auth/services/permission.service';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
+import { AppTooltipDirective } from '../../shared/directives/app-tooltip.directive';
 
 interface NavigationItem {
   label: string;
@@ -27,7 +28,7 @@ interface BreadcrumbSegment {
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent, AppTooltipDirective],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

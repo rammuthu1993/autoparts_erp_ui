@@ -62,6 +62,8 @@
             <tr>
               <th class="col-index">#</th>
               <th class="col-product">Product *</th>
+              <th class="col-product-code">Product Code</th>
+              <th class="col-part-number">Part Number</th>
               <th class="col-qty">Qty *</th>
               <th class="col-price">Unit Cost (₹) *</th>
               <th class="col-discount">Discount (₹)</th>
@@ -92,7 +94,6 @@
                 }
                 @if (selectedProduct) {
                   <div class="product-row-meta">
-                    @if (selectedProduct.productCode) { <span>Code: {{ selectedProduct.productCode }}</span> }
                     @if (selectedProduct.hsnCode) { <span>HSN: {{ selectedProduct.hsnCode }}</span> }
                     <span>Stock: {{ selectedProduct.qty ?? 0 }} {{ selectedProduct.unit || 'units' }}</span>
                   </div>
@@ -149,6 +150,12 @@
                   }
                 }
               </td>
+              <td class="col-product-code">
+                <span class="product-identifier">{{ selectedProduct?.productCode || '—' }}</span>
+              </td>
+              <td class="col-part-number">
+                <span class="product-identifier">{{ selectedProduct?.partNo || '—' }}</span>
+              </td>
               <td class="col-qty">
                 <div class="qty-input-wrap">
                   <input type="number" min="0.001" step="0.001" formControlName="quantity">
@@ -193,7 +200,7 @@
           </tbody>
           <tfoot>
             <tr>
-              <td colspan="2">
+              <td colspan="4">
                 <strong>{{ vm.selectedPurchaseLinesCount() }}</strong> item(s) billed
               </td>
               <td>Qty {{ vm.totalPurchaseQuantity() | number:'1.0-3' }}</td>

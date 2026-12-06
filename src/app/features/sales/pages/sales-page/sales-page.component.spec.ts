@@ -200,6 +200,42 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     expect(component.totalLineQuantity()).toBe(3);
   });
 
+  it('renders product code and part number in their own billing columns', () => {
+    component.products.set([
+      {
+        uuid: 'prod-1',
+        productCode: 'BRK-01',
+        partNo: 'BP-100',
+        name: 'Brake Pad',
+        sellingPrice: 500,
+        unit: 'PCS',
+        active: true
+      }
+    ]);
+    component.isBillingPage.set(true);
+    component.openCreate();
+    component.productLines.at(0).patchValue({ productUuid: 'prod-1' });
+    component.onProductSelected(0);
+    fixture.detectChanges();
+
+    const headers = fixture.nativeElement.querySelectorAll('.billing-items-table thead th') as NodeListOf<HTMLElement>;
+    const headerText = Array.from(headers).map(header => header.textContent?.trim());
+    expect(headerText).toEqual([
+      '#', 'Product *', 'Product code', 'Part number', 'Qty *', 'Unit price (₹) *',
+      'Discount (₹)', 'GST', 'Line total (₹)', 'Action'
+    ]);
+
+    const rows = fixture.nativeElement.querySelectorAll('.billing-items-table tbody tr');
+    const selectedCells = rows[0].querySelectorAll('td');
+    const blankCells = rows[1].querySelectorAll('td');
+    expect(selectedCells[1].textContent).not.toContain('BRK-01');
+    expect(selectedCells[1].textContent).not.toContain('BP-100');
+    expect(selectedCells[2].textContent?.trim()).toBe('BRK-01');
+    expect(selectedCells[3].textContent?.trim()).toBe('BP-100');
+    expect(blankCells[2].textContent?.trim()).toBe('—');
+    expect(blankCells[3].textContent?.trim()).toBe('—');
+  });
+
   it('blocks billing creation when no active cash register exists', () => {
     mockSalesService.cashRegisters.mockReturnValueOnce(of([]));
     component.openCreate();

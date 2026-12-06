@@ -885,9 +885,27 @@ export class TaxSetupComponent {
   }
 
   selectAllPageProducts(): void {
+    this.toggleCurrentPageSelection(true);
+  }
+
+  isCurrentPageFullySelected(): boolean {
+    const pageProducts = this.products();
+    return pageProducts.length > 0 && pageProducts.every(product => this.bulkSelectedUuids().has(product.uuid));
+  }
+
+  isCurrentPagePartiallySelected(): boolean {
+    const pageProducts = this.products();
+    const selectedCount = pageProducts.filter(product => this.bulkSelectedUuids().has(product.uuid)).length;
+    return selectedCount > 0 && selectedCount < pageProducts.length;
+  }
+
+  toggleCurrentPageSelection(checked: boolean): void {
     this.bulkSelectedUuids.update(set => {
       const next = new Set(set);
-      this.products().forEach(p => next.add(p.uuid));
+      this.products().forEach(product => {
+        if (checked) next.add(product.uuid);
+        else next.delete(product.uuid);
+      });
       return next;
     });
   }

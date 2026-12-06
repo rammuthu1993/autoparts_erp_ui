@@ -42,6 +42,7 @@ interface ProductBarcodeResponse {
   productUuid: string;
   productCode: string;
   productName: string;
+  partNo?: string | null;
   barcode: string;
   barcodeType: string;
 }
@@ -873,7 +874,10 @@ export class MasterPageComponent implements OnInit {
       )),
       finalize(() => this.barcodeLoading.set(false))
     ).subscribe({
-      next: barcode => this.selectedBarcode.set(barcode),
+      next: barcode => this.selectedBarcode.set({
+        ...barcode,
+        partNo: typeof row['partNo'] === 'string' ? row['partNo'] : null
+      }),
       error: () => this.toast.error('The barcode could not be loaded. Please try again.', 'Barcode unavailable')
     });
   }

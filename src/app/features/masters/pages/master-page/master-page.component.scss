@@ -555,39 +555,40 @@ tbody tr:hover {
 
 .barcode-preview {
   display: flex;
+  min-height: 320px;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 24px 16px;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 20px;
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius-md);
   background: var(--erp-surface);
   text-align: center;
 }
 
-.barcode-preview strong {
+.barcode-product-name {
   color: var(--erp-text-primary);
-  font-size: 15px;
+  font-size: 17px;
+  font-weight: 700;
 }
 
-.barcode-product-code {
-  color: var(--erp-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
+.barcode-product-code,
+.barcode-part-number {
+  display: block;
+  color: var(--erp-text-body);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.025em;
 }
 
 .barcode-preview img {
   display: block;
-  width: min(100%, 420px);
+  width: min(100%, 440px);
+  max-height: 180px;
   height: auto;
   object-fit: contain;
-}
-
-.barcode-value {
-  color: var(--erp-text-primary);
-  font-family: monospace;
-  font-size: 13px;
-  letter-spacing: 0.1em;
+  margin: 2px auto;
 }
 
 .barcode-type {

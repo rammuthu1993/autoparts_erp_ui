@@ -199,7 +199,6 @@ export class SalesPageComponent implements OnInit {
           line.get('quantity')?.setValue(Number(line.get('quantity')?.value ?? 0) + 1);
           this.validateSaleLine(existingIndex);
           this.refreshTaxPreview();
-          this.toast.success(`${product.name}: quantity increased by 1.`);
           return;
         }
 
@@ -220,7 +219,6 @@ export class SalesPageComponent implements OnInit {
           discountAmount: 0
         });
         this.onProductSelected(targetIndex);
-        this.toast.success(`${product.name} added from barcode.`);
       },
       error: error => this.toast.error(
         error?.status === 404

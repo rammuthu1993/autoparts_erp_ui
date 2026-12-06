@@ -393,3 +393,19 @@
   .barcode-scan-control { align-items: stretch; flex-direction: column; }
   .barcode-scan-control button { width: 100%; }
 }
+
+.billing-items-table .col-product-code,
+.billing-items-table .col-part-number {
+  min-width: 112px;
+  max-width: 150px;
+  vertical-align: middle;
+}
+
+.product-identifier {
+  display: inline-block;
+  padding-top: 9px;
+  color: var(--erp-text-body);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

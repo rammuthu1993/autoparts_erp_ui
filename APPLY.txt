@@ -1,0 +1,17 @@
+AutoParts ERP Electron icon fix
+
+Files:
+- electron/main.js: sets the native BrowserWindow icon and corrects dev URL to port 4300
+- electron/assets/autoparts-erp.ico: Windows multi-resolution app/window icon
+- electron/assets/autoparts-erp-icon.png: high-resolution source icon
+- package.json: electron-builder Windows installer icon
+
+Apply these files at the frontend project root, preserving paths.
+
+Then:
+1. Stop Electron and Angular dev processes.
+2. Development test: npm run electron:dev
+3. Production installer: npm run electron:dist
+4. Install the newly generated installer from release/.
+
+Windows may cache old taskbar/shortcut icons. Close pinned app instances and unpin/re-pin the newly installed app if the old icon remains.

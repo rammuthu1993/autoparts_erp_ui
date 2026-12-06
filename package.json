@@ -53,7 +53,8 @@
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "icon": "electron/assets/autoparts-erp.ico"
     },
     "nsis": {
       "oneClick": false,

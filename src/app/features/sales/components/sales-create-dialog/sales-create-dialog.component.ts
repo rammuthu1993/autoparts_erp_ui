@@ -41,7 +41,7 @@ export class SalesCreateDialogComponent {
 
   readonly productValue = (product: any) => product?.uuid ?? null;
   readonly productDisplay = (product: any) => product?.name || '';
-  readonly productDetail = (product: any) => [product?.productCode, product?.partNo].filter(Boolean).join(' · ');
+  readonly productDetail = () => '';
   readonly productMeta = (product: any) =>
     `Stock ${this.vm.availableQuantity(product?.uuid) ?? '—'} ${product?.unit || 'units'} · ₹${Number(product?.sellingPrice ?? 0).toLocaleString('en-IN')} · GST ${product?.gstRate ?? 'N/A'}%`;
 }

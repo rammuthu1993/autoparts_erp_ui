@@ -5,10 +5,10 @@
         <button class="close-button" type="button" (click)="vm.closeBarcode()" aria-label="Close barcode">×</button>
       </header>
       <div class="barcode-preview">
-        <strong>{{ barcode.productName }}</strong>
-        <span class="barcode-product-code">{{ barcode.productCode }}</span>
+        <strong class="barcode-product-name">{{ barcode.productName }}</strong>
+        <span class="barcode-product-code">Product Code: {{ barcode.productCode }}</span>
         <img [src]="barcode.imageUrl" [alt]="'Barcode for ' + barcode.productName" />
-        <span class="barcode-value">{{ barcode.barcode }}</span>
+        <span class="barcode-part-number">Part Number: {{ barcode.partNo || '—' }}</span>
         <span class="barcode-type">{{ barcode.barcodeType }} · SCANNER-READABLE</span>
       </div>
       <footer class="modal-footer">
