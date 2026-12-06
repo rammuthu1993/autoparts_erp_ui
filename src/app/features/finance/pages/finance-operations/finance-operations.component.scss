@@ -94,6 +94,16 @@ small {
   gap: 12px;
 }
 
+.expense-submit-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.expense-submit-actions .primary {
+  min-width: 180px;
+}
+
 .form-grid label,
 .panel > label {
   display: grid;

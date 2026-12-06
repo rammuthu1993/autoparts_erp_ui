@@ -914,6 +914,7 @@ export class MasterPageComponent implements OnInit {
   printBarcode(): void {
     const barcode = this.selectedBarcode();
     if (!barcode) return;
+    const printableImageUrl = this.inlineBarcodeImageDataUrl() || barcode.imageUrl;
     const safeName = this.escapeHtml(barcode.productName);
     const safeCode = this.escapeHtml(barcode.productCode);
     const safePart = barcode.partNo ? this.escapeHtml(barcode.partNo) : '';
@@ -922,10 +923,11 @@ export class MasterPageComponent implements OnInit {
       <div class="product-barcode-label" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5mm;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;color:#172033;text-align:center;overflow:hidden;">
         <div class="label-product-name" style="width:100%;font-size:7px;font-weight:700;line-height:1.05;overflow-wrap:anywhere;word-break:break-word;">${safeName}</div>
         <div class="label-product-identifiers" style="width:100%;font-size:6px;font-weight:600;line-height:1.05;overflow-wrap:anywhere;word-break:break-word;">${safeCode}${safePart ? ' · ' + safePart : ''}</div>
-        <img class="label-barcode-image" src="${barcode.imageUrl}" alt="Product barcode" style="display:block;width:auto;max-width:82%;height:auto;max-height:11mm;object-fit:contain;margin:0 auto;" />
+        <img class="label-barcode-image" src="${printableImageUrl}" alt="Product barcode" style="display:block;width:auto;max-width:82%;height:auto;max-height:11mm;object-fit:contain;margin:0 auto;" />
         <div class="label-barcode-value" style="width:100%;font-size:6px;line-height:1.05;color:#475569;overflow-wrap:anywhere;">${safeValue}</div>
       </div>
     `;
+    this.closeBarcode();
     void this.printManager.print({
       documentType: 'PRODUCT_BARCODE_LABEL',
       documentId: barcode.productUuid,
@@ -937,9 +939,25 @@ export class MasterPageComponent implements OnInit {
         productCode: barcode.productCode,
         partNumber: barcode.partNo ?? undefined,
         barcodeValue: barcode.barcode,
-        barcodeImageDataUrl: barcode.imageUrl
+        barcodeImageDataUrl: printableImageUrl
       }
     });
+  }
+
+  private inlineBarcodeImageDataUrl(): string | null {
+    try {
+      const img = document.querySelector('.barcode-preview img') as HTMLImageElement | null;
+      if (!img || !img.complete || img.naturalWidth === 0) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0);
+      return canvas.toDataURL('image/png');
+    } catch {
+      return null;
+    }
   }
 
   private escapeHtml(value: string): string {
