@@ -1,10 +1,13 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { LoadingService } from './core/loading/loading.service';
 import { LoaderComponent } from './shared/components/loader/loader.component';
 import { ToastComponent } from './shared/components/toast/toast.component';
 import { SessionExpiryDialogComponent } from './shared/components/session-expiry-dialog/session-expiry-dialog.component';
+import { AuthActivityService } from './core/auth/services/auth-activity.service';
+import { SessionExpiryService } from './core/auth/services/session-expiry.service';
+import { SessionActivityReporterService } from './core/auth/services/session-activity-reporter.service';
 
 @Component({
   selector: 'app-root',
@@ -17,8 +20,21 @@ export class App {
   readonly navigating = signal(false);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly authActivity = inject(AuthActivityService);
+  private readonly sessionExpiry = inject(SessionExpiryService);
+  private readonly sessionActivityReporter = inject(SessionActivityReporterService);
   private navTimer: ReturnType<typeof setTimeout> | null = null;
   private navStartedAt = 0;
+
+  @HostListener('document:pointerdown')
+  @HostListener('document:keydown')
+  @HostListener('document:touchstart')
+  @HostListener('document:click')
+  onUserActivity(): void {
+    this.authActivity.markUserActivity();
+    this.sessionExpiry.markUserActivity();
+    this.sessionActivityReporter.reportUserActivity();
+  }
 
   constructor() {
     this.router.events.pipe(

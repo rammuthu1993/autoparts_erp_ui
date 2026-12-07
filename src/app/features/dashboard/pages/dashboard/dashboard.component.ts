@@ -9,7 +9,7 @@ import {
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 
-type TrendMetric = 'salesRevenue' | 'collections' | 'purchaseValue' | 'expenses' | 'refunds';
+type TrendMetric = 'salesRevenue' | 'collections' | 'netPurchaseValue' | 'expenses' | 'refunds';
 
 @Component({
   selector: 'app-dashboard',
@@ -100,7 +100,7 @@ export class DashboardComponent {
   readonly trendMetricLabel = computed(() => ({
     salesRevenue: 'Sales revenue',
     collections: 'Actual collections',
-    purchaseValue: 'Purchase value',
+    netPurchaseValue: 'Net purchase value',
     expenses: 'Expenses',
     refunds: 'Refunds'
   }[this.trendMetric()]));
@@ -120,7 +120,7 @@ export class DashboardComponent {
 
   readonly maxSalesPurchaseTrend = computed(() => {
     const points = this.trends()?.points ?? [];
-    return Math.max(0, ...points.flatMap(p => [Number(p.salesRevenue ?? 0), Number(p.purchaseValue ?? 0)]));
+    return Math.max(0, ...points.flatMap(p => [Number(p.salesRevenue ?? 0), Number(p.netPurchaseValue ?? 0)]));
   });
 
   readonly donutSegments = computed(() => {
@@ -161,7 +161,7 @@ export class DashboardComponent {
 
   purchaseBarHeight(point: any): number {
     const max = this.maxSalesPurchaseTrend();
-    return max > 0 ? (Number(point?.purchaseValue ?? 0) / max) * 100 : 0;
+    return max > 0 ? (Number(point?.netPurchaseValue ?? 0) / max) * 100 : 0;
   }
 
   constructor() { if (this.canViewDashboard()) this.loadDashboard(); }

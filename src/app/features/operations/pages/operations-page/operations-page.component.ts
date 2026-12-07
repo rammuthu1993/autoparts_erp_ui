@@ -111,6 +111,7 @@ export class OperationsPageComponent implements OnInit {
   readonly purchaseToDate = signal('');
   readonly editingPurchaseUuid = signal<string | null>(null);
   readonly purchasePaymentSummary = signal<any | null>(null);
+  readonly purchaseReturnsForSelected = signal<any[]>([]);
   readonly purchaseLineHints = signal<Record<number, PurchaseLineRateHint>>({});
   private readonly productProcurementCache = new Map<string, any>();
 
@@ -822,10 +823,14 @@ export class OperationsPageComponent implements OnInit {
   }
   openPurchaseDetails(p: Purchase): void {
     this.purchasePaymentSummary.set(null);
+    this.purchaseReturnsForSelected.set([]);
     this.http.get<Purchase>(`${this.base}/purchases/${p.uuid}`).subscribe({
       next: r => {
         this.selected.set(r);
-        if (r.status === 'RECEIVED') this.loadPurchasePaymentSummary(r.uuid);
+        if (r.status === 'RECEIVED') {
+          this.loadPurchasePaymentSummary(r.uuid);
+          this.loadPurchaseReturnsForSelected(r.uuid);
+        }
       },
       error: () => this.toast.error('Purchase details could not be loaded.')
     });
@@ -834,6 +839,22 @@ export class OperationsPageComponent implements OnInit {
     this.http.get<any>(`${this.base}/purchases/${purchaseUuid}/payments`)
       .pipe(catchError(() => of(null)))
       .subscribe(summary => this.purchasePaymentSummary.set(summary));
+  }
+  private loadPurchaseReturnsForSelected(purchaseUuid: string): void {
+    this.http.get<any[]>(`${this.base}/purchases/${purchaseUuid}/returns`)
+      .pipe(catchError(() => of([])))
+      .subscribe(returns => this.purchaseReturnsForSelected.set(returns ?? []));
+  }
+  formatPurchaseReturnStatus(status?: string | null): string {
+    switch (status) {
+      case 'PARTIALLY_RETURNED': return 'Partially Returned';
+      case 'FULLY_RETURNED': return 'Fully Returned';
+      default: return 'No Return';
+    }
+  }
+  openPurchaseReturnsPage(): void {
+    this.selected.set(null);
+    this.router.navigate(['/finance/purchase-returns']);
   }
   openPurchasePayment(p: Purchase): void {
     this.openPurchaseDetails(p);

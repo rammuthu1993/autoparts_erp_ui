@@ -39,6 +39,13 @@ export class AuthService {
   private readonly proactiveRefreshLeewayMs = 30_000;
   private readonly proactiveRefreshRetryMs = 10_000;
 
+  constructor() {
+    this.sessionExpiry.setOnExpire(() => {
+      this.cancelProactiveRefresh();
+      this.authState.clearSession();
+    });
+  }
+
   login(request: LoginRequest): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(AUTH_API.login, request, {
       withCredentials: true,
@@ -46,6 +53,7 @@ export class AuthService {
     }).pipe(
       tap(response => {
         this.authState.setSession(response);
+        this.sessionExpiry.startPolicy(response.absoluteExpiresAt, response.idleExpiresAt);
         this.scheduleProactiveRefresh(response.expiresInSeconds);
       }),
       switchMap(response => this.permissionService.loadCurrentPermissions(true).pipe(
@@ -72,6 +80,7 @@ export class AuthService {
         })
       );
       this.authState.setSession(response);
+      this.sessionExpiry.startPolicy(response.absoluteExpiresAt, response.idleExpiresAt);
       this.scheduleProactiveRefresh(response.expiresInSeconds);
       return response;
     };
@@ -132,6 +141,7 @@ export class AuthService {
       catchError((error: { status?: number }) => {
         if (error?.status === 401 || error?.status === 403) {
           this.cancelProactiveRefresh();
+          this.sessionExpiry.stopPolicy();
           this.authState.clearSession();
           this.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
         }
@@ -145,6 +155,7 @@ export class AuthService {
 
   logout(): Observable<void> {
     this.cancelProactiveRefresh();
+    this.sessionExpiry.stopPolicy();
     const context = new HttpContext()
       .set(SKIP_GLOBAL_LOADING, true)
       .set(SKIP_AUTH_ERROR_HANDLING, true);
@@ -160,6 +171,7 @@ export class AuthService {
 
   clearLocalSession(): void {
     this.cancelProactiveRefresh();
+    this.sessionExpiry.stopPolicy();
     this.authState.clearSession();
   }
 
@@ -180,6 +192,7 @@ export class AuthService {
       catchError((error: { status?: number }) => {
         if (error?.status === 401 || error?.status === 403) {
           this.cancelProactiveRefresh();
+          this.sessionExpiry.stopPolicy();
           this.authState.clearSession();
           this.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
           return EMPTY;

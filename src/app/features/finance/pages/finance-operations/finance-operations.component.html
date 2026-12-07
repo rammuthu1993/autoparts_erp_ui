@@ -115,10 +115,46 @@
           </table>
         </div>
         <div class="form-grid">
+          <label>Actual return amount (₹) *
+            <input type="number" min="0.01" step="0.01" [ngModel]="purchaseReturnAmount()" (ngModelChange)="purchaseReturnAmount.set(+$event)" placeholder="Enter agreed return amount">
+            <small>Enter the amount agreed with the supplier. It may differ from the original purchase line value.</small>
+          </label>
+          <div class="summary-card">
+            <span>Selected return quantity</span>
+            <strong>{{ getSelectedReturnQuantity(purchase) | number:'1.0-3' }}</strong>
+            <small>Only quantities entered in the Return now column are included.</small>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>Refund received now (₹)
+            <input type="number" min="0" step="0.01" [max]="purchaseReturnAmount()" [ngModel]="immediateRefundAmount()" (ngModelChange)="immediateRefundAmount.set(+$event)" placeholder="0 for later settlement">
+            <small>Enter 0 to create supplier credit and record the refund later.</small>
+          </label>
+          <label>Refund method
+            <select [ngModel]="refundPaymentMethod()" (ngModelChange)="refundPaymentMethod.set($event)">
+              <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK">Bank</option><option value="CARD">Card</option>
+            </select>
+          </label>
+          <label>Received into
+            <select [ngModel]="refundFundType()" (ngModelChange)="refundFundType.set($event)">
+              <option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Bank / Account</option>
+            </select>
+          </label>
+          <label>Refund reference
+            <input [ngModel]="refundReferenceNumber()" (ngModelChange)="refundReferenceNumber.set($event)" maxlength="100">
+          </label>
+          <label>Refund notes
+            <input [ngModel]="refundNotes()" (ngModelChange)="refundNotes.set($event)" maxlength="500">
+          </label>
+        </div>
+        <div class="form-grid">
           <label>Return reason *<input [ngModel]="returnReason()" (ngModelChange)="returnReason.set($event)" maxlength="500"></label>
           <label>Notes<input [ngModel]="returnNotes()" (ngModelChange)="returnNotes.set($event)" maxlength="1000"></label>
         </div>
-        <button class="primary" [disabled]="saving() || !canCreatePurchaseReturn() || !returnReason().trim()" (click)="createPurchaseReturn()" data-tooltip="Create purchase return">＋ Create purchase return</button>
+        @if (hasInvalidPurchaseReturnQty()) {
+          <p class="form-error" role="alert">Return quantity cannot exceed the remaining received quantity.</p>
+        }
+        <button class="primary" [disabled]="saving() || !canCreatePurchaseReturn() || !returnReason().trim() || hasInvalidPurchaseReturnQty() || purchaseReturnAmount() <= 0 || immediateRefundAmount() < 0 || immediateRefundAmount() > purchaseReturnAmount()" (click)="createPurchaseReturn()" data-tooltip="Create purchase return">＋ Create purchase return</button>
         <h3>Previous returns for selected purchase</h3>
         @for (r of purchaseReturns(); track r.uuid) {
           <button class="row-link" type="button" data-tooltip="View purchase return details" (click)="showPurchaseReturn(r.uuid)">◉ {{r.returnNumber}} · {{r.returnDate | date:'mediumDate'}} · {{r.totalReturnAmount | currency:'INR'}}</button>
@@ -180,8 +216,79 @@
   }
 
   @if (section()==='expenses'){
+    <article class="panel category-management-panel">
+      <div class="panel-head">
+        <div><h2>Expense categories</h2><p>Create and maintain categories used when recording expenses.</p></div>
+        @if (canCreateExpenseCategory()) { <button type="button" class="primary" (click)="openCreateCategory()">＋ Add category</button> }
+      </div>
+      <div class="category-chip-list">
+        @for (c of categories(); track c.uuid) {
+          <div class="category-chip">
+            <div><strong>{{c.name}}</strong>@if (c.description) { <small>{{c.description}}</small> }</div>
+            <div class="category-chip-actions">
+              @if (canUpdateExpenseCategory()) { <button type="button" class="secondary" (click)="openEditCategory(c)">Edit</button> }
+              @if (canDeactivateExpenseCategory()) { <button type="button" class="danger-text" (click)="deactivateCategory(c)">Deactivate</button> }
+            </div>
+          </div>
+        } @empty { <p class="empty">No active expense categories. Create a category to start recording expenses.</p> }
+      </div>
+    </article>
     <article class="panel"><h2>Record expense</h2><div class="form-grid"><label>Category<select [ngModel]="expenseForm().categoryUuid" (ngModelChange)="setExpense('categoryUuid',$event)"><option value="">Select category</option>@for (c of categories();track c.uuid){<option [value]="c.uuid">{{c.name}}</option>}</select></label><label>Date<input type="date" [ngModel]="expenseForm().expenseDate" (ngModelChange)="setExpense('expenseDate',$event)"></label><label>Title<input [ngModel]="expenseForm().title" (ngModelChange)="setExpense('title',$event)" maxlength="200"></label><label>Amount<input type="number" min="0.01" step="0.01" [ngModel]="expenseForm().amount" (ngModelChange)="setExpense('amount',+$event)"></label><label>Payment method<select [ngModel]="expenseForm().paymentMethod" (ngModelChange)="setExpense('paymentMethod',$event)">@for (m of paymentMethods;track m){<option [value]="m">{{m}}</option>}</select></label><label>Paid from fund<select [ngModel]="expenseForm().fundType" (ngModelChange)="setExpense('fundType',$event)"><option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Account</option></select></label><label>Reference number<input [ngModel]="expenseForm().referenceNumber" (ngModelChange)="setExpense('referenceNumber',$event)"></label><label>Description<input [ngModel]="expenseForm().description" (ngModelChange)="setExpense('description',$event)"></label><label>Notes<input [ngModel]="expenseForm().notes" (ngModelChange)="setExpense('notes',$event)"></label></div><div class="expense-submit-actions"><button class="primary" [disabled]="saving()||!canCreateExpense()" (click)="saveExpense()" data-tooltip="Save expense">＋ Save expense</button></div></article>
-    <article class="panel"><div class="panel-head"><h2>Expense register</h2><input placeholder="Search expenses" [ngModel]="search()" (ngModelChange)="setSearch($event)"></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Payment</th><th>Fund</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>@for (e of expenses();track e.uuid){<tr><td>{{e.expenseDate|date:'mediumDate'}}</td><td>{{e.title}}</td><td>{{e.categoryName}}</td><td>{{e.paymentMethod}}</td><td>{{fundLabel(e.fundType)}}</td><td>{{e.amount|currency:'INR'}}</td><td>{{e.status}}</td><td><div class="erp-action-group"><button type="button" class="erp-icon-btn danger" [disabled]="e.status==='CANCELLED'||!canCancelExpense()" (click)="cancelExpense(e.uuid)" appTooltip="Cancel expense" aria-label="Cancel expense"><app-icon name="x-circle" [size]="15" /></button></div></td></tr>}@empty {<tr><td colspan="8" class="empty">No expenses found.</td></tr>}</tbody></table></div><div class="pagination"><button class="secondary" [disabled]="page()===0" (click)="page.set(page()-1);loadExpenses()">Previous</button><span>Page {{page()+1}} of {{totalPages()||1}}</span><button class="secondary" [disabled]="page()+1>=totalPages()" (click)="page.set(page()+1);loadExpenses()">Next</button></div></article>
+    <article class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Expense register</h2>
+          <p class="panel-subtitle">Track recorded operating expenses, payment channels, and fund movements.</p>
+        </div>
+        <input class="register-search" placeholder="Search title, category, or reference" [ngModel]="search()" (ngModelChange)="setSearch($event)">
+      </div>
+      <div class="table-wrap">
+        <table class="expense-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Title</th>
+              <th>Category</th>
+              <th>Payment</th>
+              <th>Fund</th>
+              <th class="right">Amount</th>
+              <th class="center">Status</th>
+              <th class="right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of expenses(); track e.uuid) {
+              <tr [class.row-cancelled]="e.status==='CANCELLED'">
+                <td class="date-cell">{{e.expenseDate | date:'dd MMM yyyy'}}</td>
+                <td class="title-cell">
+                  <strong>{{e.title}}</strong>
+                  @if (e.referenceNumber) { <small>Ref: {{e.referenceNumber}}</small> }
+                </td>
+                <td><span class="category-tag">{{e.categoryName}}</span></td>
+                <td><span class="method-chip">{{e.paymentMethod}}</span></td>
+                <td>{{fundLabel(e.fundType)}}</td>
+                <td class="right amount-cell">{{e.amount | currency:'INR'}}</td>
+                <td class="center"><span class="status-pill" [class.cancelled]="e.status==='CANCELLED'">{{e.status==='CANCELLED'?'Cancelled':'Active'}}</span></td>
+                <td class="right">
+                  <div class="erp-action-group right-actions">
+                    <button type="button" class="erp-icon-btn danger" [disabled]="e.status==='CANCELLED'||!canCancelExpense()" (click)="cancelExpense(e.uuid)" appTooltip="Cancel expense" aria-label="Cancel expense">
+                      <app-icon name="x-circle" [size]="15" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="empty">No expenses found.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button class="secondary" [disabled]="page()===0" (click)="page.set(page()-1);loadExpenses()">Previous</button>
+        <span>Page {{page()+1}} of {{totalPages()||1}}</span>
+        <button class="secondary" [disabled]="page()+1>=totalPages()" (click)="page.set(page()+1);loadExpenses()">Next</button>
+      </div>
+    </article>
   }
   @if (section()==='ledgers'){
     <article class="panel ledger-filter">
@@ -238,7 +345,7 @@
             <div><span>Total amount</span><strong>{{(ledger.summary?.totalAmount ?? 0) | currency:'INR'}}</strong></div>
           </div>
           <div class="table-wrap"><table><thead><tr><th>Date</th><th>Expense</th><th>Category</th><th>Payment</th><th>Reference</th><th>Status</th><th class="amount">Amount</th></tr></thead><tbody>
-            @for (e of ledger.entries ?? []; track e.expenseUuid) { <tr><td>{{e.expenseDate | date:'dd MMM yyyy'}}</td><td>{{e.title}}</td><td>{{e.categoryName}}</td><td>{{e.paymentMethod}}</td><td>{{e.referenceNumber || '—'}}</td><td><span class="status-pill" [class.cancelled]="e.status==='CANCELLED'">{{e.status}}</span></td><td class="amount">{{e.amount | currency:'INR'}}</td></tr> }
+            @for (e of ledger.entries ?? []; track e.expenseUuid) { <tr><td>{{e.expenseDate | date:'dd MMM yyyy'}}</td><td>{{e.title}}</td><td>{{e.categoryName}}</td><td>{{e.paymentMethod}}</td><td>{{e.referenceNumber || '—'}}</td><td><span class="status-pill" [class.cancelled]="e.status==='CANCELLED'">{{e.status==='CANCELLED'?'Cancelled':'Active'}}</span></td><td class="amount">{{e.amount | currency:'INR'}}</td></tr> }
             @empty { <tr><td colspan="7" class="empty">No expense transactions for this period.</td></tr> }
           </tbody></table></div>
         } @else if (ledgerType()==='purchase') {
@@ -249,7 +356,7 @@
             <div><span>Total purchases</span><strong>{{(ledger.summary?.totalPurchaseAmount ?? 0) | currency:'INR'}}</strong></div>
           </div>
           <div class="table-wrap"><table><thead><tr><th>Date</th><th>Purchase no.</th><th>Supplier</th><th>Supplier invoice</th><th>Status</th><th>Received</th><th class="amount">Total</th></tr></thead><tbody>
-            @for (e of ledger.entries ?? []; track e.purchaseUuid) { <tr><td>{{e.purchaseDate | date:'dd MMM yyyy'}}</td><td>{{e.purchaseNumber}}</td><td>{{e.supplierName}}</td><td>{{e.supplierInvoiceNo || '—'}}</td><td>{{e.status}}</td><td>{{e.receivedAt ? (e.receivedAt | date:'dd MMM yyyy') : '—'}}</td><td class="amount">{{e.grandTotal | currency:'INR'}}</td></tr> }
+            @for (e of ledger.entries ?? []; track e.purchaseUuid) { <tr><td>{{e.purchaseDate | date:'dd MMM yyyy'}}</td><td>{{e.purchaseNumber}}</td><td>{{e.supplierName}}</td><td>{{e.supplierInvoiceNo || '—'}}</td><td><span class="status-pill" [class.cancelled]="e.status==='CANCELLED'">{{e.status==='CANCELLED'?'Cancelled':'Active'}}</span></td><td>{{e.receivedAt ? (e.receivedAt | date:'dd MMM yyyy') : '—'}}</td><td class="amount">{{e.grandTotal | currency:'INR'}}</td></tr> }
             @empty { <tr><td colspan="7" class="empty">No purchase transactions for this period.</td></tr> }
           </tbody></table></div>
         } @else if (ledgerType()==='customer') {
@@ -292,6 +399,24 @@
         }
       </article>
     }
+  }
+  @if (showCategoryDialog()) {
+    <div class="finance-modal-backdrop" (click)="closeCategoryDialog()">
+      <article class="finance-dialog category-dialog" role="dialog" aria-modal="true" aria-labelledby="category-dialog-title" (click)="$event.stopPropagation()">
+        <div class="finance-dialog-header">
+          <div><h2 id="category-dialog-title">{{editingCategoryUuid() ? 'Edit expense category' : 'Create expense category'}}</h2><p>Categories are shared across expense entry and reporting.</p></div>
+          <button type="button" class="finance-dialog-close" (click)="closeCategoryDialog()" aria-label="Close">×</button>
+        </div>
+        <div class="form-grid">
+          <label>Category name *<input type="text" maxlength="100" placeholder="e.g. Internet & Software" [ngModel]="categoryForm().name" (ngModelChange)="setCategory('name',$event)" /></label>
+          <label>Description<textarea rows="3" maxlength="500" placeholder="Optional description" [ngModel]="categoryForm().description" (ngModelChange)="setCategory('description',$event)"></textarea></label>
+        </div>
+        <div class="expense-submit-actions">
+          <button type="button" class="secondary" [disabled]="categorySaving()" (click)="closeCategoryDialog()">Cancel</button>
+          <button type="button" class="primary" [disabled]="categorySaving() || !categoryForm().name.trim()" (click)="saveCategory()">{{categorySaving() ? 'Saving…' : (editingCategoryUuid() ? 'Save changes' : 'Create category')}}</button>
+        </div>
+      </article>
+    </div>
   }
   @if (loading()){<app-skeleton variant="table" [rows]="5" [columns]="5" />}
 </section>

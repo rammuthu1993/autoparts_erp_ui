@@ -4,4 +4,6 @@ export interface LoginResponse {
   expiresInSeconds: number;
   refreshExpiresInSeconds: number;
   username: string;
+  absoluteExpiresAt?: string | null;
+  idleExpiresAt?: string | null;
 }

@@ -55,7 +55,6 @@
         </tbody>
       </table>
     </div>
-    <p><strong>Estimated return total:</strong> {{ vm.estimatedSalesReturnTotal() | currency:'INR' }}</p>
     <div class="form-grid">
       <label>Return reason *
         <input [ngModel]="vm.returnReason()" (ngModelChange)="vm.returnReason.set($event)" maxlength="500" placeholder="Reason for return">
@@ -65,7 +64,13 @@
         <input [ngModel]="vm.returnNotes()" (ngModelChange)="vm.returnNotes.set($event)" maxlength="1000">
       </label>
     </div>
-    <button class="primary" [disabled]="vm.saving() || !vm.canCreateSalesReturn() || !vm.returnReason().trim() || vm.estimatedSalesReturnTotal() <= 0 || vm.hasInvalidSalesReturnQty()" (click)="vm.createSalesReturn()" data-tooltip="Create sales return">＋ Create return</button>
+    @if (vm.immediateRefundAmount() > 0 && !vm.hasOpenSessionForFund(vm.refundFundType())) {
+      <p class="form-error" role="alert">No active {{ vm.fundLabel(vm.refundFundType()) }} session is open. Open a {{ vm.fundLabel(vm.refundFundType()) }} session or set immediate refund to 0 to settle later.</p>
+    }
+    @if (vm.hasInvalidSalesReturnQty()) {
+      <p class="form-error" role="alert">Return quantity cannot exceed the remaining sold quantity.</p>
+    }
+    <button class="primary" [disabled]="vm.saving() || !vm.canCreateSalesReturn() || vm.getSelectedReturnQuantity(sale) <= 0 || !vm.returnReason().trim() || vm.hasInvalidSalesReturnQty()" (click)="vm.createSalesReturn()" data-tooltip="Create sales return">＋ Create return</button>
     @if(!vm.canCreateSalesReturn()) { <small class="muted">You do not have SALES_RETURNS.CREATE permission.</small> }
   </article>
 </div>

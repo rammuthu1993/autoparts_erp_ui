@@ -49,6 +49,8 @@ export interface SalesSummary {
 export interface PurchaseSummary {
   purchaseCount: number;
   purchaseTotal: number;
+  purchaseReturnTotal: number;
+  netPurchaseTotal: number;
   paymentTotal: number;
   cashPayments: number;
   upiPayments: number;
@@ -97,6 +99,8 @@ export interface DashboardTrendPoint {
   refunds: number;
   purchaseCount: number;
   purchaseValue: number;
+  purchaseReturns: number;
+  netPurchaseValue: number;
   supplierPayments: number;
   expenses: number;
 }

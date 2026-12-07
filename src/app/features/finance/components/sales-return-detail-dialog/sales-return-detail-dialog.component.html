@@ -3,7 +3,7 @@
     <header class="finance-dialog-header">
       <div>
         <h2>Sales return {{r.returnNumber || r.uuid}}</h2>
-        <p>{{r.invoiceNumber}} · {{r.returnDate | date:'mediumDate'}} · {{r.status}}</p>
+        <p>{{r.invoiceNumber}}@if (r.customerName) { · {{r.customerName}} } · {{r.returnDate | date:'mediumDate'}} · <span [class]="vm.returnStatusClass(r.status)">{{vm.formatReturnStatusLabel(r.status)}}</span></p>
       </div>
       <button type="button" class="finance-dialog-close" (click)="vm.closeSalesReturnDetail()" aria-label="Close">×</button>
     </header>
@@ -17,15 +17,26 @@
         </tbody>
       </table>
     </div>
-    <p>Return total {{r.totalReturnAmount | currency:'INR'}} · Refunded {{r.refundedAmount | currency:'INR'}} · Refundable {{r.refundableAmount | currency:'INR'}}</p>
+    <p>
+      <strong>Return amount:</strong> {{ r.totalReturnAmount > 0 ? (r.totalReturnAmount | currency:'INR') : 'Pending agreement' }}
+      · <strong>Refunded:</strong> {{ r.refundedAmount | currency:'INR' }}
+      · <strong>Refundable:</strong> {{ r.refundableAmount | currency:'INR' }}
+    </p>
     @if((r.refunds ?? []).length) {
       <h3>Refund history</h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Date</th><th>Method</th><th>Fund</th><th>Amount</th><th>Reference</th></tr></thead>
+          <thead><tr><th>Date</th><th>Method</th><th>Fund</th><th>Reference</th><th>Amount</th><th>Recorded by</th></tr></thead>
           <tbody>
             @for(refund of r.refunds; track refund.uuid) {
-              <tr><td>{{refund.refundDate | date:'mediumDate'}}</td><td>{{refund.paymentMethod}}</td><td>{{vm.fundLabel(refund.fundType)}}</td><td>{{refund.amount | currency:'INR'}}</td><td>{{refund.referenceNumber || '—'}}</td></tr>
+              <tr>
+                <td>{{refund.refundDate | date:'dd MMM yyyy, hh:mm a'}}</td>
+                <td>{{refund.paymentMethod}}</td>
+                <td>{{vm.fundLabel(refund.fundType)}}@if (refund.cashRegisterName) { ({{refund.cashRegisterName}}) }</td>
+                <td>{{refund.referenceNumber || '—'}}</td>
+                <td>{{refund.amount | currency:'INR'}}</td>
+                <td>{{refund.createdByUsername || '—'}}</td>
+              </tr>
             }
           </tbody>
         </table>
@@ -37,7 +48,7 @@
       }
       <div class="form-grid">
         <label>Refund method<select [ngModel]="vm.refundForm().paymentMethod" (ngModelChange)="vm.setRefund('paymentMethod', $event)">@for(m of vm.paymentMethods; track m) { <option [value]="m">{{m}}</option> }</select></label>
-        <label>Paid from fund<select [ngModel]="vm.refundForm().fundType" (ngModelChange)="vm.setRefund('fundType', $event)"><option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Account</option></select></label>
+        <label>Paid from fund<select [ngModel]="vm.refundForm().fundType" (ngModelChange)="vm.setRefund('fundType', $event)"><option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Account / Bank</option></select></label>
         <label>Amount *
           <input type="number" min="0.01" [max]="r.refundableAmount" step="0.01" [ngModel]="vm.refundForm().amount" (ngModelChange)="vm.setRefund('amount', +$event)">
           @if (vm.refundForm().amount > r.refundableAmount) {

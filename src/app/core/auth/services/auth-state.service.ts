@@ -37,7 +37,7 @@ export class AuthStateService {
   readonly permissionStatus = computed(() => this.permissionStatusState());
   readonly permissionError = computed(() => this.permissionErrorState());
 
-  setSession(response: { accessToken: string; username: string; expiresInSeconds: number }): void {
+  setSession(response: { accessToken: string; username: string; expiresInSeconds: number; absoluteExpiresAt?: string | null; idleExpiresAt?: string | null }): void {
     const previous = this.sessionState();
     const sameUser = !!previous && previous.username.toLowerCase() === response.username.toLowerCase();
     const cached = sameUser ? null : this.readCachedPermissions(response.username);

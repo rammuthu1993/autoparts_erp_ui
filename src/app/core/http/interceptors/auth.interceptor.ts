@@ -4,6 +4,7 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../../auth/services/auth.service';
 import { AuthStateService } from '../../auth/services/auth-state.service';
 import { ToastService } from '../../notifications/toast.service';
+import { AuthActivityService } from '../../auth/services/auth-activity.service';
 import { API_BASE_URL } from '../api/api-config';
 import { RETRY_AFTER_REFRESH } from './error.interceptor';
 
@@ -16,6 +17,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const authState = inject(AuthStateService);
   const authService = inject(AuthService);
   const toast = inject(ToastService);
+  const authActivity = inject(AuthActivityService);
   const apiOrigin = new URL(API_BASE_URL).origin;
   const requestUrl = new URL(request.url, API_BASE_URL);
   if (requestUrl.origin !== apiOrigin) return next(request);
@@ -37,7 +39,10 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     return request.clone({
       context,
       withCredentials: isAuthCookieEndpoint ? true : request.withCredentials,
-      setHeaders: { Authorization: `Bearer ${accessToken}` }
+      setHeaders: {
+        Authorization: `Bearer ${accessToken}`,
+        ...(authActivity.consumeUserActivity() ? { 'X-ERP-User-Activity': 'true' } : {})
+      }
     });
   };
 

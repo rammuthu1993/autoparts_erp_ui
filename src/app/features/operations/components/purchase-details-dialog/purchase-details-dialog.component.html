@@ -2,7 +2,7 @@
   <section class="modal wide" (click)="$event.stopPropagation()">
     <header>
       <div>
-        <h2>{{ purchase.purchaseNumber }} · {{ purchase.status }}</h2>
+        <h2>{{ purchase.purchaseNumber }} · {{ purchase.status }} @if (purchase.status === 'RECEIVED') { <span class="pill" [class.warning]="purchase.returnStatus === 'PARTIALLY_RETURNED'" [class.danger]="purchase.returnStatus === 'FULLY_RETURNED'">{{ vm.formatPurchaseReturnStatus(purchase.returnStatus) }}</span> }</h2>
         <p>{{ purchase.supplierName }} · Invoice {{ purchase.supplierInvoiceNo }} · {{ purchase.purchaseDate }}</p>
       </div>
       <button class="close" type="button" (click)="vm.selected.set(null)">×</button>
@@ -11,7 +11,12 @@
       <div class="detail-lines">
         @for(line of lines; track line.uuid) {
           <div>
-            <span>{{ line.productCode }} · {{ line.productName }} × {{ line.quantity }} (GST {{ line.taxPercent }}%)</span>
+            <span>
+              {{ line.productCode }} · {{ line.productName }} × {{ line.quantity }} (GST {{ line.taxPercent }}%)
+              @if (purchase.status === 'RECEIVED') {
+                <small> · Returned: {{ line.returnedQuantity ?? 0 }} · Remaining: {{ line.remainingQuantity ?? line.quantity }}</small>
+              }
+            </span>
             <strong>{{ vm.money(line.lineTotal) }}</strong>
           </div>
         }
@@ -55,6 +60,26 @@
             }
           </div>
         }
+      }
+
+      @if (purchase.returnStatus && purchase.returnStatus !== 'NO_RETURN') {
+        <div class="detail-lines">
+          <div><span>Return status</span><strong>{{ vm.formatPurchaseReturnStatus(purchase.returnStatus) }}</strong></div>
+          <div><span>Total return amount</span><strong>{{ (purchase.totalReturnAmount ?? 0) > 0 ? vm.money(purchase.totalReturnAmount) : 'Pending agreement' }}</strong></div>
+          <div><span>Refunded / Credit applied</span><strong>{{ vm.money((purchase.totalRefundedAmount ?? 0) + (purchase.totalCreditAppliedAmount ?? 0)) }}</strong></div>
+          <div><span>Outstanding supplier refund / credit</span><strong>{{ vm.money(purchase.outstandingRefundAmount ?? 0) }}</strong></div>
+        </div>
+      }
+      @if (vm.purchaseReturnsForSelected().length) {
+        <div class="detail-lines">
+          <div><span>Linked purchase returns</span><button type="button" class="secondary" (click)="vm.openPurchaseReturnsPage()">Manage returns</button></div>
+          @for (ret of vm.purchaseReturnsForSelected(); track ret.uuid) {
+            <div>
+              <span>{{ ret.returnNumber }} · {{ ret.returnDate | date:'dd MMM yyyy' }} · {{ ret.returnStatus }}</span>
+              <strong>{{ ret.totalReturnAmount > 0 ? vm.money(ret.totalReturnAmount) : 'Amount pending' }}</strong>
+            </div>
+          }
+        </div>
       }
 
       @if(vm.canRecordPurchasePayment && (!vm.purchasePaymentSummary() || vm.purchasePaymentSummary()!.balanceAmount > 0)) {

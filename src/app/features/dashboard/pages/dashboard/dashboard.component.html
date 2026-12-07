@@ -102,12 +102,12 @@
 <article class="kpi-card">
         <div class="kpi-top">
           <span class="kpi-icon purchase-icon"><app-icon name="shopping-cart" [size]="19" /></span>
-          <span class="kpi-label">Purchases</span>
+          <span class="kpi-label">Net purchases</span>
         </div>
-        <div class="kpi-value">{{ purchases()?.purchaseTotal ?? 0 | currency:'INR':'symbol':'1.0-0' }}</div>
+        <div class="kpi-value">{{ purchases()?.netPurchaseTotal ?? purchases()?.purchaseTotal ?? 0 | currency:'INR':'symbol':'1.0-0' }}</div>
         <div class="kpi-bottom">
-          <span class="kpi-context">Purchase entries</span>
-          <strong>{{ purchases()?.purchaseCount ?? 0 }} records</strong>
+          <span class="kpi-context">Gross: {{ purchases()?.purchaseTotal ?? 0 | currency:'INR':'symbol':'1.0-0' }} · Returns: {{ purchases()?.purchaseReturnTotal ?? 0 | currency:'INR':'symbol':'1.0-0' }}</span>
+          <strong>{{ purchases()?.purchaseCount ?? 0 }} received records</strong>
         </div>
       </article>
 }
@@ -190,12 +190,12 @@
         <div class="panel-heading trend-heading">
           <div>
             <h2>Sales &amp; Purchase Overview</h2>
-            <p>Compare sales revenue and received purchases</p>
+            <p>Compare sales revenue and net purchases</p>
           </div>
           <div class="chart-header-right">
             <div class="chart-legend">
               <span><i class="legend-dot sales"></i> Sales</span>
-              <span><i class="legend-dot purchase"></i> Purchase</span>
+              <span><i class="legend-dot purchase"></i> Net purchase</span>
             </div>
             <div class="segmented-control" aria-label="Chart interval">
               <button type="button" [class.active]="trendGroup() === 'DAY'" (click)="setTrendGroup('DAY')">Day</button>
@@ -218,7 +218,7 @@
             <div class="grouped-columns-scroll">
               <div class="grouped-columns" [style.--trend-count]="trends()!.points.length">
                 @for (point of trends()!.points; track point.periodStart) {
-                  <div class="grouped-col" [title]="periodLabel(point.periodStart) + ' — Sales: ' + (point.salesRevenue | currency:'INR':'symbol':'1.0-0') + ', Purchase: ' + (point.purchaseValue | currency:'INR':'symbol':'1.0-0')">
+                  <div class="grouped-col" [title]="periodLabel(point.periodStart) + ' — Sales: ' + (point.salesRevenue | currency:'INR':'symbol':'1.0-0') + ', Purchase: ' + (point.netPurchaseValue | currency:'INR':'symbol':'1.0-0')">
                     <div class="grouped-bar-pair">
                       <div class="g-bar sales" [style.height.%]="salesBarHeight(point)"></div>
                       <div class="g-bar purchase" [style.height.%]="purchaseBarHeight(point)"></div>
@@ -305,7 +305,7 @@
           <select aria-label="Trend metric" [value]="trendMetric()" (change)="setTrendMetric($any($event.target).value)">
             <option value="salesRevenue">Sales revenue</option>
             <option value="collections">Actual collections</option>
-            <option value="purchaseValue">Purchase value</option>
+            <option value="netPurchaseValue">Net purchase value</option>
             <option value="expenses">Expenses</option>
             <option value="refunds">Refunds</option>
           </select>

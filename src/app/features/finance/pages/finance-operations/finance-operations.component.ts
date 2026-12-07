@@ -31,10 +31,13 @@ export class FinanceOperationsComponent {
   readonly section=signal<Section>('sales-returns'); readonly showSalesReturnModal=signal(false); readonly loading=signal(false); readonly saving=signal(false);
   readonly sales=signal<any[]>([]); readonly purchases=signal<any[]>([]); readonly selectedSale=signal<any>(null); readonly selectedPurchase=signal<any>(null);
   readonly salesReturns=signal<any[]>([]); readonly salesReturnDetail=signal<any>(null); readonly purchaseReturnDetail=signal<any>(null);
-  readonly purchaseReturns=signal<any[]>([]); readonly salesReturnHistoryLoading=signal(false); readonly purchaseReturnHistoryLoading=signal(false); readonly previousSalesQty=signal<Record<string,number>>({}); readonly previousPurchaseQty=signal<Record<string,number>>({});
+  readonly purchaseReturns=signal<any[]>([]); readonly salesReturnHistoryLoading=signal(false); readonly purchaseReturnHistoryLoading=signal(false); readonly previousSalesQty=signal<Record<string,number>>({}); readonly previousPurchaseQty=signal<Record<string,number>>({}); readonly previousPurchaseAmount=signal<Record<string,number>>({});
   readonly expenses=signal<any[]>([]); readonly categories=signal<any[]>([]); readonly expenseLedger=signal<any>(null); readonly ledgerData=signal<any>(null);
+  readonly showCategoryDialog=signal(false); readonly editingCategoryUuid=signal<string|null>(null);
+  readonly categorySaving=signal(false); readonly categoryForm=signal({name:'',description:''});
   readonly page=signal(0); readonly totalPages=signal(0); readonly search=signal(''); readonly fromDate=signal(this.monthStart()); readonly toDate=signal(this.today());
   readonly returnReason=signal(''); readonly returnNotes=signal(''); readonly returnLines=signal<Record<string,number>>({});
+  readonly purchaseReturnAmount=signal<number>(0); readonly immediateRefundAmount=signal<number>(0); readonly refundPaymentMethod=signal('CASH'); readonly refundFundType=signal('PETTY_CASH'); readonly refundReferenceNumber=signal(''); readonly refundNotes=signal('');
   readonly returnDispositions=signal<Record<string,'RESTOCK'|'QUARANTINE'|'SCRAP'>>({});
   readonly returnConditions=signal<Record<string,string>>({});
   readonly myActiveCashSession=signal<any>(null);
@@ -64,8 +67,25 @@ export class FinanceOperationsComponent {
   readonly canRefundSales=()=>this.auth.hasPermission('SALES_RETURNS.REFUND');
   readonly canCancelExpense=()=>this.auth.hasPermission('EXPENSES.CANCEL');
   readonly canCreateExpense=()=>this.auth.hasPermission('EXPENSES.CREATE');
+  readonly canCreateExpenseCategory=()=>this.auth.hasPermission('EXPENSE_CATEGORIES.CREATE');
+  readonly canUpdateExpenseCategory=()=>this.auth.hasPermission('EXPENSE_CATEGORIES.UPDATE');
+  readonly canDeactivateExpenseCategory=()=>this.auth.hasPermission('EXPENSE_CATEGORIES.DEACTIVATE');
   readonly canCreateSalesReturn=()=>this.auth.hasPermission('SALES_RETURNS.CREATE');
   readonly canCreatePurchaseReturn=()=>this.auth.hasPermission('PURCHASE_RETURNS.CREATE');
+
+  returnStatusClass(status?: string | null): string {
+    const value = String(status ?? '').toUpperCase();
+    if (['COMPLETED', 'ACCEPTED', 'FULLY_REFUNDED', 'CLOSED'].includes(value)) return 'status-success';
+    if (['PENDING', 'CREATED', 'PARTIALLY_REFUNDED', 'PROCESSING'].includes(value)) return 'status-warning';
+    if (['REJECTED', 'CANCELLED', 'FAILED'].includes(value)) return 'status-danger';
+    return 'status-neutral';
+  }
+
+  formatReturnStatusLabel(status?: string | null): string {
+    const value = String(status ?? 'UNKNOWN').trim().replace(/[_-]+/g, ' ').toLowerCase();
+    return value.replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+
 
   constructor(){const initial=this.route.snapshot.data['financeSection'] as Section|undefined;if(initial)this.section.set(initial);this.loadMyActiveCashSession();this.loadSales();this.loadPurchases();this.loadSalesReturnsRegister();this.loadPurchaseReturnsRegister();this.loadExpenses();this.loadCategories();this.loadLedgerParties();}
   loadMyActiveCashSession():void{this.http.get<any[]>(`${API_BASE_URL}/api/v1/cash-registers/sessions/active`).pipe(catchError(()=>of([] as any[]))).subscribe(list=>{const petty=(list??[]).find(s=>(s.fundType??'PETTY_CASH')==='PETTY_CASH')??null;const account=(list??[]).find(s=>s.fundType==='ACCOUNT')??null;this.activeFundSessions.set({PETTY_CASH:petty,ACCOUNT:account});this.myActiveCashSession.set(petty??account);});}
@@ -107,19 +127,58 @@ export class FinanceOperationsComponent {
   }
   remainingSalesQty(line:any):number{return Math.max(0,Number(line.quantity??0)-Number(this.previousSalesQty()[line.uuid]??0));}
   remainingPurchaseQty(line:any):number{return Math.max(0,Number(line.quantity??0)-Number(this.previousPurchaseQty()[line.uuid]??0));}
+  getSelectedReturnQuantity(purchase: any): number {
+    return (purchase?.products ?? []).reduce(
+      (sum: number, line: any) => sum + (this.returnLines()[line.uuid] ?? 0),
+      0
+    );
+  }
+  estimatedPurchaseReturnTotal():number {
+    const purchase=this.selectedPurchase(); if(!purchase) return 0;
+    let total=0;
+    for(const line of purchase.products??[]) {
+      const qty=Number(this.returnLines()[line.uuid]??0);
+      const originalQty=Number(line.quantity??0);
+      if(qty<=0 || originalQty<=0) continue;
+      const previousQty=Number(this.previousPurchaseQty()[line.uuid]??0);
+      const previousAmount=Number(this.previousPurchaseAmount()[line.uuid]??0);
+      const remainingQty=Math.max(0,originalQty-previousQty);
+      if(qty>remainingQty) continue;
+      const originalLineTotal=Number(line.lineTotal??0);
+      const isFinalReturn=Math.abs((previousQty+qty)-originalQty)<0.000001;
+      const amount=isFinalReturn
+        ? originalLineTotal-previousAmount
+        : originalLineTotal*qty/originalQty;
+      total+=Math.round((amount+Number.EPSILON)*100)/100;
+    }
+    return Math.round((total+Number.EPSILON)*100)/100;
+  }
+  hasInvalidPurchaseReturnQty():boolean {
+    const purchase=this.selectedPurchase(); if(!purchase) return false;
+    return (purchase.products??[]).some((line:any)=>{
+      const qty=Number(this.returnLines()[line.uuid]??0);
+      return qty<0 || qty>this.remainingPurchaseQty(line);
+    });
+  }
   loadPurchaseReturns(uuid:string):void{
     this.purchaseReturnHistoryLoading.set(true);
     this.http.get<any[]>(`${API_BASE_URL}/api/v1/purchases/${uuid}/returns`).subscribe({
       next: returns => {
         this.purchaseReturns.set(returns??[]);
         const totals:Record<string,number>={};
+        const returnedAmounts:Record<string,number>={};
         for(const r of returns??[]) for(const line of r.products??[]) {
           const key=line.purchaseProductUuid;
-          if(key) totals[key]=(totals[key]??0)+Number(line.quantity??0);
+          if(key) {
+            totals[key]=(totals[key]??0)+Number(line.quantity??0);
+            returnedAmounts[key]=(returnedAmounts[key]??0)+Number(line.lineTotal??0);
+          }
         }
-        this.previousPurchaseQty.set(totals); this.purchaseReturnHistoryLoading.set(false);
+        this.previousPurchaseQty.set(totals);
+        this.previousPurchaseAmount.set(returnedAmounts);
+        this.purchaseReturnHistoryLoading.set(false);
       },
-      error:()=>{this.purchaseReturns.set([]);this.previousPurchaseQty.set({});this.purchaseReturnHistoryLoading.set(false);}
+      error:()=>{this.purchaseReturns.set([]);this.previousPurchaseQty.set({});this.previousPurchaseAmount.set({});this.purchaseReturnHistoryLoading.set(false);}
     });
   }
   showPurchaseReturn(uuid:string):void{this.http.get<any>(`${API_BASE_URL}/api/v1/purchase-returns/${uuid}`).subscribe({next:r=>this.purchaseReturnDetail.set(r),error:e=>this.toast.error(e?.error?.message||'Unable to load purchase return.')});}
@@ -175,11 +234,15 @@ export class FinanceOperationsComponent {
   closeSalesReturnModal():void{this.showSalesReturnModal.set(false);}
   closeSalesReturnDetail():void{this.salesReturnDetail.set(null);}
   closePurchaseReturnDetail():void{this.purchaseReturnDetail.set(null);}
-  selectPurchase(uuid:string):void{if(!uuid){this.selectedPurchase.set(null);return;}this.loading.set(true);this.http.get<any>(`${API_BASE_URL}/api/v1/purchases/${uuid}`).pipe(finalize(()=>this.loading.set(false))).subscribe({next:p=>{this.selectedPurchase.set(p);this.returnLines.set({});this.returnReason.set('');this.returnNotes.set('');this.loadPurchaseReturns(uuid);},error:e=>this.toast.error(e?.error?.message||'Unable to load purchase details.')});}
+  selectPurchase(uuid:string):void{if(!uuid){this.selectedPurchase.set(null);this.returnLines.set({});this.previousPurchaseQty.set({});this.previousPurchaseAmount.set({});this.purchaseReturns.set([]);return;}this.loading.set(true);this.http.get<any>(`${API_BASE_URL}/api/v1/purchases/${uuid}`).pipe(finalize(()=>this.loading.set(false))).subscribe({next:p=>{this.selectedPurchase.set(p);this.returnLines.set({});this.returnReason.set('');this.returnNotes.set('');this.purchaseReturnAmount.set(0);this.immediateRefundAmount.set(0);this.refundPaymentMethod.set('CASH');this.refundFundType.set('PETTY_CASH');this.refundReferenceNumber.set('');this.refundNotes.set('');this.loadPurchaseReturns(uuid);},error:e=>this.toast.error(e?.error?.message||'Unable to load purchase details.')});}
   createPurchaseReturn():void{
     const p=this.selectedPurchase(),products=(p?.products??[]).filter((x:any)=>Number(this.returnLines()[x.uuid]??0)>0).map((x:any)=>({purchaseProductUuid:x.uuid,quantity:Number(this.returnLines()[x.uuid])}));
-    if(!p||!this.returnReason().trim()||!products.length){this.toast.warning('Select a purchase, enter a reason and at least one return quantity.');return;}
-    this.saving.set(true);this.http.post<any>(`${API_BASE_URL}/api/v1/purchases/${p.uuid}/returns`,{reason:this.returnReason().trim(),notes:this.returnNotes().trim()||undefined,products}).pipe(finalize(()=>this.saving.set(false))).subscribe({next:r=>{this.purchaseReturnDetail.set(r);this.toast.success('Purchase return created and supplier credit generated.');this.loadPurchaseReturns(p.uuid);this.loadPurchaseReturnsRegister();this.selectPurchase(p.uuid);},error:e=>this.toast.error(e?.error?.message||'Unable to create purchase return.')});
+    if(!p||!this.returnReason().trim()||!products.length){this.toast.warning('Select a purchase, enter a reason and at least one return quantity.');return;}if(this.hasInvalidPurchaseReturnQty()){this.toast.warning('A return quantity exceeds the remaining received quantity.');return;}
+    const returnAmount=Number(this.purchaseReturnAmount());
+    const immediateRefundAmount=Number(this.immediateRefundAmount()||0);
+    if(!Number.isFinite(returnAmount)||returnAmount<=0){this.toast.warning('Enter a valid manual return amount.');return;}
+    if(!Number.isFinite(immediateRefundAmount)||immediateRefundAmount<0||immediateRefundAmount>returnAmount){this.toast.warning('Immediate refund must be between zero and the return amount.');return;}
+    this.saving.set(true);this.http.post<any>(`${API_BASE_URL}/api/v1/purchases/${p.uuid}/returns`,{reason:this.returnReason().trim(),notes:this.returnNotes().trim()||undefined,products,returnAmount,immediateRefundAmount,refundPaymentMethod:immediateRefundAmount>0?this.refundPaymentMethod():undefined,refundFundType:immediateRefundAmount>0?this.refundFundType():undefined,refundReferenceNumber:this.refundReferenceNumber().trim()||undefined,refundNotes:this.refundNotes().trim()||undefined}).pipe(finalize(()=>this.saving.set(false))).subscribe({next:r=>{this.purchaseReturnDetail.set(r);this.toast.success(immediateRefundAmount>0?'Purchase return and immediate refund recorded.':'Purchase return created. Supplier credit is available for later settlement.');this.loadPurchaseReturns(p.uuid);this.loadPurchaseReturnsRegister();this.selectPurchase(p.uuid);},error:e=>this.toast.error(e?.error?.message||'Unable to create purchase return.')});
   }
   recordSupplierRefund(credit:any):void{const f=this.refundForm();if(f.amount<=0){this.toast.warning('Enter a valid refund amount.');return;}this.saving.set(true);this.http.post<any>(`${API_BASE_URL}/api/v1/supplier-credits/${credit.uuid}/refunds`,f).pipe(finalize(()=>this.saving.set(false))).subscribe({next:r=>{this.purchaseReturnDetail.update(x=>({...x,supplierCredit:r}));this.toast.success('Supplier refund recorded.');this.loadPurchaseReturnsRegister();this.loadMyActiveCashSession();},error:e=>this.toast.error(e?.error?.message||'Unable to record supplier refund.')});}
   openCreditApplicationModal(credit:any):void{this.activeCreditForApplication.set(credit);this.creditPurchaseSearch.set('');this.creditTargetPurchaseUuid.set('');this.creditApplyAmount.set(Number(credit.remainingAmount??0));this.loadEligiblePurchasesForCredit(credit);}
@@ -197,6 +260,23 @@ export class FinanceOperationsComponent {
   }
   applySupplierCredit(credit:any):void{this.openCreditApplicationModal(credit);}
   loadCategories():void{this.http.get<any>(`${API_BASE_URL}/api/v1/expense-categories/paged`,{params:{page:0,size:100,sortBy:'name',sortDir:'asc'}}).subscribe({next:r=>this.categories.set((r.content??[]).filter((x:any)=>x.active)),error:()=>this.toast.error('Unable to load expense categories.')});}
+  openCreateCategory():void{this.editingCategoryUuid.set(null);this.categoryForm.set({name:'',description:''});this.showCategoryDialog.set(true);}
+  openEditCategory(category:any):void{this.editingCategoryUuid.set(category.uuid);this.categoryForm.set({name:category.name??'',description:category.description??''});this.showCategoryDialog.set(true);}
+  closeCategoryDialog():void{if(!this.categorySaving())this.showCategoryDialog.set(false);}
+  setCategory(key:'name'|'description',value:string):void{this.categoryForm.update(x=>({...x,[key]:value}));}
+  saveCategory():void{
+    const form=this.categoryForm();const name=form.name.trim();
+    if(!name){this.toast.warning('Enter an expense category name.');return;}
+    if(name.length>100||form.description.length>500){this.toast.warning('Category name must be up to 100 characters and description up to 500 characters.');return;}
+    const uuid=this.editingCategoryUuid();const url=uuid?`${API_BASE_URL}/api/v1/expense-categories/${uuid}`:`${API_BASE_URL}/api/v1/expense-categories`;
+    this.categorySaving.set(true);
+    const request=uuid?this.http.put(url,{name,description:form.description.trim()}):this.http.post(url,{name,description:form.description.trim()});
+    request.pipe(finalize(()=>this.categorySaving.set(false))).subscribe({next:()=>{this.toast.success(uuid?'Expense category updated.':'Expense category created.');this.showCategoryDialog.set(false);this.loadCategories();},error:e=>this.toast.error(e?.error?.message||'Unable to save expense category.')});
+  }
+  deactivateCategory(category:any):void{
+    if(!confirm(`Deactivate expense category "${category.name}"? Existing expense history will be preserved.`))return;
+    this.http.patch(`${API_BASE_URL}/api/v1/expense-categories/${category.uuid}/deactivate`,{}).subscribe({next:()=>{this.toast.success('Expense category deactivated.');if(this.expenseForm().categoryUuid===category.uuid)this.expenseForm.update(x=>({...x,categoryUuid:''}));this.loadCategories();},error:e=>this.toast.error(e?.error?.message||'Unable to deactivate expense category.')});
+  }
   loadExpenses():void{this.loading.set(true);this.http.get<any>(`${API_BASE_URL}/api/v1/expenses/paged`,{params:{page:this.page(),size:20,search:this.search(),sortBy:'id',sortDir:'desc'}}).pipe(finalize(()=>this.loading.set(false))).subscribe({next:r=>{this.expenses.set(r.content??[]);this.totalPages.set(r.totalPages??0);},error:e=>this.toast.error(e?.error?.message||'Unable to load expenses.')});}
   saveExpense():void{const f=this.expenseForm();if(!f.categoryUuid||!f.title.trim()||f.amount<=0){this.toast.warning('Category, title and a positive amount are required.');return;}this.saving.set(true);this.http.post(`${API_BASE_URL}/api/v1/expenses`,f).pipe(finalize(()=>this.saving.set(false))).subscribe({next:()=>{this.toast.success('Expense recorded.');this.expenseForm.set({categoryUuid:'',expenseDate:this.today(),title:'',description:'',amount:0,paymentMethod:'CASH',fundType:'PETTY_CASH',referenceNumber:'',notes:''});this.loadExpenses();this.loadMyActiveCashSession();},error:e=>this.toast.error(e?.error?.message||'Unable to create expense.')});}
   cancelExpense(uuid:string):void{if(!confirm('Cancel this expense? This action is audited.'))return;this.http.patch(`${API_BASE_URL}/api/v1/expenses/${uuid}/cancel`,{}).subscribe({next:()=>{this.toast.success('Expense cancelled.');this.loadExpenses();},error:e=>this.toast.error(e?.error?.message||'Unable to cancel expense.')});}

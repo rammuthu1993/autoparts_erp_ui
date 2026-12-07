@@ -443,3 +443,169 @@ td small {
     width: 100%;
   }
 }
+
+
+/* Expense category management */
+.category-management-panel .panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.category-management-panel .panel-head h2 { margin: 0 0 4px; }
+.category-management-panel .panel-head p {
+  margin: 0;
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+}
+.category-chip-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.category-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface-subtle);
+}
+.category-chip strong { display: block; color: var(--erp-text-primary); font-size: 13px; }
+.category-chip small {
+  display: block;
+  margin-top: 3px;
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.category-chip-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.category-chip-actions button { padding: 5px 8px; font-size: 11px; }
+.danger-text {
+  border: 1px solid var(--erp-danger-soft);
+  border-radius: var(--erp-radius-sm);
+  background: transparent;
+  color: var(--erp-danger);
+  cursor: pointer;
+}
+.category-dialog { max-width: 680px; }
+.category-dialog .form-grid {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.category-dialog .form-grid input,
+.category-dialog .form-grid textarea,
+.form-grid input,
+.form-grid select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.category-dialog .form-grid textarea {
+  min-height: 84px;
+  padding: 9px 11px;
+  border: 1px solid var(--erp-border-strong);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
+  font: inherit;
+  resize: vertical;
+}
+.category-dialog .expense-submit-actions { justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+.panel-subtitle {
+  margin: 4px 0 0;
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+}
+
+.register-search {
+  width: 260px;
+  max-width: 100%;
+}
+
+.expense-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.expense-table tbody tr:hover {
+  background: var(--erp-surface-subtle);
+}
+
+.expense-table tbody tr.row-cancelled {
+  opacity: 0.7;
+}
+
+.expense-table th.right,
+.expense-table td.right {
+  text-align: right;
+}
+
+.expense-table th.center,
+.expense-table td.center {
+  text-align: center;
+}
+
+.expense-table .date-cell {
+  color: var(--erp-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.expense-table .title-cell strong {
+  display: block;
+  color: var(--erp-text-primary);
+  font-weight: 600;
+}
+
+.expense-table .title-cell small {
+  display: block;
+  margin-top: 2px;
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+}
+
+.expense-table .amount-cell {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--erp-text-primary);
+}
+
+.expense-table .row-cancelled .amount-cell {
+  text-decoration: line-through;
+  color: var(--erp-text-secondary);
+}
+
+.category-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface-subtle);
+  border: 1px solid var(--erp-border);
+  color: var(--erp-text-body);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.method-chip {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  border: 1px solid var(--erp-border-strong);
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.right-actions {
+  justify-content: flex-end;
+}
+@media (max-width: 560px) {
+  .category-management-panel .panel-head { flex-direction: column; }
+  .category-chip { align-items: flex-start; flex-direction: column; }
+}

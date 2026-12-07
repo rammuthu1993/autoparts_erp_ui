@@ -3,7 +3,7 @@
     <header class="finance-dialog-header">
       <div>
         <h2>Purchase return {{ r.returnNumber }}</h2>
-        <p>{{ r.purchaseNumber }} · {{ r.returnDate | date:'mediumDate' }}</p>
+        <p>{{ r.purchaseNumber }}@if (r.supplierName) { · {{ r.supplierName }} } · {{ r.returnDate | date:'mediumDate' }} · <span [class]="vm.returnStatusClass(r.returnStatus)">{{ vm.formatReturnStatusLabel(r.returnStatus) }}</span></p>
       </div>
       <button type="button" class="finance-dialog-close" (click)="vm.closePurchaseReturnDetail()" aria-label="Close">×</button>
     </header>
@@ -17,29 +17,62 @@
         </tbody>
       </table>
     </div>
-    <p><strong>Return total:</strong> {{ r.totalReturnAmount | currency:'INR' }}</p>
+    <p>
+      <strong>Return amount:</strong> {{ r.totalReturnAmount > 0 ? (r.totalReturnAmount | currency:'INR') : 'Pending agreement' }}
+    </p>
+    @if (!r.supplierCredit && !(r.totalReturnAmount > 0)) {
+      <p class="muted">The return amount is not available yet. Amount entry and supplier-credit creation must be supported by the backend before it can be recorded here.</p>
+    }
     @if (r.supplierCredit; as sc) {
-      <p><strong>Supplier credit ({{ sc.status }}):</strong> Total {{ sc.creditAmount | currency:'INR' }} · Refunded {{ sc.refundedAmount | currency:'INR' }} · Applied {{ sc.appliedAmount | currency:'INR' }} · Remaining <strong>{{ sc.remainingAmount | currency:'INR' }}</strong></p>
-      @if (sc.remainingAmount > 0 && vm.canCreatePurchaseReturn()) {
+      <p>
+        <strong>Supplier credit ({{ sc.status || 'OPEN' }}):</strong>
+        Total {{ (sc.creditAmount ?? sc.amount) | currency:'INR' }} ·
+        Refunded {{ sc.refundedAmount | currency:'INR' }} ·
+        Applied {{ sc.appliedAmount | currency:'INR' }} ·
+        Remaining <strong>{{ (sc.remainingAmount ?? sc.availableAmount) | currency:'INR' }}</strong>
+      </p>
+      @if ((sc.remainingAmount ?? sc.availableAmount) > 0 && vm.canCreatePurchaseReturn()) {
         @if (!vm.hasOpenSessionForFund(vm.refundForm().fundType)) {
           <p class="field-error">No active {{ vm.fundLabel(vm.refundForm().fundType) }} session is open. Open a {{ vm.fundLabel(vm.refundForm().fundType) }} session before recording this supplier refund.</p>
         }
         <div class="form-grid">
           <label>Refund method<select [ngModel]="vm.refundForm().paymentMethod" (ngModelChange)="vm.setRefund('paymentMethod', $event)">@for(m of vm.paymentMethods; track m) { <option [value]="m">{{m}}</option> }</select></label>
-          <label>Destination fund<select [ngModel]="vm.refundForm().fundType" (ngModelChange)="vm.setRefund('fundType', $event)"><option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Account</option></select></label>
+          <label>Received into<select [ngModel]="vm.refundForm().fundType" (ngModelChange)="vm.setRefund('fundType', $event)"><option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Account / Bank</option></select></label>
           <label>Refund amount *
-            <input type="number" min="0.01" [max]="sc.remainingAmount" step="0.01" [ngModel]="vm.refundForm().amount" (ngModelChange)="vm.setRefund('amount', +$event)">
-            @if (vm.refundForm().amount > sc.remainingAmount) {
-              <small class="field-error">Exceeds remaining credit ({{ sc.remainingAmount | currency:'INR' }}).</small>
+            <input type="number" min="0.01" [max]="sc.remainingAmount ?? sc.availableAmount" step="0.01" [ngModel]="vm.refundForm().amount" (ngModelChange)="vm.setRefund('amount', +$event)">
+            @if (vm.refundForm().amount > (sc.remainingAmount ?? sc.availableAmount)) {
+              <small class="field-error">Exceeds remaining refundable amount ({{ (sc.remainingAmount ?? sc.availableAmount) | currency:'INR' }}).</small>
             }
           </label>
           <label>Reference<input [ngModel]="vm.refundForm().referenceNumber" (ngModelChange)="vm.setRefund('referenceNumber', $event)" maxlength="100"></label>
           <label>Notes<input [ngModel]="vm.refundForm().notes" (ngModelChange)="vm.setRefund('notes', $event)" maxlength="500"></label>
         </div>
         <div class="finance-dialog-actions">
-          <button class="primary" [disabled]="vm.saving() || vm.refundForm().amount <= 0 || vm.refundForm().amount > sc.remainingAmount || !vm.hasOpenSessionForFund(vm.refundForm().fundType)" (click)="vm.recordSupplierRefund(sc)">Record supplier refund</button>
+          <button class="primary" [disabled]="vm.saving() || vm.refundForm().amount <= 0 || vm.refundForm().amount > (sc.remainingAmount ?? sc.availableAmount) || !vm.hasOpenSessionForFund(vm.refundForm().fundType)" (click)="vm.recordSupplierRefund(sc)">Record supplier refund</button>
           <button class="secondary" [disabled]="vm.saving()" (click)="vm.openCreditApplicationModal(sc)">Apply credit to purchase</button>
         </div>
+      }
+      @if ((r.refundHistory?.length ?? sc.refunds?.length ?? 0) > 0) {
+        <section style="margin-top: 16px;">
+          <h3>Refund history</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Method</th><th>Destination</th><th>Reference</th><th>Amount</th><th>Recorded by</th></tr></thead>
+              <tbody>
+                @for (ref of (r.refundHistory ?? sc.refunds ?? []); track ref.uuid) {
+                  <tr>
+                    <td>{{ ref.refundDate | date:'dd MMM yyyy, hh:mm a' }}</td>
+                    <td>{{ ref.paymentMethod }}</td>
+                    <td>{{ vm.fundLabel(ref.fundType) }}@if (ref.cashRegisterName) { ({{ ref.cashRegisterName }}) }</td>
+                    <td>{{ ref.referenceNumber || '—' }}</td>
+                    <td>{{ ref.amount | currency:'INR' }}</td>
+                    <td>{{ ref.createdByUsername || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
       }
     }
   </article>
