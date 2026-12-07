@@ -127,6 +127,7 @@ export function wrapHtmlWithPrintProfile(bodyHtml: string, title: string, profil
     * { box-sizing: border-box; }
     ${categoryCss}
     .print-profile-root { ${scaleCss} }
+    ${isThermal ? 'table { width: 100%; table-layout: fixed; }' : ''}
     .profile-header { text-align: center; font-size: 11px; margin-bottom: 6px; color: #475569; }
     .profile-footer { text-align: center; font-size: 11px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed #cbd5e1; color: #475569; }
     @media print {

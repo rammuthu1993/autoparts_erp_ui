@@ -1,4 +1,39 @@
-export const API_BASE_URL = 'http://localhost:8080';
+import { environment } from '../../../../environments/environment';
+
+interface RuntimeConfig {
+  apiBaseUrl?: string;
+}
+
+interface DesktopInfo {
+  isElectron?: boolean;
+  apiBaseUrl?: string;
+}
+
+function resolveApiBaseUrl(): string {
+  const globalObj = globalThis as {
+    __AUTOPARTS_CONFIG__?: RuntimeConfig;
+    desktopInfo?: DesktopInfo;
+    location?: { protocol?: string };
+  };
+
+  const runtimeUrl = globalObj.__AUTOPARTS_CONFIG__?.apiBaseUrl;
+  if (typeof runtimeUrl === 'string' && runtimeUrl.trim().length > 0) {
+    return runtimeUrl.trim().replace(/\/+$/, '');
+  }
+
+  const desktopUrl = globalObj.desktopInfo?.apiBaseUrl;
+  if (typeof desktopUrl === 'string' && desktopUrl.trim().length > 0) {
+    return desktopUrl.trim().replace(/\/+$/, '');
+  }
+
+  if (globalObj.location?.protocol === 'file:') {
+    return 'http://localhost:8080';
+  }
+
+  return environment.apiBaseUrl.replace(/\/+$/, '');
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 export const AUTH_API = {
   login: `${API_BASE_URL}/api/v1/auth/login`,

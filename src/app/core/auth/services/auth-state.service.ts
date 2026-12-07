@@ -113,7 +113,7 @@ export class AuthStateService {
 
   markPermissionsError(message = 'Unable to refresh menu permissions.'): void {
     // If we have a successful prior permission set, preserve it on transient API errors.
-    this.permissionStatusState.set(this.permissionsLoaded() ? 'loaded' : 'error');
+    this.permissionStatusState.set('error');
     this.permissionErrorState.set(message);
   }
 

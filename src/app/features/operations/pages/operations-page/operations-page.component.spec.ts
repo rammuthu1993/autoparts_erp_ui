@@ -214,8 +214,6 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     expect(component.purchaseLineHints()[0].manualOverride).toBe(true);
   });
 
-);
-
   it('displays clear Step 1 open-session warning and Go to Cash Register action on Daily Closing', () => {
     component.openDailySessions.set([
       {

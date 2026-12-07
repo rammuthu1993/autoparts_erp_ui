@@ -21,7 +21,7 @@
           }
         </div>
       }
-      @if (permissionStatus() === 'error') {
+      @if (permissionStatus() === 'error' || permissionError()) {
         <div class="nav-state nav-error" role="alert">
           <strong>Navigation temporarily unavailable</strong>
           <p>We couldn't load your menu permissions. Please try again.</p>

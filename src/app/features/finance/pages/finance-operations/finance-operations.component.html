@@ -296,11 +296,11 @@
       <div class="form-grid ledger-filters">
         <label>Ledger type
           <select [ngModel]="ledgerType()" (ngModelChange)="setLedgerType($event)">
-            <option value="expense">Expense ledger</option>
-            <option value="purchase">Purchase ledger</option>
-            <option value="customer">Customer ledger</option>
-            <option value="supplier">Supplier ledger</option>
-            <option value="sales">Sales ledger</option>
+            @if (canViewExpenseLedger()) { <option value="expense">Expense ledger</option> }
+            @if (canViewPurchaseLedger()) { <option value="purchase">Purchase ledger</option> }
+            @if (canViewCustomerLedger()) { <option value="customer">Customer ledger</option> }
+            @if (canViewSupplierLedger()) { <option value="supplier">Supplier ledger</option> }
+            @if (canViewSalesLedger()) { <option value="sales">Sales ledger</option> }
           </select>
         </label>
         @if (ledgerType()==='customer' || ledgerType()==='sales') {
@@ -397,6 +397,11 @@
             @empty { <tr><td colspan="8" class="empty">No sales transactions for this period.</td></tr> }
           </tbody></table></div>
         }
+        <div class="pagination">
+          <button class="secondary" [disabled]="ledgerPage()===0 || loading()" (click)="changeLedgerPage(-1)">Previous</button>
+          <span>Page {{ledgerPage()+1}} of {{ledger.totalPages || 1}}</span>
+          <button class="secondary" [disabled]="ledgerPage()+1>=(ledger.totalPages || 1) || loading()" (click)="changeLedgerPage(1)">Next</button>
+        </div>
       </article>
     }
   }

@@ -32,6 +32,7 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -50,7 +51,11 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
   });
 
   afterEach(() => {
-    httpMock.verify();
+    try {
+      httpMock.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   it('restores session via HttpOnly refresh cookie on startup reload and loads permissions', async () => {
@@ -67,6 +72,8 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
       refreshExpiresInSeconds: 604800,
       username: 'alice'
     });
+    await Promise.resolve();
+    await Promise.resolve();
 
     const permReq = httpMock.expectOne(`${API_BASE_URL}/api/v1/admin/users/me/permissions`);
     expect(permReq.request.headers.get('Authorization')).toContain('Bearer ');
@@ -272,6 +279,8 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
       refreshExpiresInSeconds: 604800,
       username: 'alice'
     });
+    await Promise.resolve();
+    await Promise.resolve();
 
     const retry1 = httpMock.expectOne(`${API_BASE_URL}/api/v1/sales`);
     expect(retry1.request.headers.get('Authorization')).toBe(`Bearer ${newToken}`);
@@ -404,6 +413,8 @@ describe('Auth Session Lifecycle, Refresh Rotation & Guards', () => {
       refreshExpiresInSeconds: 604800,
       username: 'alice'
     });
+    await Promise.resolve();
+    await Promise.resolve();
 
     const refundReq = httpMock.expectOne(`${API_BASE_URL}/api/v1/sales/returns/ret-1/refund`);
     expect(refundReq.request.headers.get('Authorization')).toBe(`Bearer ${freshToken}`);

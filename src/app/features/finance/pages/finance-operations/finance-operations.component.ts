@@ -50,6 +50,7 @@ export class FinanceOperationsComponent {
   readonly ledgerType=signal<'expense'|'purchase'|'customer'|'supplier'|'sales'>('expense');
   readonly ledgerPartyUuid=signal('');
   readonly ledgerFundFilter=signal<''|'PETTY_CASH'|'ACCOUNT'>('');
+  readonly ledgerPage=signal(0);
   readonly customers=signal<any[]>([]); readonly suppliers=signal<any[]>([]);
   readonly paymentMethods=['CASH','UPI','CARD','BANK'];
   readonly saleValue = (sale: any) => sale?.uuid ?? '';
@@ -72,6 +73,11 @@ export class FinanceOperationsComponent {
   readonly canDeactivateExpenseCategory=()=>this.auth.hasPermission('EXPENSE_CATEGORIES.DEACTIVATE');
   readonly canCreateSalesReturn=()=>this.auth.hasPermission('SALES_RETURNS.CREATE');
   readonly canCreatePurchaseReturn=()=>this.auth.hasPermission('PURCHASE_RETURNS.CREATE');
+  readonly canViewExpenseLedger=()=>this.auth.hasPermission('EXPENSES.LEDGER_VIEW');
+  readonly canViewPurchaseLedger=()=>this.auth.hasPermission('PURCHASES.LEDGER_VIEW');
+  readonly canViewCustomerLedger=()=>this.auth.hasPermission('CUSTOMERS.LEDGER_VIEW');
+  readonly canViewSupplierLedger=()=>this.auth.hasPermission('SUPPLIERS.LEDGER_VIEW');
+  readonly canViewSalesLedger=()=>this.auth.hasPermission('SALES.LEDGER_VIEW');
 
   returnStatusClass(status?: string | null): string {
     const value = String(status ?? '').toUpperCase();
@@ -104,7 +110,7 @@ export class FinanceOperationsComponent {
   private today():string {const d=new Date();return this.date(d);}
   private monthStart():string {const d=new Date();return this.date(new Date(d.getFullYear(),d.getMonth(),1));}
   private date(d:Date):string{return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-  setSection(s:Section):void{this.section.set(s); if(s==='ledgers')this.loadLedger(); if(s==='expenses'){this.loadExpenses();this.loadCategories();}}
+  setSection(s:Section):void{this.section.set(s); if(s==='ledgers'){this.ensurePermittedLedgerType();this.loadLedger();} if(s==='expenses'){this.loadExpenses();this.loadCategories();}}
   loadSales():void{this.http.get<any>(`${API_BASE_URL}/api/v1/sales/paged`,{params:{page:0,size:100,sortBy:'id',sortDir:'desc'}}).subscribe({next:r=>this.sales.set(r.content??[]),error:()=>this.toast.error('Unable to load sales for returns.')});}
   loadPurchases():void{this.http.get<any>(`${API_BASE_URL}/api/v1/purchases/paged`,{params:{page:0,size:100,sortBy:'id',sortDir:'desc'}}).subscribe({next:r=>this.purchases.set(r.content??[]),error:()=>this.toast.error('Unable to load purchases for returns.')});}
   selectSale(uuid:string, openModal=true):void{if(!uuid){this.selectedSale.set(null);return;}this.loading.set(true);this.http.get<any>(`${API_BASE_URL}/api/v1/sales/${uuid}`).pipe(finalize(()=>this.loading.set(false))).subscribe({next:s=>{this.selectedSale.set(s);this.showSalesReturnModal.set(openModal);this.returnLines.set({});this.returnReason.set('');this.returnNotes.set('');this.loadSalesReturns(uuid);},error:e=>this.toast.error(e?.error?.message||'Unable to load sale details.')});}
@@ -286,13 +292,34 @@ export class FinanceOperationsComponent {
     this.http.get<any>(`${API_BASE_URL}/api/v1/suppliers/paged`,{params:{page:0,size:100,sortBy:'supplierName',sortDir:'asc'}})
       .subscribe({next:r=>this.suppliers.set(r.content??[]),error:()=>this.suppliers.set([])});
   }
-  setLedgerType(type:'expense'|'purchase'|'customer'|'supplier'|'sales'):void {
-    this.ledgerType.set(type); this.ledgerPartyUuid.set(''); this.ledgerData.set(null);
+  private ensurePermittedLedgerType():void {
+    const order: Array<{ type: 'expense'|'purchase'|'customer'|'supplier'|'sales'; allowed: () => boolean }> = [
+      { type: 'expense', allowed: this.canViewExpenseLedger },
+      { type: 'purchase', allowed: this.canViewPurchaseLedger },
+      { type: 'customer', allowed: this.canViewCustomerLedger },
+      { type: 'supplier', allowed: this.canViewSupplierLedger },
+      { type: 'sales', allowed: this.canViewSalesLedger },
+    ];
+    const current = order.find(x => x.type === this.ledgerType());
+    if (current?.allowed()) return;
+    const firstAllowed = order.find(x => x.allowed());
+    if (firstAllowed) this.ledgerType.set(firstAllowed.type);
   }
-  loadLedger():void {
+  setLedgerType(type:'expense'|'purchase'|'customer'|'supplier'|'sales'):void {
+    this.ledgerType.set(type); this.ledgerPartyUuid.set(''); this.ledgerPage.set(0); this.ledgerData.set(null);
+  }
+  changeLedgerPage(delta:number):void {
+    const next = Math.max(0, this.ledgerPage() + delta);
+    if (next === this.ledgerPage()) return;
+    this.ledgerPage.set(next);
+    this.loadLedger(false);
+  }
+  loadLedger(resetPage = true):void {
+    this.ensurePermittedLedgerType();
+    if (resetPage) this.ledgerPage.set(0);
     const from=this.fromDate(),to=this.toDate(),type=this.ledgerType(),party=this.ledgerPartyUuid();
     if(!from||!to||from>to){this.toast.warning('Select a valid date range.');return;}
-    let url=''; let params=new HttpParams().set('fromDate',from).set('toDate',to).set('page','0').set('size','100');
+    let url=''; let params=new HttpParams().set('fromDate',from).set('toDate',to).set('page',String(this.ledgerPage())).set('size','50');
     if (this.ledgerFundFilter()) params = params.set('fundType', this.ledgerFundFilter());
     if(type==='expense') url='/api/v1/expenses/ledger';
     else if(type==='purchase') {url='/api/v1/purchases/ledger'; if(party)params=params.set('supplierUuid',party);}

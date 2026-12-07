@@ -53,7 +53,7 @@ function createWindow() {
     mainWindow.webContents.openDevTools();
   } else {
     mainWindow.loadFile(
-      path.join(__dirname, '../dist/autoparts-erp/browser/index.html')
+      path.join(__dirname, '../dist/autoparts-erp-ui/browser/index.html')
     );
   }
 }

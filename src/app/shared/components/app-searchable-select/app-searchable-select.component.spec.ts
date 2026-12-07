@@ -3,6 +3,9 @@ import { vi } from 'vitest';
 import { AppSearchableSelectComponent } from './app-searchable-select.component';
 
 describe('AppSearchableSelectComponent', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
   it('filters options and emits the selected record identifier only', () => {
     TestBed.configureTestingModule({ imports: [AppSearchableSelectComponent] });
     const fixture = TestBed.createComponent(AppSearchableSelectComponent);
