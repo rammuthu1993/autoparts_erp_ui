@@ -31,11 +31,12 @@ import { SalesService } from '../../services/sales.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
+import { BillConfirmDialogComponent, BillConfirmSummary } from '../../../../shared/components/bill-confirm-dialog/bill-confirm-dialog.component';
 
 @Component({
   selector: 'app-sales-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, SalesCancellationDialogComponent, SalesPaymentDialogComponent, SalesDetailsDialogComponent, SalesCreateDialogComponent, SkeletonComponent, AppIconComponent, AppTooltipDirective],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, SalesCancellationDialogComponent, SalesPaymentDialogComponent, SalesDetailsDialogComponent, SalesCreateDialogComponent, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent],
   templateUrl: './sales-page.component.html',
   styleUrl: './sales-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -58,6 +59,7 @@ export class SalesPageComponent implements OnInit {
   readonly hasActiveCashRegister = signal(true);
   readonly customers = signal<CustomerLookup[]>([]);
   readonly statusOptions = signal<SalesStatusOption[]>([]);
+  readonly pendingBillConfirm = signal<{ summary: BillConfirmSummary; onConfirm: () => void } | null>(null);
   readonly paymentStatusOptions = signal<SalesStatusOption[]>([]);
   readonly returnStatusBySale = signal<Record<string, string>>({});
   readonly saleReturns = signal<any[]>([]);
@@ -736,6 +738,68 @@ export class SalesPageComponent implements OnInit {
           ? [{ paymentMethod, fundType: (raw.fundType ?? (paymentMethod === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT')) as FundType, amount: amountReceived }]
           : []
     };
+    const preview = this.taxPreview();
+    const totalQty = selectedLines.reduce((sum, { line }) => sum + Number(line.get('quantity')?.value ?? 0), 0);
+    const totalGst = Number((preview.cgstAmount + preview.sgstAmount + preview.igstAmount).toFixed(2));
+    const balanceDue = Math.max(0, Number((preview.grandTotal - amountReceived).toFixed(2)));
+    const isEditing = !!this.editingDraftUuid();
+
+    const summary: BillConfirmSummary = {
+      title: completeAfterCreate
+        ? (isEditing ? 'Review & Confirm Invoice Completion' : 'Review & Confirm Sales Invoice')
+        : (isEditing ? 'Review & Confirm Draft Changes' : 'Review & Confirm Sales Draft'),
+      subtitle: completeAfterCreate
+        ? 'Verify customer, items, GST, and payment collection before finalizing this bill.'
+        : 'Verify customer, items, and GST before saving this sales draft.',
+      badgeText: completeAfterCreate ? 'Complete & Deduct Stock' : 'Draft Only',
+      badgeTone: completeAfterCreate ? 'complete' : 'draft',
+      confirmLabel: completeAfterCreate
+        ? (isEditing ? 'Confirm & Complete' : 'Confirm & Complete Invoice')
+        : (isEditing ? 'Confirm & Save Draft' : 'Confirm & Save Draft'),
+      impactNote: completeAfterCreate
+        ? 'Confirming will finalize the invoice, deduct inventory stock, and post cash/payment movements.'
+        : 'Saving as a draft will not deduct inventory stock or post cash register movements. You can edit or complete it later.',
+      fields: [
+        { label: 'Customer', value: customer?.customerName || 'Walk-in customer' },
+        { label: 'Bill date', value: raw.saleDate || '—' },
+        { label: 'Supply type', value: raw.supplyType === 'INTER_STATE' ? 'Inter-state (IGST)' : 'Intra-state (CGST + SGST)' },
+        { label: 'Items & quantity', value: `${selectedLines.length} item(s) · ${Number(totalQty).toLocaleString('en-IN', { maximumFractionDigits: 3 })} qty` },
+        { label: 'Payment method', value: isEditing ? 'Existing draft allocations' : paymentMethod },
+      ],
+      subtotal: preview.subtotal,
+      discount: preview.discount,
+      taxableAmount: preview.taxableAmount,
+      gstAmount: totalGst,
+      grandTotal: preview.grandTotal,
+      extraFinancials: isEditing
+        ? undefined
+        : [
+            { label: 'Received now', value: this.money(amountReceived) },
+            { label: 'Balance due', value: this.money(balanceDue), emphasis: balanceDue > 0 },
+          ],
+    };
+
+    this.pendingBillConfirm.set({
+      summary,
+      onConfirm: () => {
+        this.pendingBillConfirm.set(null);
+        this.executeCreateSale(request, completeAfterCreate);
+      },
+    });
+  }
+
+  confirmPendingBill(): void {
+    const pending = this.pendingBillConfirm();
+    if (!pending || this.saving()) return;
+    pending.onConfirm();
+  }
+
+  cancelPendingBill(): void {
+    if (this.saving()) return;
+    this.pendingBillConfirm.set(null);
+  }
+
+  private executeCreateSale(request: any, completeAfterCreate: boolean): void {
     this.saving.set(true);
     const saveRequest = this.editingDraftUuid()
       ? this.service.updateDraft(this.editingDraftUuid()!, request)
@@ -916,9 +980,43 @@ export class SalesPageComponent implements OnInit {
   }
 
   completeSale(sale: SaleResponse): void {
-    if (!this.canComplete() || sale.status !== 'DRAFT') return;
-    if (!confirm(`Complete invoice ${sale.invoiceNumber}? This will deduct inventory and post cash movements.`)) return;
-    this.service.complete(sale.uuid).subscribe({
+    if (!this.canComplete() || sale.status !== 'DRAFT' || this.saving()) return;
+    const totalQty = (sale.products ?? []).reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+    const summary: BillConfirmSummary = {
+      title: `Review & Confirm Completion (${sale.invoiceNumber})`,
+      subtitle: 'Verify invoice totals and payment status before finalizing this draft.',
+      badgeText: 'Complete & Deduct Stock',
+      badgeTone: 'complete',
+      confirmLabel: 'Confirm & Complete Invoice',
+      impactNote: 'Confirming will finalize the invoice, deduct inventory stock, and post cash register movements.',
+      fields: [
+        { label: 'Invoice #', value: sale.invoiceNumber, emphasis: true },
+        { label: 'Customer', value: sale.customerName || 'Walk-in customer' },
+        { label: 'Bill date', value: sale.saleDate || '—' },
+        { label: 'Items & quantity', value: `${(sale.products ?? []).length} item(s) · ${Number(totalQty).toLocaleString('en-IN', { maximumFractionDigits: 3 })} qty` },
+      ],
+      subtotal: Number(sale.subtotal ?? 0),
+      discount: Number(sale.discountAmount ?? 0),
+      taxableAmount: Number(sale.taxableAmount ?? 0),
+      gstAmount: Number(sale.totalTaxAmount ?? 0),
+      grandTotal: Number(sale.grandTotal ?? 0),
+      extraFinancials: [
+        { label: 'Paid amount', value: this.money(sale.paidAmount) },
+        { label: 'Balance due', value: this.money(sale.balanceAmount), emphasis: Number(sale.balanceAmount ?? 0) > 0 },
+      ],
+    };
+    this.pendingBillConfirm.set({
+      summary,
+      onConfirm: () => {
+        this.pendingBillConfirm.set(null);
+        this.executeCompleteSale(sale);
+      },
+    });
+  }
+
+  private executeCompleteSale(sale: SaleResponse): void {
+    this.saving.set(true);
+    this.service.complete(sale.uuid).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: updated => {
         this.selectedSale.set(updated);
         this.toast.success(`Invoice ${updated.invoiceNumber} completed and inventory updated.`, 'Sale completed');

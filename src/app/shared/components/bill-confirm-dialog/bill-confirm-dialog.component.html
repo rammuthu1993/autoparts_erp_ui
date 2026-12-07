@@ -1,0 +1,97 @@
+<div class="bill-confirm-backdrop" role="presentation" (click)="!busy && cancelled.emit()">
+  <div
+    class="bill-confirm-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="bill-confirm-title"
+    (click)="$event.stopPropagation()">
+    <header class="bill-confirm-header">
+      <div class="bill-confirm-title-wrap">
+        <span class="bill-confirm-badge" [class.is-complete]="summary.badgeTone === 'complete'" [class.is-draft]="summary.badgeTone === 'draft'">
+          {{ summary.badgeText }}
+        </span>
+        <h3 id="bill-confirm-title">{{ summary.title }}</h3>
+        <p>{{ summary.subtitle }}</p>
+      </div>
+      <button
+        type="button"
+        class="bill-confirm-close"
+        aria-label="Close confirmation"
+        [disabled]="busy"
+        (click)="cancelled.emit()">
+        ×
+      </button>
+    </header>
+
+    <div class="bill-confirm-body">
+      <div class="bill-confirm-grid">
+        @for (field of summary.fields; track field.label) {
+          <div class="bill-confirm-field">
+            <span>{{ field.label }}</span>
+            <strong [class.is-emphasis]="field.emphasis">{{ field.value }}</strong>
+          </div>
+        }
+      </div>
+
+      <section class="bill-confirm-totals" aria-label="Bill financial summary">
+        <div class="totals-row">
+          <span>Subtotal</span>
+          <strong>{{ money(summary.subtotal) }}</strong>
+        </div>
+        @if (summary.discount > 0) {
+          <div class="totals-row">
+            <span>Discount</span>
+            <strong>-{{ money(summary.discount) }}</strong>
+          </div>
+        }
+        <div class="totals-row">
+          <span>Taxable amount</span>
+          <strong>{{ money(summary.taxableAmount) }}</strong>
+        </div>
+        <div class="totals-row">
+          <span>Total GST</span>
+          <strong>{{ money(summary.gstAmount) }}</strong>
+        </div>
+        <div class="totals-row grand-total">
+          <span>Grand total</span>
+          <strong>{{ money(summary.grandTotal) }}</strong>
+        </div>
+        @if (summary.extraFinancials?.length) {
+          <div class="totals-divider"></div>
+          @for (extra of summary.extraFinancials; track extra.label) {
+            <div class="totals-row" [class.is-emphasis]="extra.emphasis">
+              <span>{{ extra.label }}</span>
+              <strong>{{ extra.value }}</strong>
+            </div>
+          }
+        }
+      </section>
+
+      <div class="bill-confirm-callout" [class.is-complete]="summary.badgeTone === 'complete'">
+        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clip-rule="evenodd" />
+        </svg>
+        <span>{{ summary.impactNote }}</span>
+      </div>
+    </div>
+
+    <footer class="bill-confirm-footer">
+      <button type="button" class="btn-back" [disabled]="busy" (click)="cancelled.emit()">
+        {{ summary.cancelLabel || 'Back & edit' }}
+      </button>
+      <button
+        type="button"
+        class="btn-confirm"
+        [class.is-complete]="summary.badgeTone === 'complete'"
+        [disabled]="busy"
+        (click)="confirmed.emit()">
+        @if (busy) {
+          <span class="btn-spinner" aria-hidden="true"></span>
+          Processing…
+        } @else {
+          {{ summary.confirmLabel }}
+        }
+      </button>
+    </footer>
+  </div>
+</div>

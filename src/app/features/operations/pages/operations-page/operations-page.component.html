@@ -619,3 +619,11 @@
 @if (showRegisterForm()) {
   <app-cash-register-dialog [vm]="this" />
 }
+
+@if (pendingBillConfirm(); as pending) {
+  <app-bill-confirm-dialog
+    [summary]="pending.summary"
+    [busy]="saving()"
+    (confirmed)="confirmPendingBill()"
+    (cancelled)="cancelPendingBill()" />
+}

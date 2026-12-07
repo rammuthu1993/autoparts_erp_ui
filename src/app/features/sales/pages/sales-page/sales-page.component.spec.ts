@@ -102,6 +102,8 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     stock: vi.fn().mockReturnValue(of({ content: [], page: 0, size: 200, totalElements: 0, totalPages: 0, first: true, last: true })),
     returns: vi.fn().mockReturnValue(of([])),
     get: vi.fn().mockReturnValue(of(issuedSale)),
+    create: vi.fn().mockReturnValue(of(issuedSale)),
+    complete: vi.fn().mockReturnValue(of(issuedSale)),
     cancellationPreview: vi.fn().mockReturnValue(of(previewResponse)),
     cancel: vi.fn().mockReturnValue(of({ ...issuedSale, status: 'CANCELLED', balanceAmount: 0, paymentStatus: null, cancellationReason: 'Wrong part' })),
     getCancellation: vi.fn().mockReturnValue(of(null)),
@@ -406,5 +408,53 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     createObjectUrlSpy.mockRestore();
     revokeObjectUrlSpy.mockRestore();
     vi.restoreAllMocks();
+  });
+
+  it('requires review confirmation checkpoint before saving a sales draft or completing an invoice', () => {
+    mockSalesService.create.mockReturnValue(of({ ...issuedSale, uuid: 'draft-new', status: 'DRAFT' }));
+    mockSalesService.complete.mockReturnValue(of({ ...issuedSale, uuid: 'draft-new', status: 'COMPLETED' }));
+
+    component.openCreate();
+    component.products.set([
+      {
+        uuid: 'prod-1',
+        productCode: 'BRK-01',
+        partNo: 'BP-100',
+        name: 'Brake Pad',
+        sellingPrice: 500,
+        unit: 'PCS',
+        active: true,
+        gstRate: 18,
+        cgstRate: 9,
+        sgstRate: 9,
+        igstRate: 18
+      }
+    ]);
+    component.availableStock.set({ 'prod-1': 10 });
+    component.stockLoaded.set(true);
+    component.productLines.at(0).patchValue({ productUuid: 'prod-1', quantity: 1 });
+    component.onProductSelected(0);
+
+    // 1. Draft save opens checkpoint first without calling API
+    component.createSale(false);
+    expect(component.pendingBillConfirm()).not.toBeNull();
+    expect(component.pendingBillConfirm()!.summary.badgeTone).toBe('draft');
+    expect(mockSalesService.create).not.toHaveBeenCalled();
+
+    // Cancelling returns to editing without saving
+    component.cancelPendingBill();
+    expect(component.pendingBillConfirm()).toBeNull();
+    expect(mockSalesService.create).not.toHaveBeenCalled();
+
+    // 2. Complete invoice opens complete checkpoint, then confirms and calls create + complete
+    component.form.patchValue({ paymentMethod: 'CASH', amountReceived: 590 });
+    component.createSale(true);
+    expect(component.pendingBillConfirm()).not.toBeNull();
+    expect(component.pendingBillConfirm()!.summary.badgeTone).toBe('complete');
+    expect(mockSalesService.create).not.toHaveBeenCalled();
+
+    component.confirmPendingBill();
+    expect(mockSalesService.create).toHaveBeenCalledTimes(1);
+    expect(mockSalesService.complete).toHaveBeenCalledWith('draft-new');
   });
 });

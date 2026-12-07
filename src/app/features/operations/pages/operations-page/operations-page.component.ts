@@ -20,6 +20,7 @@ import { AppFormValidationDirective } from '../../../../shared/directives/app-fo
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
+import { BillConfirmDialogComponent, BillConfirmSummary } from '../../../../shared/components/bill-confirm-dialog/bill-confirm-dialog.component';
 
 type OperationType = 'purchases' | 'inventory' | 'cash-register' | 'daily-closing';
 export type FundType = 'PETTY_CASH' | 'ACCOUNT';
@@ -64,7 +65,7 @@ export interface PurchaseLineRateHint {
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -110,6 +111,7 @@ export class OperationsPageComponent implements OnInit {
   readonly purchaseFromDate = signal('');
   readonly purchaseToDate = signal('');
   readonly editingPurchaseUuid = signal<string | null>(null);
+  readonly pendingBillConfirm = signal<{ summary: BillConfirmSummary; onConfirm: () => void } | null>(null);
   readonly purchasePaymentSummary = signal<any | null>(null);
   readonly purchaseReturnsForSelected = signal<any[]>([]);
   readonly purchaseLineHints = signal<Record<number, PurchaseLineRateHint>>({});
@@ -780,11 +782,56 @@ export class OperationsPageComponent implements OnInit {
       this.toast.error('Duplicate products are not allowed in a single purchase.');
       return;
     }
-    this.saving.set(true);
     const payload = { supplierId: Number(v.supplierId), supplierInvoiceNo: v.supplierInvoiceNo, purchaseDate: v.purchaseDate,
       notes: v.notes || undefined, products: selectedLines.map(p => ({ productId: Number(p.productId), quantity: Number(p.quantity),
         purchasePrice: Number(p.purchasePrice), discountAmount: Number(p.discountAmount), taxPercent: Number(p.taxPercent) })) };
     const editUuid = this.editingPurchaseUuid();
+    const totals = this.purchaseTotals();
+    const supplier = this.suppliers().find(s => Number(s.id) === Number(v.supplierId));
+    const totalQty = selectedLines.reduce((sum, line) => sum + Number(line.quantity ?? 0), 0);
+
+    const summary: BillConfirmSummary = {
+      title: editUuid ? 'Review & Confirm Purchase Draft Update' : 'Review & Confirm Purchase Draft',
+      subtitle: 'Verify supplier, invoice number, item costs, and GST before saving this purchase draft.',
+      badgeText: 'Draft Only',
+      badgeTone: 'draft',
+      confirmLabel: editUuid ? 'Confirm & Update Draft' : 'Confirm & Save Draft',
+      impactNote: 'Saving as a draft will not update inventory stock yet. Receive this purchase after verifying the physical supplier invoice.',
+      fields: [
+        { label: 'Supplier', value: supplier?.supplierName || 'Selected supplier' },
+        { label: 'Supplier invoice #', value: v.supplierInvoiceNo || '—', emphasis: true },
+        { label: 'Purchase date', value: v.purchaseDate || '—' },
+        { label: 'Items & quantity', value: `${selectedLines.length} item(s) · ${Number(totalQty).toLocaleString('en-IN', { maximumFractionDigits: 3 })} qty` },
+      ],
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      taxableAmount: totals.taxable,
+      gstAmount: totals.tax,
+      grandTotal: totals.grandTotal,
+    };
+
+    this.pendingBillConfirm.set({
+      summary,
+      onConfirm: () => {
+        this.pendingBillConfirm.set(null);
+        this.executeCreatePurchase(payload, editUuid);
+      },
+    });
+  }
+
+  confirmPendingBill(): void {
+    const pending = this.pendingBillConfirm();
+    if (!pending || this.saving()) return;
+    pending.onConfirm();
+  }
+
+  cancelPendingBill(): void {
+    if (this.saving()) return;
+    this.pendingBillConfirm.set(null);
+  }
+
+  private executeCreatePurchase(payload: any, editUuid: string | null): void {
+    this.saving.set(true);
     const req$ = editUuid
       ? this.http.put<Purchase>(`${this.base}/purchases/${editUuid}`, payload)
       : this.http.post<Purchase>(`${this.base}/purchases`, payload);
@@ -810,6 +857,46 @@ export class OperationsPageComponent implements OnInit {
   }
   receivePurchase(p: Purchase): void {
     if (!this.canReceivePurchase || p.status !== 'DRAFT' || this.saving()) return;
+    const products = p.products ?? [];
+    const totalQty = products.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+    const anyPurchase = p as any;
+    const subtotal = Number(anyPurchase.subtotal ?? p.grandTotal ?? 0);
+    const discount = Number(anyPurchase.discountAmount ?? 0);
+    const taxableAmount = Number(anyPurchase.taxableAmount ?? Math.max(0, subtotal - discount));
+    const gstAmount = Number(anyPurchase.taxAmount ?? anyPurchase.totalTaxAmount ?? 0);
+    const grandTotal = Number(p.grandTotal ?? taxableAmount + gstAmount);
+
+    const summary: BillConfirmSummary = {
+      title: `Review & Confirm Purchase Receipt (${p.purchaseNumber})`,
+      subtitle: 'Verify supplier invoice and billed totals before receiving stock into inventory.',
+      badgeText: 'Receive & Add Stock',
+      badgeTone: 'complete',
+      confirmLabel: 'Confirm & Receive Stock',
+      impactNote: 'Confirming will mark this purchase as RECEIVED, add item quantities to inventory stock, and enable supplier payments.',
+      fields: [
+        { label: 'Purchase #', value: p.purchaseNumber, emphasis: true },
+        { label: 'Supplier', value: p.supplierName || '—' },
+        { label: 'Supplier invoice #', value: p.supplierInvoiceNo || '—' },
+        { label: 'Purchase date', value: p.purchaseDate || '—' },
+        { label: 'Items & quantity', value: products.length ? `${products.length} item(s) · ${Number(totalQty).toLocaleString('en-IN', { maximumFractionDigits: 3 })} qty` : 'See purchase details' },
+      ],
+      subtotal,
+      discount,
+      taxableAmount,
+      gstAmount,
+      grandTotal,
+    };
+
+    this.pendingBillConfirm.set({
+      summary,
+      onConfirm: () => {
+        this.pendingBillConfirm.set(null);
+        this.executeReceivePurchase(p);
+      },
+    });
+  }
+
+  private executeReceivePurchase(p: Purchase): void {
     this.saving.set(true);
     this.http.post<Purchase>(`${this.base}/purchases/${p.uuid}/receive`, {}).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: updated => {

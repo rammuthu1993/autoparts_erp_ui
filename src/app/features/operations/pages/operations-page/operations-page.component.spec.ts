@@ -235,4 +235,75 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     expect(text).toContain('Close in Cash Register');
     expect(text).not.toContain('Open / Close from Cash Register');
   });
+
+  it('requires review confirmation checkpoint before creating a purchase draft or receiving stock', () => {
+    component.suppliers.set([{ id: 1, uuid: 'sup-1', supplierName: 'Bosch India', active: true }]);
+    component.products.set([
+      {
+        id: 10,
+        uuid: 'prod-10',
+        productCode: 'PRD010',
+        name: 'Brake Pad',
+        partNo: 'BP-10',
+        purchasePrice: 250,
+        sellingPrice: 350,
+        minimumStock: 2,
+        qty: 5,
+        unit: 'SET',
+        active: true,
+        gstRate: 18
+      }
+    ]);
+    component.openPurchaseForm();
+    component.purchaseForm.patchValue({
+      supplierId: 1,
+      supplierInvoiceNo: 'SUP-INV-99',
+      purchaseDate: '2026-12-07'
+    });
+    component.purchaseLines.at(0).patchValue({
+      productId: 10,
+      quantity: 2,
+      purchasePrice: 250,
+      discountAmount: 0,
+      taxPercent: 18
+    });
+
+    // 1. Draft creation opens checkpoint first without posting
+    component.createPurchase();
+    expect(component.pendingBillConfirm()).not.toBeNull();
+    expect(component.pendingBillConfirm()!.summary.badgeTone).toBe('draft');
+    expect(component.pendingBillConfirm()!.summary.grandTotal).toBe(590);
+
+    // Cancelling closes checkpoint without HTTP call
+    component.cancelPendingBill();
+    expect(component.pendingBillConfirm()).toBeNull();
+
+    // Confirming draft posts to /api/v1/purchases
+    component.createPurchase();
+    component.confirmPendingBill();
+    const createReq = httpMock.expectOne(r => r.url.endsWith('/api/v1/purchases') && r.method === 'POST');
+    createReq.flush({ id: 1, uuid: 'pur-1', purchaseNumber: 'PO-001', status: 'DRAFT', grandTotal: 590, products: [] });
+
+    // 2. Receiving a draft purchase opens complete checkpoint before posting /receive
+    const draftPurchase = {
+      id: 1,
+      uuid: 'pur-1',
+      purchaseNumber: 'PO-001',
+      supplierId: 1,
+      supplierName: 'Bosch India',
+      supplierInvoiceNo: 'SUP-INV-99',
+      purchaseDate: '2026-12-07',
+      status: 'DRAFT',
+      grandTotal: 590,
+      products: [{ quantity: 2 }]
+    };
+    component.receivePurchase(draftPurchase);
+    expect(component.pendingBillConfirm()).not.toBeNull();
+    expect(component.pendingBillConfirm()!.summary.badgeTone).toBe('complete');
+
+    component.confirmPendingBill();
+    const receiveReq = httpMock.expectOne(r => r.url.endsWith('/api/v1/purchases/pur-1/receive') && r.method === 'POST');
+    receiveReq.flush({ ...draftPurchase, status: 'RECEIVED' });
+    httpMock.match(r => r.url.includes('/api/v1/purchases')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
+  });
 });
