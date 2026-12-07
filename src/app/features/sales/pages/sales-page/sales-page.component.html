@@ -75,7 +75,7 @@
   </div>
 
   @if (loading() && rows().length === 0) {
-    <app-skeleton variant="table" [rows]="6" [columns]="8" />
+    <app-skeleton variant="table" [rows]="6" [columns]="11" />
   } @else {
   <div class="table-card">
     <div class="table-heading">
@@ -87,6 +87,7 @@
           <tr>
             <th>Invoice No.</th>
             <th>Invoice Date</th>
+            <th>Billed Time</th>
             <th>Customer</th>
             <th class="numeric">Grand Total (₹)</th>
             <th class="numeric">Paid (₹)</th>
@@ -102,6 +103,7 @@
           <tr>
             <td class="invoice-cell">{{ sale.invoiceNumber }}</td>
             <td>{{ sale.saleDate | date:'dd MMM yyyy' }}</td>
+            <td class="time-cell">{{ sale.createdAt ? (sale.createdAt | date:'hh:mm a') : '—' }}</td>
             <td>{{ sale.customerName || 'Walk-in customer' }}</td>
             <td class="numeric amount">
               {{ money(netInvoiceForSale(sale)) }}
@@ -170,7 +172,7 @@
           } @empty {
           @if (!loading()) {
           <tr>
-            <td colspan="10" class="empty-cell">
+            <td colspan="11" class="empty-cell">
               <div class="empty-state"><strong>No sales invoices found</strong><span>Create a sale to start your invoice
                   register.</span></div>
             </td>

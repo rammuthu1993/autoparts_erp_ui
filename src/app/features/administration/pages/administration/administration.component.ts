@@ -642,8 +642,8 @@ export class AdministrationComponent {
 
   createUser(): void {
     const f = this.userForm();
-    if (!f.username.trim() || !f.email.trim() || f.password.length < 12 || !f.roleNames.length) {
-      this.toast.warning('Enter username, email, password (minimum 12 characters) and at least one role.');
+    if (!f.username.trim() || !f.email.trim() || f.password.length < 6 || !f.roleNames.length) {
+      this.toast.warning('Enter username, email, password (minimum 6 characters) and at least one role.');
       return;
     }
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -776,8 +776,8 @@ export class AdministrationComponent {
   resetPassword(): void {
     const u = this.selectedUser();
     const password = this.passwordForm().newPassword;
-    if (!u || password.length < 12) {
-      this.toast.warning('Password must contain at least 12 characters.');
+    if (!u || password.length < 6) {
+      this.toast.warning('Password must contain at least 6 characters.');
       return;
     }
     this.saving.set(true);

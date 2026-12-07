@@ -1,12 +1,17 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const dns = require('dns').promises;
 const net = require('net');
 const path = require('path');
+const { fileURLToPath, pathToFileURL } = require('url');
 
 const isDev = !app.isPackaged;
 const appIcon = path.join(__dirname, 'assets', 'autoparts-erp.ico');
+const DEV_SERVER_URL = 'http://localhost:4300';
+const PROD_INDEX_PATH = path.join(__dirname, '../dist/autoparts-erp-ui/browser/index.html');
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
 const MAX_RAW_BYTES = 1024 * 1024;
 const HOST_PATTERN = /^[a-zA-Z0-9.-]{1,253}$/;
+const DEFAULT_PRINTER_PORTS = new Set([9100, 9101, 9102]);
 
 let mainWindow = null;
 
@@ -40,21 +45,59 @@ function createWindow() {
     mainWindow = null;
   });
 
-  // Do not allow unexpected external navigation inside the ERP window.
+  // Block unexpected navigation of the ERP window itself.
+  mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+    if (!isAllowedAppUrl(navigationUrl)) {
+      event.preventDefault();
+    }
+  });
+
+  // Do not allow unexpected external popups inside the ERP window.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) {
-      shell.openExternal(url);
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:') {
+        shell.openExternal(parsed.toString());
+      }
+    } catch {
+      // Ignore malformed URLs.
     }
     return { action: 'deny' };
   });
 
   if (isDev) {
-    mainWindow.loadURL('http://localhost:4300');
+    mainWindow.loadURL(DEV_SERVER_URL);
     mainWindow.webContents.openDevTools();
   } else {
-    mainWindow.loadFile(
-      path.join(__dirname, '../dist/autoparts-erp-ui/browser/index.html')
-    );
+    mainWindow.loadFile(PROD_INDEX_PATH);
+  }
+}
+
+function isAllowedAppUrl(targetUrl) {
+  try {
+    const parsed = new URL(targetUrl);
+    if (isDev) {
+      return parsed.origin === DEV_SERVER_URL;
+    }
+    if (parsed.protocol !== 'file:') {
+      return false;
+    }
+    return path.normalize(fileURLToPath(parsed)) === path.normalize(PROD_INDEX_PATH);
+  } catch {
+    return false;
+  }
+}
+
+function assertAuthorizedIpcSender(event) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    throw new Error('Application window is unavailable.');
+  }
+  if (event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
+    throw new Error('Unauthorized IPC sender.');
+  }
+  const frameUrl = event.senderFrame?.url || '';
+  if (!isAllowedAppUrl(frameUrl)) {
+    throw new Error('Unauthorized IPC sender origin.');
   }
 }
 
@@ -84,17 +127,80 @@ function validatePrintHtmlPayload(payload) {
   };
 }
 
-function validatePrintRawPayload(payload) {
+function isPrivateLanIpv4(ip) {
+  if (net.isIPv4(ip) === false) {
+    return false;
+  }
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return false;
+  }
+  const [a, b] = parts;
+  if (a === 10) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  return false;
+}
+
+function getAllowedPrinterPorts() {
+  const custom = process.env.AUTOPARTS_PRINTER_ALLOWED_PORTS;
+  if (!custom || !custom.trim()) {
+    return DEFAULT_PRINTER_PORTS;
+  }
+  const ports = new Set();
+  for (const token of custom.split(',')) {
+    const port = Number(token.trim());
+    if (Number.isInteger(port) && port >= 1 && port <= 65535) {
+      ports.add(port);
+    }
+  }
+  return ports.size ? ports : DEFAULT_PRINTER_PORTS;
+}
+
+function getAllowlistedPrinterHosts() {
+  const raw = process.env.AUTOPARTS_PRINTER_ALLOWLIST;
+  if (!raw || !raw.trim()) {
+    return null;
+  }
+  return new Set(raw.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean));
+}
+
+async function resolveSafePrinterHost(host) {
+  const allowlist = getAllowlistedPrinterHosts();
+  if (allowlist && !allowlist.has(host.toLowerCase())) {
+    throw new Error('Printer host is not in the configured printer allowlist.');
+  }
+
+  if (net.isIP(host)) {
+    if (!isPrivateLanIpv4(host)) {
+      throw new Error('Network printer IP must be a private LAN IPv4 address.');
+    }
+    return host;
+  }
+
+  const resolved = await dns.lookup(host, { all: true, verbatim: false });
+  if (!resolved || !resolved.length) {
+    throw new Error('Could not resolve network printer hostname.');
+  }
+  const safeEntry = resolved.find((entry) => isPrivateLanIpv4(entry.address));
+  if (!safeEntry || resolved.some((entry) => !isPrivateLanIpv4(entry.address))) {
+    throw new Error('Network printer hostname must resolve exclusively to a private LAN IPv4 address.');
+  }
+  return safeEntry.address;
+}
+
+async function validatePrintRawPayload(payload) {
   if (!payload || typeof payload !== 'object') {
     throw new Error('Invalid raw print payload.');
   }
   const host = typeof payload.host === 'string' ? payload.host.trim() : '';
-  if (!host || !HOST_PATTERN.test(host) || host === '169.254.169.254') {
+  if (!host || !HOST_PATTERN.test(host) || host.toLowerCase() === 'localhost') {
     throw new Error('Valid network printer host is required.');
   }
   const port = payload.port === undefined ? 9100 : Number(payload.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('Network printer port must be between 1 and 65535.');
+  const allowedPorts = getAllowedPrinterPorts();
+  if (!Number.isInteger(port) || !allowedPorts.has(port)) {
+    throw new Error(`Network printer port must be an allowed printer port (${Array.from(allowedPorts).join(', ')}).`);
   }
   const rawBuffer = typeof payload.dataBase64 === 'string'
     ? Buffer.from(payload.dataBase64, 'base64')
@@ -102,11 +208,13 @@ function validatePrintRawPayload(payload) {
   if (!rawBuffer.length || rawBuffer.length > MAX_RAW_BYTES) {
     throw new Error('Raw print payload size is invalid.');
   }
-  return { host, port, buffer: rawBuffer };
+  const resolvedIp = await resolveSafePrinterHost(host);
+  return { host, resolvedIp, port, buffer: rawBuffer };
 }
 
 function registerPrintingIpc() {
-  ipcMain.handle('printing:get-printers', async () => {
+  ipcMain.handle('printing:get-printers', async (event) => {
+    assertAuthorizedIpcSender(event);
     if (!mainWindow || mainWindow.isDestroyed()) {
       return [];
     }
@@ -121,7 +229,8 @@ function registerPrintingIpc() {
     }));
   });
 
-  ipcMain.handle('printing:print-html', async (_event, rawPayload) => {
+  ipcMain.handle('printing:print-html', async (event, rawPayload) => {
+    assertAuthorizedIpcSender(event);
     const options = validatePrintHtmlPayload(rawPayload);
     const printWindow = new BrowserWindow({
       show: false,
@@ -162,8 +271,9 @@ function registerPrintingIpc() {
     }
   });
 
-  ipcMain.handle('printing:print-raw', async (_event, rawPayload) => {
-    const { host, port, buffer } = validatePrintRawPayload(rawPayload);
+  ipcMain.handle('printing:print-raw', async (event, rawPayload) => {
+    assertAuthorizedIpcSender(event);
+    const { host, resolvedIp, port, buffer } = await validatePrintRawPayload(rawPayload);
     return await new Promise((resolve) => {
       const socket = new net.Socket();
       let settled = false;
@@ -176,7 +286,7 @@ function registerPrintingIpc() {
       socket.setTimeout(5000);
       socket.once('timeout', () => finish(false, `Connection to ${host}:${port} timed out.`));
       socket.once('error', (err) => finish(false, err?.message || `Failed to connect to ${host}:${port}.`));
-      socket.connect(port, host, () => {
+      socket.connect(port, resolvedIp, () => {
         socket.write(buffer, (writeErr) => {
           if (writeErr) {
             finish(false, writeErr.message || 'Failed to write raw print payload.');

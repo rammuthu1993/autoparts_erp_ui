@@ -189,13 +189,13 @@ h1 {
 
 .table-scroll table {
   width: 100%;
-  min-width: 1020px;
+  min-width: 1120px;
   border-collapse: collapse;
   white-space: nowrap;
 }
 
 th {
-  padding: 10px 14px;
+  padding: 10px 12px;
   text-align: left;
   background: var(--erp-surface-subtle);
   border-bottom: 1px solid var(--erp-border);
@@ -207,7 +207,7 @@ th {
 }
 
 td {
-  padding: 11px 14px;
+  padding: 11px 12px;
   border-bottom: 1px solid var(--erp-surface-hover);
   color: var(--erp-text-body);
   font-size: 13px;
@@ -223,6 +223,11 @@ tbody tr:hover {
 
 .numeric {
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-cell {
+  color: var(--erp-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
