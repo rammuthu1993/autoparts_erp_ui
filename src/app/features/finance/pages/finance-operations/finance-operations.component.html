@@ -29,7 +29,7 @@
     <article class="panel">
       <div class="panel-head">
         <h2>Sales return register</h2>
-        <div class="form-grid">
+        <div class="register-filters">
           <input placeholder="Search return, invoice or customer" [ngModel]="salesReturnRegSearch()" (ngModelChange)="salesReturnRegSearch.set($event); salesReturnRegPage.set(0); loadSalesReturnsRegister()">
           <select [ngModel]="salesReturnRegStatus()" (ngModelChange)="salesReturnRegStatus.set($event); salesReturnRegPage.set(0); loadSalesReturnsRegister()">
             <option value="">All statuses</option>
@@ -40,19 +40,42 @@
         </div>
       </div>
       <div class="table-wrap">
-        <table>
-          <thead><tr><th>Date</th><th>Invoice</th><th>Reason</th><th>Total</th><th>Refunded</th><th>Status</th><th></th></tr></thead>
+        <table class="expense-table register-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Invoice</th>
+              <th>Reason</th>
+              <th class="right">Total</th>
+              <th class="right">Refunded</th>
+              <th class="center">Status</th>
+              <th class="right">Actions</th>
+            </tr>
+          </thead>
           <tbody>
             @for (sr of salesReturnsRegister(); track sr.uuid) {
               <tr>
-                <td>{{ sr.returnDate | date:'dd MMM yyyy' }}</td>
-                <td>{{ sr.invoiceNumber }}</td>
-                <td>{{ sr.reason }}</td>
-                <td>{{ sr.totalReturnAmount | currency:'INR' }}</td>
-                <td>{{ sr.refundedAmount | currency:'INR' }}</td>
-                <td>{{ sr.status }}</td>
-                <td>
-                  <div class="erp-action-group">
+                <td class="date-cell">{{ sr.returnDate | date:'dd MMM yyyy' }}</td>
+                <td class="title-cell">
+                  <strong>{{ sr.invoiceNumber }}</strong>
+                  @if (sr.returnNumber || sr.customerName) {
+                    <small>{{ sr.returnNumber }}@if (sr.returnNumber && sr.customerName) { · }{{ sr.customerName }}</small>
+                  }
+                </td>
+                <td class="reason-cell" [title]="sr.reason || ''">{{ sr.reason || '—' }}</td>
+                <td class="right amount-cell">{{ sr.totalReturnAmount | currency:'INR' }}</td>
+                <td class="right amount-cell">{{ sr.refundedAmount | currency:'INR' }}</td>
+                <td class="center">
+                  <span
+                    class="status-pill"
+                    [class.warning]="sr.status === 'PARTIALLY_REFUNDED'"
+                    [class.info]="sr.status === 'ACCEPTED'"
+                    [class.cancelled]="sr.status === 'CANCELLED'">
+                    {{ formatSalesReturnStatus(sr.status) }}
+                  </span>
+                </td>
+                <td class="right">
+                  <div class="erp-action-group right-actions">
                     <button type="button" class="erp-icon-btn" appTooltip="View sales return" aria-label="View sales return" (click)="showSalesReturn(sr.uuid)">
                       <app-icon name="eye" [size]="15" />
                     </button>
@@ -165,7 +188,7 @@
     <article class="panel">
       <div class="panel-head">
         <h2>Purchase return register</h2>
-        <div class="form-grid">
+        <div class="register-filters">
           <input placeholder="Search return, purchase or supplier" [ngModel]="purchaseReturnRegSearch()" (ngModelChange)="purchaseReturnRegSearch.set($event); purchaseReturnRegPage.set(0); loadPurchaseReturnsRegister()">
           <select [ngModel]="purchaseReturnRegCreditStatus()" (ngModelChange)="purchaseReturnRegCreditStatus.set($event); purchaseReturnRegPage.set(0); loadPurchaseReturnsRegister()">
             <option value="">All credit statuses</option>
@@ -176,26 +199,50 @@
         </div>
       </div>
       <div class="table-wrap">
-        <table>
-          <thead><tr><th>Return no.</th><th>Date</th><th>Purchase</th><th>Reason</th><th>Total</th><th>Credit remaining</th><th></th></tr></thead>
+        <table class="expense-table register-table">
+          <thead>
+            <tr>
+              <th>Return No.</th>
+              <th>Date</th>
+              <th>Purchase</th>
+              <th>Reason</th>
+              <th class="right">Total</th>
+              <th class="right">Credit Remaining</th>
+              <th class="center">Credit Status</th>
+              <th class="right">Actions</th>
+            </tr>
+          </thead>
           <tbody>
             @for (pr of purchaseReturnsRegister(); track pr.uuid) {
               <tr>
-                <td>{{ pr.returnNumber }}</td>
-                <td>{{ pr.returnDate | date:'dd MMM yyyy' }}</td>
-                <td>{{ pr.purchaseNumber }}</td>
-                <td>{{ pr.reason }}</td>
-                <td>{{ pr.totalReturnAmount | currency:'INR' }}</td>
-                <td>{{ pr.supplierCredit?.remainingAmount | currency:'INR' }}</td>
-                <td>
-                  <div class="erp-action-group">
+                <td class="title-cell"><strong>{{ pr.returnNumber }}</strong></td>
+                <td class="date-cell">{{ pr.returnDate | date:'dd MMM yyyy' }}</td>
+                <td class="title-cell">
+                  <strong>{{ pr.purchaseNumber }}</strong>
+                  @if (pr.supplierName) {
+                    <small>{{ pr.supplierName }}</small>
+                  }
+                </td>
+                <td class="reason-cell" [title]="pr.reason || ''">{{ pr.reason || '—' }}</td>
+                <td class="right amount-cell">{{ pr.totalReturnAmount | currency:'INR' }}</td>
+                <td class="right amount-cell">{{ pr.supplierCredit?.remainingAmount | currency:'INR' }}</td>
+                <td class="center">
+                  <span
+                    class="status-pill"
+                    [class.warning]="pr.supplierCredit?.status === 'PARTIALLY_USED'"
+                    [class.info]="pr.supplierCredit?.status === 'OPEN'">
+                    {{ pr.supplierCredit?.status === 'SETTLED' ? 'Settled' : pr.supplierCredit?.status === 'PARTIALLY_USED' ? 'Partially Used' : pr.supplierCredit?.status === 'OPEN' ? 'Open' : '—' }}
+                  </span>
+                </td>
+                <td class="right">
+                  <div class="erp-action-group right-actions">
                     <button type="button" class="erp-icon-btn" appTooltip="View purchase return" aria-label="View purchase return" (click)="showPurchaseReturn(pr.uuid)">
                       <app-icon name="eye" [size]="15" />
                     </button>
                   </div>
                 </td>
               </tr>
-            } @empty { <tr><td colspan="7" class="empty">No purchase returns found.</td></tr> }
+            } @empty { <tr><td colspan="8" class="empty">No purchase returns found.</td></tr> }
           </tbody>
         </table>
       </div>

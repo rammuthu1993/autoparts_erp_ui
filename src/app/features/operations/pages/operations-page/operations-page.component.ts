@@ -786,16 +786,20 @@ export class OperationsPageComponent implements OnInit {
       notes: v.notes || undefined, products: selectedLines.map(p => ({ productId: Number(p.productId), quantity: Number(p.quantity),
         purchasePrice: Number(p.purchasePrice), discountAmount: Number(p.discountAmount), taxPercent: Number(p.taxPercent) })) };
     const editUuid = this.editingPurchaseUuid();
+    if (editUuid) {
+      this.executeCreatePurchase(payload, editUuid);
+      return;
+    }
     const totals = this.purchaseTotals();
     const supplier = this.suppliers().find(s => Number(s.id) === Number(v.supplierId));
     const totalQty = selectedLines.reduce((sum, line) => sum + Number(line.quantity ?? 0), 0);
 
     const summary: BillConfirmSummary = {
-      title: editUuid ? 'Review & Confirm Purchase Draft Update' : 'Review & Confirm Purchase Draft',
+      title: 'Review & Confirm Purchase Draft',
       subtitle: 'Verify supplier, invoice number, item costs, and GST before saving this purchase draft.',
       badgeText: 'Draft Only',
       badgeTone: 'draft',
-      confirmLabel: editUuid ? 'Confirm & Update Draft' : 'Confirm & Save Draft',
+      confirmLabel: 'Confirm & Save Draft',
       impactNote: 'Saving as a draft will not update inventory stock yet. Receive this purchase after verifying the physical supplier invoice.',
       fields: [
         { label: 'Supplier', value: supplier?.supplierName || 'Selected supplier' },
@@ -814,7 +818,7 @@ export class OperationsPageComponent implements OnInit {
       summary,
       onConfirm: () => {
         this.pendingBillConfirm.set(null);
-        this.executeCreatePurchase(payload, editUuid);
+        this.executeCreatePurchase(payload, null);
       },
     });
   }
@@ -857,43 +861,7 @@ export class OperationsPageComponent implements OnInit {
   }
   receivePurchase(p: Purchase): void {
     if (!this.canReceivePurchase || p.status !== 'DRAFT' || this.saving()) return;
-    const products = p.products ?? [];
-    const totalQty = products.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
-    const anyPurchase = p as any;
-    const subtotal = Number(anyPurchase.subtotal ?? p.grandTotal ?? 0);
-    const discount = Number(anyPurchase.discountAmount ?? 0);
-    const taxableAmount = Number(anyPurchase.taxableAmount ?? Math.max(0, subtotal - discount));
-    const gstAmount = Number(anyPurchase.taxAmount ?? anyPurchase.totalTaxAmount ?? 0);
-    const grandTotal = Number(p.grandTotal ?? taxableAmount + gstAmount);
-
-    const summary: BillConfirmSummary = {
-      title: `Review & Confirm Purchase Receipt (${p.purchaseNumber})`,
-      subtitle: 'Verify supplier invoice and billed totals before receiving stock into inventory.',
-      badgeText: 'Receive & Add Stock',
-      badgeTone: 'complete',
-      confirmLabel: 'Confirm & Receive Stock',
-      impactNote: 'Confirming will mark this purchase as RECEIVED, add item quantities to inventory stock, and enable supplier payments.',
-      fields: [
-        { label: 'Purchase #', value: p.purchaseNumber, emphasis: true },
-        { label: 'Supplier', value: p.supplierName || '—' },
-        { label: 'Supplier invoice #', value: p.supplierInvoiceNo || '—' },
-        { label: 'Purchase date', value: p.purchaseDate || '—' },
-        { label: 'Items & quantity', value: products.length ? `${products.length} item(s) · ${Number(totalQty).toLocaleString('en-IN', { maximumFractionDigits: 3 })} qty` : 'See purchase details' },
-      ],
-      subtotal,
-      discount,
-      taxableAmount,
-      gstAmount,
-      grandTotal,
-    };
-
-    this.pendingBillConfirm.set({
-      summary,
-      onConfirm: () => {
-        this.pendingBillConfirm.set(null);
-        this.executeReceivePurchase(p);
-      },
-    });
+    this.executeReceivePurchase(p);
   }
 
   private executeReceivePurchase(p: Purchase): void {

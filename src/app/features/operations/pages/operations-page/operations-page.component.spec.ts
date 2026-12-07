@@ -284,7 +284,7 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     const createReq = httpMock.expectOne(r => r.url.endsWith('/api/v1/purchases') && r.method === 'POST');
     createReq.flush({ id: 1, uuid: 'pur-1', purchaseNumber: 'PO-001', status: 'DRAFT', grandTotal: 590, products: [] });
 
-    // 2. Receiving a draft purchase opens complete checkpoint before posting /receive
+    // 2. Receiving an existing draft purchase executes directly without confirm dialog
     const draftPurchase = {
       id: 1,
       uuid: 'pur-1',
@@ -298,10 +298,7 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
       products: [{ quantity: 2 }]
     };
     component.receivePurchase(draftPurchase);
-    expect(component.pendingBillConfirm()).not.toBeNull();
-    expect(component.pendingBillConfirm()!.summary.badgeTone).toBe('complete');
-
-    component.confirmPendingBill();
+    expect(component.pendingBillConfirm()).toBeNull();
     const receiveReq = httpMock.expectOne(r => r.url.endsWith('/api/v1/purchases/pur-1/receive') && r.method === 'POST');
     receiveReq.flush({ ...draftPurchase, status: 'RECEIVED' });
     httpMock.match(r => r.url.includes('/api/v1/purchases')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));

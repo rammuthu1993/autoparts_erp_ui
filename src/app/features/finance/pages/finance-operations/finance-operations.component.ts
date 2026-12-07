@@ -238,6 +238,15 @@ export class FinanceOperationsComponent {
   }
   recordSalesRefund(r:any):void{const f=this.refundForm();if(f.amount<=0){this.toast.warning('Enter a valid refund amount.');return;}this.saving.set(true);this.http.post<any>(`${API_BASE_URL}/api/v1/sales/returns/${r.uuid}/refund`,f).pipe(finalize(()=>this.saving.set(false))).subscribe({next:x=>{this.salesReturnDetail.set(x);this.toast.success('Sales refund recorded.');this.loadSalesReturns(r.saleUuid);this.loadSalesReturnsRegister();this.loadMyActiveCashSession();},error:e=>this.toast.error(e?.error?.message||'Unable to record refund.')});}
   closeSalesReturnModal():void{this.showSalesReturnModal.set(false);}
+  formatSalesReturnStatus(status?: string | null): string {
+    switch (String(status ?? '').toUpperCase()) {
+      case 'REFUNDED': return 'Refunded';
+      case 'PARTIALLY_REFUNDED': return 'Partially Refunded';
+      case 'ACCEPTED': return 'Accepted';
+      case 'CANCELLED': return 'Cancelled';
+      default: return status || '—';
+    }
+  }
   closeSalesReturnDetail():void{this.salesReturnDetail.set(null);}
   closePurchaseReturnDetail():void{this.purchaseReturnDetail.set(null);}
   selectPurchase(uuid:string):void{if(!uuid){this.selectedPurchase.set(null);this.returnLines.set({});this.previousPurchaseQty.set({});this.previousPurchaseAmount.set({});this.purchaseReturns.set([]);return;}this.loading.set(true);this.http.get<any>(`${API_BASE_URL}/api/v1/purchases/${uuid}`).pipe(finalize(()=>this.loading.set(false))).subscribe({next:p=>{this.selectedPurchase.set(p);this.returnLines.set({});this.returnReason.set('');this.returnNotes.set('');this.purchaseReturnAmount.set(0);this.immediateRefundAmount.set(0);this.refundPaymentMethod.set('CASH');this.refundFundType.set('PETTY_CASH');this.refundReferenceNumber.set('');this.refundNotes.set('');this.loadPurchaseReturns(uuid);},error:e=>this.toast.error(e?.error?.message||'Unable to load purchase details.')});}

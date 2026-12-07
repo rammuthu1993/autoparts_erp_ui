@@ -738,24 +738,25 @@ export class SalesPageComponent implements OnInit {
           ? [{ paymentMethod, fundType: (raw.fundType ?? (paymentMethod === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT')) as FundType, amount: amountReceived }]
           : []
     };
+    const isEditing = !!this.editingDraftUuid();
+    if (isEditing) {
+      this.executeCreateSale(request, completeAfterCreate);
+      return;
+    }
+
     const preview = this.taxPreview();
     const totalQty = selectedLines.reduce((sum, { line }) => sum + Number(line.get('quantity')?.value ?? 0), 0);
     const totalGst = Number((preview.cgstAmount + preview.sgstAmount + preview.igstAmount).toFixed(2));
     const balanceDue = Math.max(0, Number((preview.grandTotal - amountReceived).toFixed(2)));
-    const isEditing = !!this.editingDraftUuid();
 
     const summary: BillConfirmSummary = {
-      title: completeAfterCreate
-        ? (isEditing ? 'Review & Confirm Invoice Completion' : 'Review & Confirm Sales Invoice')
-        : (isEditing ? 'Review & Confirm Draft Changes' : 'Review & Confirm Sales Draft'),
+      title: completeAfterCreate ? 'Review & Confirm Sales Invoice' : 'Review & Confirm Sales Draft',
       subtitle: completeAfterCreate
         ? 'Verify customer, items, GST, and payment collection before finalizing this bill.'
         : 'Verify customer, items, and GST before saving this sales draft.',
       badgeText: completeAfterCreate ? 'Complete & Deduct Stock' : 'Draft Only',
       badgeTone: completeAfterCreate ? 'complete' : 'draft',
-      confirmLabel: completeAfterCreate
-        ? (isEditing ? 'Confirm & Complete' : 'Confirm & Complete Invoice')
-        : (isEditing ? 'Confirm & Save Draft' : 'Confirm & Save Draft'),
+      confirmLabel: completeAfterCreate ? 'Confirm & Complete Invoice' : 'Confirm & Save Draft',
       impactNote: completeAfterCreate
         ? 'Confirming will finalize the invoice, deduct inventory stock, and post cash/payment movements.'
         : 'Saving as a draft will not deduct inventory stock or post cash register movements. You can edit or complete it later.',
@@ -764,19 +765,17 @@ export class SalesPageComponent implements OnInit {
         { label: 'Bill date', value: raw.saleDate || '—' },
         { label: 'Supply type', value: raw.supplyType === 'INTER_STATE' ? 'Inter-state (IGST)' : 'Intra-state (CGST + SGST)' },
         { label: 'Items & quantity', value: `${selectedLines.length} item(s) · ${Number(totalQty).toLocaleString('en-IN', { maximumFractionDigits: 3 })} qty` },
-        { label: 'Payment method', value: isEditing ? 'Existing draft allocations' : paymentMethod },
+        { label: 'Payment method', value: paymentMethod },
       ],
       subtotal: preview.subtotal,
       discount: preview.discount,
       taxableAmount: preview.taxableAmount,
       gstAmount: totalGst,
       grandTotal: preview.grandTotal,
-      extraFinancials: isEditing
-        ? undefined
-        : [
-            { label: 'Received now', value: this.money(amountReceived) },
-            { label: 'Balance due', value: this.money(balanceDue), emphasis: balanceDue > 0 },
-          ],
+      extraFinancials: [
+        { label: 'Received now', value: this.money(amountReceived) },
+        { label: 'Balance due', value: this.money(balanceDue), emphasis: balanceDue > 0 },
+      ],
     };
 
     this.pendingBillConfirm.set({
@@ -981,37 +980,7 @@ export class SalesPageComponent implements OnInit {
 
   completeSale(sale: SaleResponse): void {
     if (!this.canComplete() || sale.status !== 'DRAFT' || this.saving()) return;
-    const totalQty = (sale.products ?? []).reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
-    const summary: BillConfirmSummary = {
-      title: `Review & Confirm Completion (${sale.invoiceNumber})`,
-      subtitle: 'Verify invoice totals and payment status before finalizing this draft.',
-      badgeText: 'Complete & Deduct Stock',
-      badgeTone: 'complete',
-      confirmLabel: 'Confirm & Complete Invoice',
-      impactNote: 'Confirming will finalize the invoice, deduct inventory stock, and post cash register movements.',
-      fields: [
-        { label: 'Invoice #', value: sale.invoiceNumber, emphasis: true },
-        { label: 'Customer', value: sale.customerName || 'Walk-in customer' },
-        { label: 'Bill date', value: sale.saleDate || '—' },
-        { label: 'Items & quantity', value: `${(sale.products ?? []).length} item(s) · ${Number(totalQty).toLocaleString('en-IN', { maximumFractionDigits: 3 })} qty` },
-      ],
-      subtotal: Number(sale.subtotal ?? 0),
-      discount: Number(sale.discountAmount ?? 0),
-      taxableAmount: Number(sale.taxableAmount ?? 0),
-      gstAmount: Number(sale.totalTaxAmount ?? 0),
-      grandTotal: Number(sale.grandTotal ?? 0),
-      extraFinancials: [
-        { label: 'Paid amount', value: this.money(sale.paidAmount) },
-        { label: 'Balance due', value: this.money(sale.balanceAmount), emphasis: Number(sale.balanceAmount ?? 0) > 0 },
-      ],
-    };
-    this.pendingBillConfirm.set({
-      summary,
-      onConfirm: () => {
-        this.pendingBillConfirm.set(null);
-        this.executeCompleteSale(sale);
-      },
-    });
+    this.executeCompleteSale(sale);
   }
 
   private executeCompleteSale(sale: SaleResponse): void {
