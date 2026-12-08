@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const dns = require('dns').promises;
+const fs = require('fs');
 const net = require('net');
 const path = require('path');
-const { fileURLToPath, pathToFileURL } = require('url');
+const { fileURLToPath } = require('url');
 
 const isDev = !app.isPackaged;
 const appIcon = path.join(__dirname, 'assets', 'autoparts-erp.ico');
@@ -14,6 +15,62 @@ const HOST_PATTERN = /^[a-zA-Z0-9.-]{1,253}$/;
 const DEFAULT_PRINTER_PORTS = new Set([9100, 9101, 9102]);
 
 let mainWindow = null;
+
+function getLogFilePath() {
+  const programDataRoot = process.env.ProgramData || 'C:\\ProgramData';
+  const preferredDir = path.join(programDataRoot, 'Autoparts ERP', 'logs');
+  try {
+    fs.mkdirSync(preferredDir, { recursive: true });
+    return path.join(preferredDir, 'electron.log');
+  } catch {
+    const fallbackDir = path.join(app.getPath('userData'), 'logs');
+    fs.mkdirSync(fallbackDir, { recursive: true });
+    return path.join(fallbackDir, 'electron.log');
+  }
+}
+
+function writeDiagnosticLog(level, category, message) {
+  try {
+    const line = `[${new Date().toISOString()}] [${level}] [${category}] ${message}\n`;
+    fs.appendFileSync(getLogFilePath(), line, 'utf8');
+  } catch {
+    // Ignore logging errors so diagnostics never crash the app.
+  }
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function showStartupErrorPage(title, detail) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    dialog.showErrorBox(title, detail);
+    return;
+  }
+  const html = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+<style>
+  body { font-family: "Segoe UI", sans-serif; background: #f8fafc; color: #0f172a; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  .card { max-width: 560px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; box-shadow: 0 12px 32px rgba(15,23,42,.08); }
+  h1 { margin: 0 0 12px; font-size: 20px; color: #b91c1c; }
+  p { margin: 0 0 12px; line-height: 1.5; color: #334155; }
+  code { display: block; padding: 10px 12px; background: #f1f5f9; border-radius: 6px; font-size: 12px; word-break: break-all; }
+</style></head>
+<body><div class="card">
+  <h1>${escapeHtml(title)}</h1>
+  <p>${escapeHtml(detail)}</p>
+  <code>Log file: ${escapeHtml(getLogFilePath())}</code>
+</div></body></html>`;
+  void mainWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  if (!mainWindow.isVisible()) {
+    mainWindow.show();
+  }
+}
 
 // Gives Windows a stable application identity for taskbar grouping and icon caching.
 if (process.platform === 'win32') {
@@ -45,6 +102,46 @@ function createWindow() {
     mainWindow = null;
   });
 
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    writeDiagnosticLog(
+      'ERROR',
+      'did-fail-load',
+      `code=${errorCode} desc=${errorDescription} url=${validatedURL} mainFrame=${isMainFrame}`
+    );
+    if (isMainFrame) {
+      showStartupErrorPage(
+        'Autoparts ERP failed to load',
+        `Renderer load failed (${errorCode}: ${errorDescription}).`
+      );
+    }
+  });
+
+  mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    if (level >= 2) {
+      const severity = level >= 3 ? 'ERROR' : 'WARN';
+      writeDiagnosticLog(severity, 'renderer-console', `${message} (${sourceId}:${line})`);
+    }
+  });
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    writeDiagnosticLog('ERROR', 'render-process-gone', `reason=${details.reason} exitCode=${details.exitCode}`);
+    dialog.showErrorBox(
+      'Autoparts ERP Renderer Error',
+      `The application renderer stopped unexpectedly (${details.reason}). Check logs at ${getLogFilePath()}.`
+    );
+  });
+
+  mainWindow.webContents.session.webRequest.onErrorOccurred(
+    { urls: ['http://127.0.0.1:8080/*', 'http://localhost:8080/*'] },
+    (details) => {
+      writeDiagnosticLog(
+        'ERROR',
+        'backend-connection',
+        `url=${details.url} method=${details.method} error=${details.error}`
+      );
+    }
+  );
+
   // Block unexpected navigation of the ERP window itself.
   mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
     if (!isAllowedAppUrl(navigationUrl)) {
@@ -69,6 +166,14 @@ function createWindow() {
     mainWindow.loadURL(DEV_SERVER_URL);
     mainWindow.webContents.openDevTools();
   } else {
+    if (!fs.existsSync(PROD_INDEX_PATH)) {
+      writeDiagnosticLog('ERROR', 'missing-index', `Missing packaged index file at ${PROD_INDEX_PATH}`);
+      showStartupErrorPage(
+        'Autoparts ERP UI package incomplete',
+        `Packaged index.html was not found at ${PROD_INDEX_PATH}. Please reinstall Autoparts ERP.`
+      );
+      return;
+    }
     mainWindow.loadFile(PROD_INDEX_PATH);
   }
 }

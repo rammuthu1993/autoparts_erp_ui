@@ -6,7 +6,8 @@ import {
 } from '@angular/core';
 
 import {
-  provideRouter
+  provideRouter,
+  withHashLocation
 } from '@angular/router';
 
 import {
@@ -37,7 +38,10 @@ export const appConfig: ApplicationConfig = {
 
     provideAppInitializer(() => inject(AuthService).initializeSession()),
 
-    provideRouter(routes),
+    provideRouter(
+      routes,
+      ...(typeof window !== 'undefined' && window.location?.protocol === 'file:' ? [withHashLocation()] : [])
+    ),
 
     provideHttpClient(
       withInterceptors([

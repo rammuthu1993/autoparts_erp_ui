@@ -245,7 +245,7 @@
       }
       @if(sale.status === 'COMPLETED' && vm.canCancelIssued()) { <button class="danger-button" type="button"
         (click)="vm.openCancelDialog(sale)">Cancel invoice</button> }
-      <button class="secondary-button" type="button" (click)="vm.printInvoice(sale)">Print invoice</button>
+      <button class="secondary-button" type="button" (click)="vm.printInvoice(sale); vm.closeDetails()">Print invoice</button>
       <button class="secondary-button" type="button" [disabled]="vm.pdfDownloadingUuid() === sale.uuid"
         (click)="vm.downloadInvoicePdf(sale)">
         {{ vm.pdfDownloadingUuid() === sale.uuid ? 'Generating PDF...' : 'Download PDF' }}
