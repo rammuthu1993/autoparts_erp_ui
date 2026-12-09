@@ -143,7 +143,6 @@ export class AuthService {
           this.cancelProactiveRefresh();
           this.sessionExpiry.stopPolicy();
           this.authState.clearSession();
-          this.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
         }
         // Network and 5xx errors are transient: preserve the current UI state
         // and cached permissions. Protected backend APIs remain authoritative.

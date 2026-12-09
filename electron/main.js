@@ -8,6 +8,7 @@ const { fileURLToPath } = require('url');
 const isDev = !app.isPackaged;
 const appIcon = path.join(__dirname, 'assets', 'autoparts-erp.ico');
 const DEV_SERVER_URL = 'http://localhost:4300';
+const PROD_SERVER_URL = 'http://127.0.0.1:4200';
 const PROD_INDEX_PATH = path.join(__dirname, '../dist/autoparts-erp-ui/browser/index.html');
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
 const MAX_RAW_BYTES = 1024 * 1024;
@@ -166,15 +167,7 @@ function createWindow() {
     mainWindow.loadURL(DEV_SERVER_URL);
     mainWindow.webContents.openDevTools();
   } else {
-    if (!fs.existsSync(PROD_INDEX_PATH)) {
-      writeDiagnosticLog('ERROR', 'missing-index', `Missing packaged index file at ${PROD_INDEX_PATH}`);
-      showStartupErrorPage(
-        'Autoparts ERP UI package incomplete',
-        `Packaged index.html was not found at ${PROD_INDEX_PATH}. Please reinstall Autoparts ERP.`
-      );
-      return;
-    }
-    mainWindow.loadFile(PROD_INDEX_PATH);
+    mainWindow.loadURL(PROD_SERVER_URL);
   }
 }
 
@@ -184,10 +177,7 @@ function isAllowedAppUrl(targetUrl) {
     if (isDev) {
       return parsed.origin === DEV_SERVER_URL;
     }
-    if (parsed.protocol !== 'file:') {
-      return false;
-    }
-    return path.normalize(fileURLToPath(parsed)) === path.normalize(PROD_INDEX_PATH);
+    return parsed.origin === PROD_SERVER_URL;
   } catch {
     return false;
   }

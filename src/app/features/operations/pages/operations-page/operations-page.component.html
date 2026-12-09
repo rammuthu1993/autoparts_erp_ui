@@ -89,13 +89,16 @@
 
   @if (!loading() && type() === 'purchases' && !purchaseEntryPage()) {
     <div class="table-card"><div class="table-scroll"><table>
-      <thead><tr><th>Purchase No.</th><th>Supplier</th><th>Supplier Invoice No.</th><th>Purchase Date</th><th>Status</th><th>Return Status</th><th class="right">Grand Total (₹)</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Purchase No.</th><th>Supplier</th><th>Supplier Invoice No.</th><th>Purchase Date</th><th>Status</th><th>Return Status</th><th class="right">Grand Total (₹)</th><th class="right">Paid Amount (₹)</th><th class="right">Balance (₹)</th><th>Payment Status</th><th>Actions</th></tr></thead>
       <tbody>
         @for (p of rows(); track p.uuid) {
           <tr><td class="strong">{{ p.purchaseNumber }}</td><td>{{ p.supplierName }}</td><td>{{ p.supplierInvoiceNo }}</td><td>{{ p.purchaseDate | date:'dd MMM yyyy' }}</td>
             <td><span class="pill" [class.warning]="p.status === 'DRAFT'" [class.danger]="p.status === 'CANCELLED'">{{ p.status }}</span></td>
             <td><span class="pill" [class.warning]="p.returnStatus === 'PARTIALLY_RETURNED'" [class.danger]="p.returnStatus === 'FULLY_RETURNED'">{{ formatPurchaseReturnStatus(p.returnStatus) }}</span></td>
             <td class="right strong">{{ money(p.grandTotal) }}</td>
+            <td class="right">{{ money(p.paidAmount ?? 0) }}</td>
+            <td class="right" [class.strong]="(p.balanceAmount ?? 0) > 0">{{ money(p.balanceAmount ?? 0) }}</td>
+            <td><span class="pill" [class.warning]="p.paymentStatus === 'PARTIALLY_PAID'" [class.danger]="p.paymentStatus === 'UNPAID' && p.status === 'RECEIVED'">{{ p.paymentStatus === 'PARTIALLY_PAID' ? 'Partially Paid' : p.paymentStatus === 'PAID' ? 'Paid' : 'Unpaid' }}</span></td>
             <td class="actions">
               <div class="erp-action-group">
                 <button class="erp-icon-btn" type="button" appTooltip="View purchase" aria-label="View purchase" (click)="openPurchaseDetails(p)">
@@ -119,7 +122,7 @@
               </div>
             </td>
           </tr>
-        } @empty { <tr><td colspan="8" class="empty">No purchase records found.</td></tr> }
+        } @empty { <tr><td colspan="11" class="empty">No purchase records found.</td></tr> }
       </tbody>
     </table></div>
     <footer class="table-footer"><span>Page {{ page()+1 }} of {{ totalPages() || 1 }}</span><div><button class="secondary" [disabled]="page()===0" (click)="changePage(-1)">Previous</button><button class="secondary" [disabled]="page()+1>=totalPages()" (click)="changePage(1)">Next</button></div></footer></div>

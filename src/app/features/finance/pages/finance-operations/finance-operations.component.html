@@ -19,7 +19,9 @@
       </label>
 
       @if (selectedSale(); as sale) {
-        <button class="primary" type="button" (click)="showSalesReturnModal.set(true)">＋ Create return</button>
+        <div style="display: flex; justify-content: flex-start; margin-top: 8px;">
+          <button class="primary" type="button" style="width: auto; min-width: 180px;" (click)="showSalesReturnModal.set(true)">＋ Create return</button>
+        </div>
         <h3>Previous returns for selected invoice</h3>
         @for (r of salesReturns(); track r.uuid) {
           <button class="row-link" type="button" data-tooltip="View return details" (click)="showSalesReturn(r.uuid)">◉ {{r.returnNumber || r.uuid}} · {{r.returnDate | date:'mediumDate'}} · {{r.status}} · {{r.totalReturnAmount | currency:'INR'}}</button>

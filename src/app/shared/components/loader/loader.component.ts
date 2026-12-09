@@ -268,7 +268,7 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LoaderComponent {
-  readonly defaultBrandImageUrl = '/images/autoparts-erp-icon.jpg';
+  readonly defaultBrandImageUrl = './images/autoparts-erp-icon.jpg';
 
   @Input() variant: 'inline' | 'block' | 'init' | 'overlay' = 'inline';
   @Input() size: 'xs' | 'sm' | 'md' | 'lg' = 'lg';

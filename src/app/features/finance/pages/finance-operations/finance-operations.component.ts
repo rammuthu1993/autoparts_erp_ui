@@ -38,6 +38,7 @@ export class FinanceOperationsComponent {
   readonly page=signal(0); readonly totalPages=signal(0); readonly search=signal(''); readonly fromDate=signal(this.monthStart()); readonly toDate=signal(this.today());
   readonly returnReason=signal(''); readonly returnNotes=signal(''); readonly returnLines=signal<Record<string,number>>({});
   readonly purchaseReturnAmount=signal<number>(0); readonly immediateRefundAmount=signal<number>(0); readonly refundPaymentMethod=signal('CASH'); readonly refundFundType=signal('PETTY_CASH'); readonly refundReferenceNumber=signal(''); readonly refundNotes=signal('');
+  readonly salesReturnAgreedAmount=signal<number>(0); readonly salesReturnAdjustmentReason=signal(''); readonly salesReturnAmountEdited=signal<boolean>(false);
   readonly returnDispositions=signal<Record<string,'RESTOCK'|'QUARANTINE'|'SCRAP'>>({});
   readonly returnConditions=signal<Record<string,string>>({});
   readonly myActiveCashSession=signal<any>(null);
@@ -206,6 +207,21 @@ export class FinanceOperationsComponent {
     const s=this.selectedSale(); if(!s) return false;
     return (s.products??[]).some((p:any)=>Number(this.returnLines()[p.uuid]??0)>this.remainingSalesQty(p));
   }
+  calculatedSalesReturnValue(sale:any):number{
+    const total=(sale?.products??[]).reduce((sum:number,p:any)=>{
+      const qty=Number(this.returnLines()[p.uuid]??0);
+      if(qty<=0) return sum;
+      const origQty=Number(p.quantity||0);
+      const lineTotal=Number(p.lineTotal ?? (origQty*Number(p.unitPrice||0)));
+      const unitNet=origQty>0?(lineTotal/origQty):Number(p.unitPrice||0);
+      return sum + (unitNet * qty);
+    },0);
+    return Math.round(total * 100) / 100;
+  }
+  setSalesReturnAgreedAmount(val:any):void{
+    this.salesReturnAmountEdited.set(true);
+    this.salesReturnAgreedAmount.set(Math.max(0, Number(val)||0));
+  }
   createSalesReturn():void{
     const s=this.selectedSale(),products=(s?.products??[]).filter((p:any)=>Number(this.returnLines()[p.uuid]??0)>0).map((p:any)=>({
       salesProductUuid:p.uuid,
@@ -214,7 +230,25 @@ export class FinanceOperationsComponent {
       conditionNotes:this.returnConditions()[p.uuid]?.trim()||undefined
     }));
     if(!s||!this.returnReason().trim()||!products.length){this.toast.warning('Select a sale, enter a return reason and at least one return quantity.');return;}
-    this.saving.set(true);this.http.post<any>(`${API_BASE_URL}/api/v1/sales/${s.uuid}/returns`,{reason:this.returnReason().trim(),notes:this.returnNotes().trim()||undefined,products}).pipe(finalize(()=>this.saving.set(false))).subscribe({next:r=>{this.toast.success('Sales return created.');this.salesReturnDetail.set(r);this.showSalesReturnModal.set(false);this.loadSalesReturns(s.uuid);this.loadSalesReturnsRegister();this.selectSale(s.uuid,false);},error:e=>this.toast.error(e?.error?.message||'Unable to create sales return.')});
+    const calcVal=this.calculatedSalesReturnValue(s);
+    const agreedVal=this.salesReturnAmountEdited()?Number(this.salesReturnAgreedAmount()||0):calcVal;
+    if(!Number.isFinite(agreedVal)||agreedVal<=0||agreedVal>calcVal){this.toast.warning('Agreed return amount must be greater than 0 and not exceed calculated value.');return;}
+    const diff=Math.round((calcVal-agreedVal)*100)/100;
+    if(diff!==0 && !this.salesReturnAdjustmentReason().trim()){this.toast.warning('Enter an adjustment reason when agreed amount differs from calculated value.');return;}
+    const immRefund=Number(this.immediateRefundAmount()||0);
+    if(!Number.isFinite(immRefund)||immRefund<0||immRefund>agreedVal){this.toast.warning('Immediate refund must be between 0 and the agreed return amount.');return;}
+    this.saving.set(true);this.http.post<any>(`${API_BASE_URL}/api/v1/sales/${s.uuid}/returns`,{
+      reason:this.returnReason().trim(),
+      notes:this.returnNotes().trim()||undefined,
+      products,
+      agreedReturnAmount:agreedVal,
+      amountAdjustmentReason:diff!==0?this.salesReturnAdjustmentReason().trim():undefined,
+      immediateRefundAmount:immRefund,
+      refundPaymentMethod:immRefund>0?this.refundPaymentMethod():undefined,
+      refundFundType:immRefund>0?this.refundFundType():undefined,
+      refundReferenceNumber:immRefund>0?(this.refundReferenceNumber().trim()||undefined):undefined,
+      refundNotes:immRefund>0?(this.refundNotes().trim()||undefined):undefined
+    }).pipe(finalize(()=>this.saving.set(false))).subscribe({next:r=>{this.toast.success(immRefund>0?'Sales return and immediate refund recorded.':'Sales return created.');this.salesReturnDetail.set(r);this.showSalesReturnModal.set(false);this.loadSalesReturns(s.uuid);this.loadSalesReturnsRegister();this.selectSale(s.uuid,false);if(immRefund>0){this.loadMyActiveCashSession();}},error:e=>this.toast.error(e?.error?.message||'Unable to create sales return.')});
   }
   showSalesReturn(uuid:string):void{
     if (!uuid) {

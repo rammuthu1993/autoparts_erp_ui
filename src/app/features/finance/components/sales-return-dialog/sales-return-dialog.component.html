@@ -56,6 +56,26 @@
       </table>
     </div>
     <div class="form-grid">
+      <label>Calculated return value
+        <input type="text" readonly [value]="vm.calculatedSalesReturnValue(sale) | currency:'INR'" />
+      </label>
+      <label>Agreed customer return amount *
+        <input type="number" min="0.01" [max]="vm.calculatedSalesReturnValue(sale)" step="0.01"
+          [ngModel]="vm.salesReturnAmountEdited() ? vm.salesReturnAgreedAmount() : vm.calculatedSalesReturnValue(sale)"
+          (ngModelChange)="vm.setSalesReturnAgreedAmount($event)" />
+        @if ((vm.salesReturnAmountEdited() ? vm.salesReturnAgreedAmount() : vm.calculatedSalesReturnValue(sale)) > vm.calculatedSalesReturnValue(sale)) {
+          <small class="field-error">Cannot exceed calculated return value.</small>
+        }
+      </label>
+      @if (vm.salesReturnAmountEdited() && vm.salesReturnAgreedAmount() !== vm.calculatedSalesReturnValue(sale)) {
+        <label>Adjustment difference
+          <input type="text" readonly [value]="(vm.calculatedSalesReturnValue(sale) - vm.salesReturnAgreedAmount()) | currency:'INR'" />
+        </label>
+        <label>Adjustment reason *
+          <input type="text" maxlength="500" placeholder="Reason for negotiated amount"
+            [ngModel]="vm.salesReturnAdjustmentReason()" (ngModelChange)="vm.salesReturnAdjustmentReason.set($event)" />
+        </label>
+      }
       <label>Return reason *
         <input [ngModel]="vm.returnReason()" (ngModelChange)="vm.returnReason.set($event)" maxlength="500" placeholder="Reason for return">
         @if (!vm.returnReason().trim()) { <small class="muted">Return reason is required.</small> }
@@ -64,6 +84,36 @@
         <input [ngModel]="vm.returnNotes()" (ngModelChange)="vm.returnNotes.set($event)" maxlength="1000">
       </label>
     </div>
+    @if (vm.canRefundSales()) {
+      <div class="form-grid">
+        <label>Immediate refund amount
+          <input type="number" min="0" [max]="vm.salesReturnAmountEdited() ? vm.salesReturnAgreedAmount() : vm.calculatedSalesReturnValue(sale)" step="0.01"
+            [ngModel]="vm.immediateRefundAmount()" (ngModelChange)="vm.immediateRefundAmount.set(+$event || 0)" />
+        </label>
+        @if (vm.immediateRefundAmount() > 0) {
+          <label>Refund payment method *
+            <select [ngModel]="vm.refundPaymentMethod()" (ngModelChange)="vm.refundPaymentMethod.set($event)">
+              <option value="CASH">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="BANK_TRANSFER">Bank Transfer</option>
+              <option value="CARD">Card</option>
+            </select>
+          </label>
+          <label>Refund fund *
+            <select [ngModel]="vm.refundFundType()" (ngModelChange)="vm.refundFundType.set($event)">
+              <option value="PETTY_CASH">Petty Cash</option>
+              <option value="ACCOUNT">Account / Bank</option>
+            </select>
+          </label>
+          <label>Reference number
+            <input type="text" maxlength="100" [ngModel]="vm.refundReferenceNumber()" (ngModelChange)="vm.refundReferenceNumber.set($event)" />
+          </label>
+          <label>Refund notes
+            <input type="text" maxlength="500" [ngModel]="vm.refundNotes()" (ngModelChange)="vm.refundNotes.set($event)" />
+          </label>
+        }
+      </div>
+    }
     @if (vm.immediateRefundAmount() > 0 && !vm.hasOpenSessionForFund(vm.refundFundType())) {
       <p class="form-error" role="alert">No active {{ vm.fundLabel(vm.refundFundType()) }} session is open. Open a {{ vm.fundLabel(vm.refundFundType()) }} session or set immediate refund to 0 to settle later.</p>
     }
