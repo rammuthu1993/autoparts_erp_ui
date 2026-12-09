@@ -37,7 +37,9 @@
             <th class="select-col">Category *</th>
             <th class="select-col">Brand *</th>
             <th class="num-col">Purchase price *</th>
-            <th class="num-col">Selling price *</th>
+            <th class="num-col">MRP (Maximum Retail Price) *</th>
+            <th class="num-col">Purchase %</th>
+            <th class="num-col">Sales %</th>
             <th class="num-col">Quantity *</th>
             <th class="num-col">Min. stock *</th>
             <th class="select-col">Unit *</th>
@@ -116,10 +118,12 @@
                 <input type="number" min="0" step="0.01" placeholder="0" formControlName="sellingPrice"
                   [class.invalid]="row.get('sellingPrice')?.touched && row.get('sellingPrice')?.invalid"
                   [attr.aria-invalid]="row.get('sellingPrice')?.touched && row.get('sellingPrice')?.invalid ? 'true' : null">
-                @if (fieldError(row, 'sellingPrice', 'Selling price'); as err) {
+                @if (fieldError(row, 'sellingPrice', 'MRP'); as err) {
                   <small class="field-error" role="alert">{{ err }}</small>
                 }
               </td>
+              <td class="num-col"><input type="number" min="0" max="100" step="0.01" formControlName="purchasePercentage" aria-label="Purchase percentage"></td>
+              <td class="num-col"><input type="number" min="0" max="100" step="0.01" formControlName="salesPercentage" aria-label="Sales percentage"></td>
               <td class="num-col">
                 <input type="number" min="0" step="0.001" placeholder="0" formControlName="qty"
                   [class.invalid]="row.get('qty')?.touched && row.get('qty')?.invalid"
@@ -172,7 +176,7 @@
               <td class="action-col"><button type="button" class="remove-button" title="Remove row" aria-label="Remove row" (click)="removeRow(i)" [disabled]="rows().length <= 1 || saving()">×</button></td>
             </tr>
             @if (rowError(row); as serverErr) {
-              <tr class="validation-row"><td colspan="13" role="alert">Row {{ i + 1 }}: {{ serverErr }}</td></tr>
+              <tr class="validation-row"><td colspan="16" role="alert">Row {{ i + 1 }}: {{ serverErr }}</td></tr>
             }
           }
         </tbody>

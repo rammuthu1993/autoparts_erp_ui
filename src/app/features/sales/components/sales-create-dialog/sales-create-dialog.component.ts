@@ -43,5 +43,5 @@ export class SalesCreateDialogComponent {
   readonly productDisplay = (product: any) => product?.name || '';
   readonly productDetail = () => '';
   readonly productMeta = (product: any) =>
-    `Stock ${this.vm.availableQuantity(product?.uuid) ?? '—'} ${product?.unit || 'units'} · ₹${Number(product?.sellingPrice ?? 0).toLocaleString('en-IN')} · GST ${product?.gstRate ?? 'N/A'}%`;
+    `Stock ${this.vm.availableQuantity(product?.uuid) ?? '—'} ${product?.unit || 'units'} · MRP ₹${Number(product?.sellingPrice ?? 0).toLocaleString('en-IN')} · Sales discount ${Number(product?.salesPercentage ?? 0).toFixed(2)}% · GST ${product?.gstRate ?? 'N/A'}%`;
 }

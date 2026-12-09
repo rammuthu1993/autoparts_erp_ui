@@ -331,6 +331,21 @@ export class PrintManagerService {
   }
 
   private injectProfilePageRule(html: string, profile: PrintProfile): string {
+    if (html.includes('data-thermal-80mm="true"')) {
+      const printableWidthMm = Math.max(40, Number(profile.paperWidth || 80) - Number(profile.marginLeft || 2) - Number(profile.marginRight || 2));
+      const thermalStyle = `<style>
+        @page {
+          size: ${profile.paperWidth || 80}mm auto;
+          margin: ${profile.marginTop}mm ${profile.marginRight}mm ${profile.marginBottom}mm ${profile.marginLeft}mm;
+        }
+        html, body {
+          width: ${printableWidthMm}mm !important;
+          max-width: ${printableWidthMm}mm !important;
+          zoom: ${profile.scale || 1};
+        }
+      </style>`;
+      return html.includes('</head>') ? html.replace('</head>', `${thermalStyle}</head>`) : `${thermalStyle}${html}`;
+    }
     const isThermal = profile.printerCategory === 'THERMAL'
       || profile.paperSize === 'RECEIPT_58MM'
       || profile.paperSize === 'RECEIPT_80MM';

@@ -192,12 +192,12 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     component.productLines.at(0).patchValue({
       quantity: 3,
       unitPrice: 500,
-      discountAmount: 100
+      discountPercentage: 10
     });
 
-    expect(component.lineTaxableAmount(0)).toBe(1400);
-    expect(component.lineTaxAmount(0)).toBe(252);
-    expect(component.lineTotalAmount(0)).toBe(1652);
+    expect(component.lineTaxableAmount(0)).toBe(1350);
+    expect(component.lineTaxAmount(0)).toBe(243);
+    expect(component.lineTotalAmount(0)).toBe(1593);
     expect(component.selectedLinesCount()).toBe(1);
     expect(component.totalLineQuantity()).toBe(3);
   });
@@ -223,8 +223,8 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     const headers = fixture.nativeElement.querySelectorAll('.billing-items-table thead th') as NodeListOf<HTMLElement>;
     const headerText = Array.from(headers).map(header => header.textContent?.trim());
     expect(headerText).toEqual([
-      '#', 'Product *', 'Part number', 'Qty *', 'Unit price (₹) *',
-      'Discount (₹)', 'GST', 'Line total (₹)', 'Action'
+      '#', 'Product *', 'Part number', 'Qty *', 'MRP (₹) *',
+      'Discount (%)', 'GST', 'Line total (₹)', 'Action'
     ]);
 
     const rows = fixture.nativeElement.querySelectorAll('.billing-items-table tbody tr');
@@ -315,13 +315,13 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     expect(html).toContain('33AABCU9603R1ZM');
     expect(html).toContain('45 Mount Road, Guindy, Chennai, Tamil Nadu, 600032');
     expect(html).toContain('TAX INVOICE');
-    expect(html).toContain('CGST');
-    expect(html).toContain('SGST');
-    expect(html).toContain('Thank you for your business!');
+    expect(html).toContain('Packing &amp; Forwarding');
+    expect(html).toContain('Goods once sold cannot be returned');
+    expect(html).not.toContain('CGST');
+    expect(html).not.toContain('SGST');
     expect(html).toContain('<th>Part No.</th>');
     expect(html).not.toContain('HSN/SAC');
     expect(html).toContain('Amount Chargeable (in words):');
-    expect(html).toContain('E. &amp; O.E.');
   });
 
   it('renders incomplete profile warning banner with missing fields and inter-state IGST', () => {
@@ -345,8 +345,8 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
 
     expect(html).toContain('Missing: Seller legal name, Seller GSTIN');
     expect(html).toContain('Walk-in Customer');
-    expect(html).toContain('Inter-State (IGST)');
-    expect(html).toContain('<span>IGST</span>');
+    expect(html).not.toContain('Inter-State (IGST)');
+    expect(html).not.toContain('<span>IGST</span>');
     expect(html).not.toContain('<span>CGST</span>');
   });
 

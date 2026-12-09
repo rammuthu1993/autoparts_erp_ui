@@ -38,6 +38,7 @@ export interface SaleCreateRequest {
   products: SaleProductRequest[];
   payments?: SalePaymentRequest[];
   notes?: string;
+  packingForwardingAmount?: number;
 }
 export interface SaleProductResponse {
   uuid: string;
@@ -117,6 +118,8 @@ export interface SaleResponse {
   sgstAmount: number;
   igstAmount: number;
   totalTaxAmount: number;
+  packingForwardingAmount?: number;
+  thermalBillNumber?: string;
   grandTotal: number;
   roundOffAmount: number;
   paidAmount: number;
@@ -153,6 +156,8 @@ export interface ProductLookup {
   name: string;
   barcode?: string | null;
   sellingPrice: number;
+  purchasePercentage?: number;
+  salesPercentage?: number;
   unit: string;
   active: boolean;
   taxRateUuid?: string | null;

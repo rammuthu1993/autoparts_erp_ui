@@ -12,7 +12,9 @@
         <div><span>Brand</span><strong>{{ product['brandName'] || '—' }}</strong></div>
         <div><span>Unit</span><strong>{{ product['unit'] || '—' }}</strong></div>
         <div><span>Purchase price</span><strong>{{ product['purchasePrice'] ?? '—' }}</strong></div>
-        <div><span>Selling price</span><strong>{{ product['sellingPrice'] ?? '—' }}</strong></div>
+        <div><span>MRP (Maximum Retail Price)</span><strong>{{ product['sellingPrice'] ?? '—' }}</strong></div>
+        <div><span>Purchase Percentage</span><strong>{{ product['purchasePercentage'] ?? 0 }}%</strong></div>
+        <div><span>Sales Percentage</span><strong>{{ product['salesPercentage'] ?? 0 }}%</strong></div>
         <div><span>GST rate</span><strong>{{ product['gstRate'] ?? '—' }}</strong></div>
         <div><span>HSN code</span><strong>{{ product['hsnCode'] || '—' }}</strong></div>
         <div><span>Available quantity</span><strong>{{ product['quantity'] === null || product['quantity'] === undefined ? 'Unavailable' : product['quantity'] + ' ' + (product['stockUnit'] || product['unit'] || 'unit') }}</strong></div>

@@ -113,6 +113,13 @@ export class MastersService {
     );
   }
 
+  inventoryStockPaged(size = 200): Observable<PageResponse<{ productUuid: string; quantity: number; minimumStock: number; unit: string }>> {
+    return this.http.get<PageResponse<{ productUuid: string; quantity: number; minimumStock: number; unit: string }>>(
+      `${API_BASE_URL}/api/v1/inventory/stock/paged`,
+      { params: new HttpParams().set('page', '0').set('size', String(size)) }
+    );
+  }
+
   get<T>(type: MasterType, uuid: string): Observable<T> {
     return this.http.get<T>(`${API_BASE_URL}${this.endpoints[type]}/${uuid}`);
   }

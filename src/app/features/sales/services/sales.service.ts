@@ -52,8 +52,15 @@ export class SalesService {
     return this.http.get<SaleResponse>(`${this.base}/sales/${uuid}`);
   }
 
-  downloadInvoicePdf(uuid: string): Observable<Blob> {
-    return this.http.get(`${this.base}/sales/${uuid}/invoice/pdf`, { responseType: 'blob' });
+  downloadInvoicePdf(uuid: string, format: 'STANDARD' | 'THERMAL' = 'STANDARD'): Observable<Blob> {
+    return this.http.get(`${this.base}/sales/${uuid}/invoice/pdf?format=${format}`, { responseType: 'blob' });
+  }
+
+  assignThermalBillNumber(uuid: string): Observable<SaleResponse> {
+    return this.http.post<any>(`${this.base}/sales/${uuid}/thermal-bill-number`, {}).pipe(
+      // unwrap ApiResponse if needed, or return data
+      (source => source as any)
+    );
   }
 
   returns(uuid: string): Observable<any[]> {

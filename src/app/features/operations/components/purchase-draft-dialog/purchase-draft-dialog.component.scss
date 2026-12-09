@@ -281,10 +281,16 @@
 .footer-summary-item.is-grand-total {
   background: var(--erp-primary-soft);
   border-color: var(--erp-primary-border);
+  padding: 8px 14px;
+}
+
+.footer-summary-item.is-grand-total span {
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .footer-summary-item.is-grand-total strong {
-  font-size: 15px;
+  font-size: 22px;
   font-weight: 800;
   color: var(--erp-text-primary);
 }

@@ -290,7 +290,8 @@ export class MasterPageComponent implements OnInit {
         columns: [
           { key: 'productCode', label: 'Code' }, { key: 'partNo', label: 'Part number' },
           { key: 'name', label: 'Product' }, { key: 'categoryName', label: 'Category' },
-          { key: 'brandName', label: 'Brand' }, { key: 'sellingPrice', label: 'Selling price' },
+          { key: 'brandName', label: 'Brand' }, { key: 'sellingPrice', label: 'MRP (Maximum Retail Price)' },
+          { key: 'purchasePercentage', label: 'Purchase %' }, { key: 'salesPercentage', label: 'Sales %' },
           { key: 'minimumStock', label: 'Min. stock' }, { key: 'active', label: 'Status' }
         ],
         fields: [
@@ -304,7 +305,9 @@ export class MasterPageComponent implements OnInit {
           { key: 'categoryId', label: 'Category', type: 'select', required: true, options: [] },
           { key: 'brandId', label: 'Brand', type: 'select', required: true, options: [] },
           { key: 'purchasePrice', label: 'Purchase price', type: 'number', required: true, min: 0, step: '0.01' },
-          { key: 'sellingPrice', label: 'Selling price', type: 'number', required: true, min: 0, step: '0.01' },
+          { key: 'sellingPrice', label: 'MRP (Maximum Retail Price)', type: 'number', required: true, min: 0, step: '0.01' },
+          { key: 'purchasePercentage', label: 'Purchase Percentage (%)', type: 'number' },
+          { key: 'salesPercentage', label: 'Sales Percentage (%)', type: 'number' },
           { key: 'minimumStock', label: 'Minimum stock', type: 'number', required: true, min: 0, step: '0.001' },
           { key: 'unit', label: 'Unit', type: 'select', required: true, options: [] },
           { key: 'taxRateUuid', label: 'GST rate', type: 'select', options: [] },
@@ -499,6 +502,25 @@ export class MasterPageComponent implements OnInit {
       if (field.pattern) validators.push(Validators.pattern(field.pattern));
       this.form.addControl(field.key, new FormControl(null, validators));
     }
+    if (this.config().type === 'products') {
+      const recalculatePercentages = () => {
+        const purchase = Number(this.form.get('purchasePrice')?.value ?? 0);
+        const mrp = Number(this.form.get('sellingPrice')?.value ?? 0);
+        const purchasePct = mrp > 0 ? ((mrp - purchase) / mrp) * 100 : 0;
+        const roundedPurchasePct = Number(purchasePct.toFixed(2));
+        const roundedSalesPct = Number((roundedPurchasePct / 2).toFixed(2));
+        this.form.get('purchasePercentage')?.setValue(roundedPurchasePct, { emitEvent: false });
+        this.form.get('salesPercentage')?.setValue(roundedSalesPct, { emitEvent: false });
+      };
+      this.form.get('purchasePrice')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(recalculatePercentages);
+      this.form.get('sellingPrice')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(recalculatePercentages);
+      this.form.get('purchasePercentage')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(val => {
+        const pct = Number(val ?? 0);
+        if (Number.isFinite(pct)) {
+          this.form.get('salesPercentage')?.setValue(Number((pct / 2).toFixed(2)), { emitEvent: false });
+        }
+      });
+    }
   }
 
   private loadProductLookups(): void {
@@ -575,30 +597,60 @@ export class MasterPageComponent implements OnInit {
   }
 
   private applyPage(response: PageResponse<MasterRecord>): void {
-    this.rows.set(response.content ?? []);
-    if (this.config().type === 'products') this.loadPageStock(response.content ?? []);
+    const content = response.content ?? [];
+    this.rows.set(content);
+    if (this.config().type === 'products') {
+      const stockMap: Record<string, { quantity: number | null; unit: string }> = {};
+      let missingQty = false;
+      for (const row of content) {
+        if (!row.uuid) continue;
+        const qtyVal = row['qty'] ?? row['quantity'];
+        if (qtyVal !== undefined && qtyVal !== null) {
+          stockMap[row.uuid] = {
+            quantity: Number(qtyVal),
+            unit: String(row['unit'] || 'unit')
+          };
+        } else {
+          missingQty = true;
+        }
+      }
+      this.stockByProduct.set(stockMap);
+      if (missingQty && content.length > 0) {
+        this.service.inventoryStockPaged(200).pipe(
+          catchError(() => of({ content: [] as Array<{ productUuid: string; quantity: number; unit: string }> }))
+        ).subscribe(stockPage => {
+          const merged: Record<string, { quantity: number | null; unit: string }> = { ...this.stockByProduct() };
+          for (const item of stockPage.content ?? []) {
+            if (item.productUuid) {
+              merged[item.productUuid] = {
+                quantity: Number(item.quantity ?? 0),
+                unit: String(item.unit || 'unit')
+              };
+            }
+          }
+          for (const row of content) {
+            if (row.uuid && !merged[row.uuid]) {
+              merged[row.uuid] = { quantity: null, unit: String(row['unit'] || 'unit') };
+            }
+          }
+          this.stockByProduct.set(merged);
+        });
+      }
+    }
     this.totalElements.set(response.totalElements ?? 0);
     this.totalPages.set(response.totalPages ?? 0);
   }
 
-  private loadPageStock(rows: MasterRecord[]): void {
-    const products = rows.filter(row => !!row.uuid);
-    if (!products.length) { this.stockByProduct.set({}); return; }
-    forkJoin(products.map(product =>
-      this.service.inventoryStock(product.uuid).pipe(
-        map(stock => ({ uuid: product.uuid, quantity: Number(stock.quantity ?? 0), unit: stock.unit || 'unit' })),
-        catchError(() => of({ uuid: product.uuid, quantity: null, unit: String(product['unit'] || 'unit') }))
-      )
-    )).subscribe(results => {
-      const current: Record<string, { quantity: number | null; unit: string }> = {};
-      results.forEach(item => current[item.uuid] = { quantity: item.quantity, unit: item.unit });
-      this.stockByProduct.set(current);
-    });
-  }
-
   availableStock(row: MasterRecord): string {
     const stock = this.stockByProduct()[row.uuid];
-    return !stock ? 'Loading…' : stock.quantity === null ? 'Unavailable' : `${stock.quantity} ${stock.unit}`;
+    if (stock) {
+      return stock.quantity === null ? 'Unavailable' : `${stock.quantity} ${stock.unit}`;
+    }
+    const qtyVal = row['qty'] ?? row['quantity'];
+    if (qtyVal !== undefined && qtyVal !== null) {
+      return `${Number(qtyVal)} ${String(row['unit'] || 'unit')}`;
+    }
+    return 'Unavailable';
   }
 
   onSearch(value: string): void {
@@ -987,7 +1039,7 @@ export class MasterPageComponent implements OnInit {
     this.form.reset();
     if (this.config().type === 'products') {
       const defaultRate = this.taxRateOptions().find(option => option.name.includes('18.00%'));
-      this.form.patchValue({ taxRateUuid: defaultRate?.id ?? null, hsnCode: null });
+      this.form.patchValue({ taxRateUuid: defaultRate?.id ?? null, hsnCode: null, purchasePercentage: 0, salesPercentage: 0 });
     } else if (this.config().type === 'customers') {
       this.form.patchValue({ customerType: 'RETAIL', gstRegistrationType: 'UNREGISTERED' });
     } else if (this.config().type === 'suppliers') {
@@ -1033,7 +1085,7 @@ export class MasterPageComponent implements OnInit {
     this.form.reset();
     const values: Record<string, unknown> = {};
     for (const field of this.config().fields) values[field.key] = row[field.key] ?? null;
-    this.form.patchValue(values);
+    this.form.patchValue(values, { emitEvent: false });
     this.showForm.set(true);
   }
 

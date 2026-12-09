@@ -65,8 +65,10 @@
               <th class="col-product-code">Product Code</th>
               <th class="col-part-number">Part Number</th>
               <th class="col-qty">Qty *</th>
-              <th class="col-price">Unit Cost (₹) *</th>
-              <th class="col-discount">Discount (₹)</th>
+              <th class="col-price">Purchase Price (₹) *</th>
+              <th class="col-price">MRP (₹)</th>
+              <th class="col-price">Purchase %</th>
+              <th class="col-price">Sales %</th>
               <th class="col-gst">GST (%)</th>
               <th class="col-total">Line Total (₹)</th>
               <th class="col-action" aria-label="Remove"></th>
@@ -172,14 +174,14 @@
                 <input type="number" min="0" step="0.01" formControlName="purchasePrice" placeholder="0.00" (input)="vm.onPurchasePriceEdited(i)">
                 @if (line.get('purchasePrice')?.touched && (line.get('purchasePrice')?.value == null || line.get('purchasePrice')?.invalid)) {
                   <small class="field-error">
-                    @if (line.get('purchasePrice')?.value == null) { Unit cost is required. }
-                    @else if (line.get('purchasePrice')?.hasError('min')) { Unit cost cannot be negative. }
+                    @if (line.get('purchasePrice')?.value == null) { Purchase price is required. }
+                    @else if (line.get('purchasePrice')?.hasError('min')) { Purchase price cannot be negative. }
                   </small>
                 }
               </td>
-              <td class="col-discount">
-                <input type="number" min="0" step="0.01" formControlName="discountAmount">
-              </td>
+              <td class="col-price"><input type="number" min="0" step="0.01" formControlName="mrp" aria-label="MRP" (input)="vm.recalculatePurchaseLinePercentages(i)"></td>
+              <td class="col-price"><input type="number" min="0" max="100" step="0.01" formControlName="purchasePercentage" aria-label="Purchase percentage"></td>
+              <td class="col-price"><input type="number" min="0" max="100" step="0.01" formControlName="salesPercentage" aria-label="Sales percentage"></td>
               <td class="col-gst">
                 <input type="number" min="0" max="100" step="0.01" formControlName="taxPercent">
                 @if (selectedProduct) {
@@ -204,7 +206,7 @@
                 <strong>{{ vm.selectedPurchaseLinesCount() }}</strong> item(s) billed
               </td>
               <td>Qty {{ vm.totalPurchaseQuantity() | number:'1.0-3' }}</td>
-              <td colspan="2" class="tfoot-label">Taxable: ₹{{ vm.purchaseTotals().taxable | number:'1.2-2' }}</td>
+              <td colspan="4" class="tfoot-label">Taxable: ₹{{ vm.purchaseTotals().taxable | number:'1.2-2' }}</td>
               <td class="tfoot-tax">₹{{ vm.purchaseTotals().tax | number:'1.2-2' }}</td>
               <td class="tfoot-total">₹{{ vm.purchaseTotals().grandTotal | number:'1.2-2' }}</td>
               <td></td>
@@ -215,10 +217,9 @@
       @if (vm.purchaseTotals(); as totals) {
         <div class="detail-lines">
           <div><span>Subtotal</span><strong>{{ vm.money(totals.subtotal) }}</strong></div>
-          <div><span>Discount</span><strong>{{ vm.money(totals.discount) }}</strong></div>
           <div><span>Taxable Amount</span><strong>{{ vm.money(totals.taxable) }}</strong></div>
           <div><span>Total GST (CGST + SGST)</span><strong>{{ vm.money(totals.tax) }}</strong></div>
-          <div><span>Grand Total</span><strong>{{ vm.money(totals.grandTotal) }}</strong></div>
+          <div class="purchase-grand-total"><span>Grand Total</span><strong>{{ vm.money(totals.grandTotal) }}</strong></div>
         </div>
       }
       <footer>

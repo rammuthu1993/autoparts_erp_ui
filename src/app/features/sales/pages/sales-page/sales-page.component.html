@@ -220,3 +220,23 @@
     (confirmed)="confirmPendingBill()"
     (cancelled)="cancelPendingBill()" />
 }
+
+@if (printFormatSale(); as printSale) {
+  <div class="modal-backdrop" (click)="printFormatSale.set(null)">
+    <div class="print-format-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Select Print Format</h3>
+        <button type="button" class="btn-icon" (click)="printFormatSale.set(null)">×</button>
+      </div>
+      <div class="print-format-actions">
+        <p style="margin:0; color:#475569;">Choose a print layout for <b>{{ printSale.invoiceNumber }}</b>:</p>
+        <button type="button" class="print-format-choice" (click)="confirmPrintFormat('STANDARD')">
+          1. Standard Invoice Format
+        </button>
+        <button type="button" class="print-format-choice" (click)="confirmPrintFormat('THERMAL')">
+          2. Estimate / Paper Bill Format
+        </button>
+      </div>
+    </div>
+  </div>
+}

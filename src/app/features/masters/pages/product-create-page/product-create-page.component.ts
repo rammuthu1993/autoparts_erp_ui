@@ -104,11 +104,27 @@ export class ProductCreatePageComponent implements OnInit {
       brandId: [null, Validators.required],
       purchasePrice: [null, [Validators.required, Validators.min(0)]],
       sellingPrice: [null, [Validators.required, Validators.min(0)]],
+      purchasePercentage: [0, [Validators.min(0), Validators.max(100)]],
+      salesPercentage: [0, [Validators.min(0), Validators.max(100)]],
       qty: [null, [Validators.required, Validators.min(0)]],
       minimumStock: [null, [Validators.required, Validators.min(0)]],
       unit: [null, Validators.required],
       taxRateUuid: [this.defaultTaxRateUuid],
       hsnCode: ['', [Validators.maxLength(20), Validators.pattern('^[0-9A-Za-z]*$')]]
+    });
+
+    const recalculatePricing = (): void => {
+      const purchase = Number(row.get('purchasePrice')?.value ?? 0);
+      const mrp = Number(row.get('sellingPrice')?.value ?? 0);
+      const purchasePct = mrp > 0 ? ((mrp - purchase) / mrp) * 100 : 0;
+      row.get('purchasePercentage')?.setValue(Number(purchasePct.toFixed(2)), { emitEvent: false });
+      row.get('salesPercentage')?.setValue(Number((purchasePct / 2).toFixed(2)), { emitEvent: false });
+    };
+    row.get('purchasePrice')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(recalculatePricing);
+    row.get('sellingPrice')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(recalculatePricing);
+    row.get('purchasePercentage')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => {
+      const pct = Math.max(0, Math.min(100, Number(value ?? 0)));
+      row.get('salesPercentage')?.setValue(Number((pct / 2).toFixed(2)), { emitEvent: false });
     });
 
     // Append one new row automatically once the current last row is filled (valid).

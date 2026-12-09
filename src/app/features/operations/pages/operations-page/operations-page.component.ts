@@ -25,7 +25,7 @@ import { BillConfirmDialogComponent, BillConfirmSummary } from '../../../../shar
 type OperationType = 'purchases' | 'inventory' | 'cash-register' | 'daily-closing';
 export type FundType = 'PETTY_CASH' | 'ACCOUNT';
 interface Page<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number; }
-interface Product { id: number; uuid: string; productCode: string; name: string; partNo: string; barcode?: string | null; purchasePrice: number; sellingPrice: number; minimumStock: number; qty?: number; unit: string; active: boolean; gstRate?: number | null; hsnCode?: string | null; }
+interface Product { id: number; uuid: string; productCode: string; name: string; partNo: string; barcode?: string | null; purchasePrice: number; sellingPrice: number; purchasePercentage?: number; salesPercentage?: number; minimumStock: number; qty?: number; unit: string; active: boolean; gstRate?: number | null; hsnCode?: string | null; }
 interface Supplier { id: number; uuid: string; supplierName: string; active: boolean; }
 interface Purchase { id: number; uuid: string; purchaseNumber: string; supplierId: number; supplierName: string; supplierInvoiceNo: string; purchaseDate: string; status: string; returnStatus?: string; grandTotal: number; paidAmount?: number; balanceAmount?: number; paymentStatus?: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID'; notes?: string; products: any[]; }
 interface Stock { productUuid: string; productCode: string; partNo: string; productName: string; quantity: number; minimumStock: number; unit: string; lowStock: boolean; }
@@ -305,6 +305,9 @@ export class OperationsPageComponent implements OnInit {
       productId: [null as number | null],
       quantity: [1, [Validators.required, Validators.min(0.001)]],
       purchasePrice: [null as number | null, [Validators.min(0)]],
+      mrp: [0, [Validators.min(0)]],
+      purchasePercentage: [0, [Validators.min(0), Validators.max(100)]],
+      salesPercentage: [0, [Validators.min(0), Validators.max(100)]],
       discountAmount: [0, [Validators.required, Validators.min(0)]],
       taxPercent: [0, [Validators.required, Validators.min(0), Validators.max(100)]]
     });
@@ -387,6 +390,9 @@ export class OperationsPageComponent implements OnInit {
 
       line.patchValue({
         purchasePrice: product.purchasePrice,
+        mrp: product.sellingPrice ?? 0,
+        purchasePercentage: Number(product.purchasePercentage ?? 0),
+        salesPercentage: Number(product.salesPercentage ?? 0),
         taxPercent: product.gstRate ?? 0,
         discountAmount: 0
       });
@@ -410,7 +416,18 @@ export class OperationsPageComponent implements OnInit {
     });
   }
 
+  recalculatePurchaseLinePercentages(i: number): void {
+    const line = this.purchaseLines.at(i);
+    if (!line) return;
+    const purchase = Number(line.get('purchasePrice')?.value ?? 0);
+    const mrp = Number(line.get('mrp')?.value ?? 0);
+    const purchasePct = mrp > 0 ? ((mrp - purchase) / mrp) * 100 : 0;
+    line.get('purchasePercentage')?.setValue(Number(purchasePct.toFixed(2)), { emitEvent: false });
+    line.get('salesPercentage')?.setValue(Number((purchasePct / 2).toFixed(2)), { emitEvent: false });
+  }
+
   onPurchasePriceEdited(i: number): void {
+    this.recalculatePurchaseLinePercentages(i);
     const current = this.purchaseLineHints()[i];
     if (!current) return;
     this.purchaseLineHints.update(map => ({
@@ -423,6 +440,7 @@ export class OperationsPageComponent implements OnInit {
     const line = this.purchaseLines.at(i);
     if (!line) return;
     line.patchValue({ purchasePrice: rate });
+    this.recalculatePurchaseLinePercentages(i);
     const current = this.purchaseLineHints()[i];
     if (current) {
       this.purchaseLineHints.update(map => ({
@@ -784,7 +802,9 @@ export class OperationsPageComponent implements OnInit {
     }
     const payload = { supplierId: Number(v.supplierId), supplierInvoiceNo: v.supplierInvoiceNo, purchaseDate: v.purchaseDate,
       notes: v.notes || undefined, products: selectedLines.map(p => ({ productId: Number(p.productId), quantity: Number(p.quantity),
-        purchasePrice: Number(p.purchasePrice), discountAmount: Number(p.discountAmount), taxPercent: Number(p.taxPercent) })) };
+        purchasePrice: Number(p.purchasePrice), mrp: Number(p.mrp),
+        purchasePercentage: Number(p.purchasePercentage), salesPercentage: Number(p.salesPercentage),
+        discountAmount: 0, taxPercent: Number(p.taxPercent) })) };
     const editUuid = this.editingPurchaseUuid();
     if (editUuid) {
       this.executeCreatePurchase(payload, editUuid);
@@ -1127,12 +1147,28 @@ export class OperationsPageComponent implements OnInit {
   }
 
   openMovementsTab(sessionUuid: string, fundType?: FundType): void {
+    const session = [this.activeFundSessions().PETTY_CASH, this.activeFundSessions().ACCOUNT]
+      .find(item => item?.uuid === sessionUuid);
+    const selectedFund = fundType ?? session?.fundType ?? 'PETTY_CASH';
+    this.manualMovementForm.controls.fundType.setValue(selectedFund);
     this.activeMovementSessionUuid.set(sessionUuid);
-    if (fundType) {
-      this.manualMovementForm.controls.fundType.setValue(fundType);
-    }
     this.cashTab.set('movements');
     this.loadSessionMovements(sessionUuid);
+  }
+
+  onExternalMovementFundChange(): void {
+    // Typed reactive-form controls may expose a nullable value even though the
+    // control has a default. Normalize it before using it as a keyed lookup.
+    const fundType = (this.manualMovementForm.controls.fundType.value || 'PETTY_CASH') as FundType;
+    const session = this.activeFundSessions()[fundType];
+    if (!session?.uuid) {
+      this.activeMovementSessionUuid.set('');
+      this.sessionMovements.set([]);
+      this.toast.error(`No active ${fundType === 'ACCOUNT' ? 'Account' : 'Petty Cash'} session is available.`);
+      return;
+    }
+    this.activeMovementSessionUuid.set(session.uuid);
+    this.loadSessionMovements(session.uuid);
   }
 
   loadSessionMovements(sessionUuid: string): void {
@@ -1147,32 +1183,30 @@ export class OperationsPageComponent implements OnInit {
 
   createManualMovement(): void {
     const v = this.manualMovementForm.getRawValue();
-    const fund = (v.fundType ?? 'PETTY_CASH') as FundType;
-    const activeForFund = this.activeFundSessions()[fund]?.uuid;
-    const sessionUuid = activeForFund || this.activeMovementSessionUuid();
+    const fundType = v.fundType as FundType;
+    const sessionUuid = this.activeFundSessions()[fundType]?.uuid || this.activeMovementSessionUuid();
     if (!sessionUuid || this.manualMovementForm.invalid || this.saving()) {
       this.manualMovementForm.markAllAsTouched();
-      if (!sessionUuid) this.toast.error(`Open a ${this.fundLabel(fund)} session first.`);
+      if (!sessionUuid) this.toast.error('Open a cash session before recording an external movement.');
       return;
     }
     this.saving.set(true);
     this.http.post(`${this.base}/cash-registers/sessions/${sessionUuid}/movements`, {
-      fundType: fund,
       movementType: v.movementType,
+      sourceType: 'MANUAL',
       amount: Number(v.amount),
       referenceNumber: v.referenceNumber?.trim() || undefined,
       description: v.description?.trim()
     }).pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => {
-          this.manualMovementForm.reset({ fundType: fund, movementType: 'IN', amount: null, referenceNumber: '', description: '' });
-          this.toast.success(`${this.fundLabel(fund)} movement recorded.`);
-          this.activeMovementSessionUuid.set(sessionUuid);
+          this.manualMovementForm.reset({ fundType, movementType: 'IN', amount: null, referenceNumber: '', description: '' });
+          this.toast.success(`External ${v.movementType === 'IN' ? 'receipt' : 'withdrawal'} recorded in the active cash session.`);
           this.loadSessionMovements(sessionUuid);
           this.loadRegisters();
           this.loadMyActiveCashSession();
         },
-        error: e => this.toast.error(e?.error?.message || 'Unable to record manual movement.')
+        error: e => this.toast.error(e?.error?.message || 'Unable to record external cash movement.')
       });
   }
 

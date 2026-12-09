@@ -115,6 +115,7 @@ export class SalesPageComponent implements OnInit {
     saleDate: [this.todayLocal(), Validators.required],
     supplyType: ['INTRA_STATE' as SupplyType, Validators.required],
     notes: ['', Validators.maxLength(1000)],
+    packingForwardingAmount: [0, [Validators.min(0)]],
     paymentMethod: ['CREDIT' as PaymentMethod, Validators.required],
     fundType: ['PETTY_CASH' as FundType],
     amountReceived: [0 as number, [Validators.min(0)]],
@@ -169,6 +170,7 @@ export class SalesPageComponent implements OnInit {
       productUuid: [''],
       quantity: [1, [Validators.required, Validators.min(0.001)]],
       unitPrice: [0, [Validators.required, Validators.min(0)]],
+      discountPercentage: [0, [Validators.min(0), Validators.max(100)]],
       discountAmount: [0, [Validators.min(0)]]
     });
   }
@@ -180,7 +182,7 @@ export class SalesPageComponent implements OnInit {
 
   removeLine(index: number): void {
     if (this.productLines.length > 1) this.productLines.removeAt(index);
-    else this.productLines.at(index).reset({ productUuid: '', quantity: 1, unitPrice: 0, discountAmount: 0 });
+    else this.productLines.at(index).reset({ productUuid: '', quantity: 1, unitPrice: 0, discountPercentage: 0, discountAmount: 0 });
     this.refreshTaxPreview();
   }
 
@@ -236,7 +238,13 @@ export class SalesPageComponent implements OnInit {
     const line = this.productLines.at(index);
     const product = this.products().find(item => item.uuid === line.get('productUuid')?.value);
     if (product) {
-      line.patchValue({ unitPrice: product.sellingPrice, discountAmount: 0 });
+      const mrp = Number(product.sellingPrice ?? 0);
+      const minimumSalesPct = Math.max(0, Math.min(100, Number(product.salesPercentage ?? 0)));
+      line.patchValue({
+        unitPrice: mrp,
+        discountPercentage: minimumSalesPct,
+        discountAmount: this.roundMoney(mrp * minimumSalesPct / 100)
+      });
       this.validateSaleLine(index);
       if (index === this.productLines.length - 1) this.addLine(1);
     }
@@ -271,7 +279,8 @@ export class SalesPageComponent implements OnInit {
     if (!line || !line.get('productUuid')?.value) return 0;
     const quantity = Math.max(0, Number(line.get('quantity')?.value ?? 0));
     const unitPrice = this.roundMoney(Math.max(0, Number(line.get('unitPrice')?.value ?? 0)));
-    const discount = this.roundMoney(Math.max(0, Number(line.get('discountAmount')?.value ?? 0)));
+    const discountPct = Math.max(0, Math.min(100, Number(line.get('discountPercentage')?.value ?? 0)));
+    const discount = this.roundMoney(this.roundMoney(quantity * unitPrice) * discountPct / 100);
     return this.roundMoney(Math.max(0, this.roundMoney(quantity * unitPrice) - discount));
   }
 
@@ -358,12 +367,13 @@ export class SalesPageComponent implements OnInit {
     if (!line) return;
     const quantity = Number(line.get('quantity')?.value ?? 0);
     const price = Number(line.get('unitPrice')?.value ?? 0);
-    const discountControl = line.get('discountAmount');
+    const discountControl = line.get('discountPercentage');
     const discount = Number(discountControl?.value ?? 0);
     const errors = { ...(discountControl?.errors ?? {}) };
     delete errors['exceedsLineValue'];
-    if (discount > quantity * price) errors['exceedsLineValue'] = true;
+    if (discount < 0 || discount > 100) errors['exceedsLineValue'] = true;
     discountControl?.setErrors(Object.keys(errors).length ? errors : null);
+    this.refreshTaxPreview();
   }
 
   fieldError(control: any): string | null {
@@ -410,7 +420,8 @@ export class SalesPageComponent implements OnInit {
       const quantity = Number(line.quantity ?? 0);
       const unitPrice = this.roundMoney(Number(line.unitPrice ?? 0));
       const gross = this.roundMoney(quantity * unitPrice);
-      const discount = this.roundMoney(Number(line.discountAmount ?? 0));
+      const discountPct = Math.max(0, Math.min(100, Number(line.discountPercentage ?? 0)));
+      const discount = this.roundMoney(gross * discountPct / 100);
       const taxable = this.roundMoney(Math.max(0, gross - discount));
 
       subtotal = this.roundMoney(subtotal + gross);
@@ -437,9 +448,13 @@ export class SalesPageComponent implements OnInit {
       }
     }
 
-    const unroundedTotal = this.roundMoney(taxableTotal + cgstTotal + sgstTotal + igstTotal);
-    const grandTotal = Math.round(unroundedTotal);
-    const roundOffAmount = this.roundMoney(grandTotal - unroundedTotal);
+    const packingForwarding = Math.max(0, Number(this.form.controls.packingForwardingAmount.value ?? 0) || 0);
+    // Keep the invoice total exact to paise. Any commercial adjustment is
+    // entered explicitly as Packing & Forwarding; do not apply a hidden round-off.
+    const grandTotal = this.roundMoney(
+      taxableTotal + cgstTotal + sgstTotal + igstTotal + packingForwarding
+    );
+    const roundOffAmount = 0;
     const previousGrandTotal = this.taxPreview().grandTotal;
     this.taxPreview.set({
       subtotal, discount: discountTotal, taxableAmount: taxableTotal,
@@ -726,11 +741,15 @@ export class SalesPageComponent implements OnInit {
       saleDate: raw.saleDate!,
       supplyType: raw.supplyType!,
       notes: raw.notes || undefined,
+      packingForwardingAmount: Math.max(0, Number(raw.packingForwardingAmount ?? 0) || 0),
       products: (raw.products ?? []).filter(line => !!line.productUuid).map(line => ({
         productUuid: line.productUuid!,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
-        discountAmount: Number(line.discountAmount ?? 0)
+        discountAmount: this.roundMoney(
+          Number(line.quantity) * Number(line.unitPrice) *
+          Number(line.discountPercentage ?? 0) / 100
+        )
       })),
       payments: this.editingDraftUuid()
         ? this.editingInitialPayments()
@@ -1231,7 +1250,6 @@ export class SalesPageComponent implements OnInit {
     const seller = sale.sellerProfile;
     const settings = sale.invoiceSettings;
     const validation = sale.invoiceValidation;
-    const showGst = settings?.showGstBreakdown !== false;
     const paperSize = (settings?.printPageSize || 'A4').toUpperCase();
     const cssPageSize = paperSize === 'A5' ? 'A5' : paperSize === 'LETTER' ? 'letter' : 'A4';
     const copyCount = Math.max(1, Math.min(Number(settings?.copyCount ?? 2), 4));
@@ -1276,27 +1294,12 @@ export class SalesPageComponent implements OnInit {
         </td>
         <td class="right num">${escapeHtml(item.quantity)} ${escapeHtml(item.unit)}</td>
         <td class="right num">${money(item.unitPrice)}</td>
-        <td class="right num">${money(item.discountAmount)}</td>
-        ${showGst ? `<td class="right num">${money(item.taxableAmount)}</td>
-        <td class="right num">${escapeHtml(item.gstRate)}%</td>
-        <td class="right num">${money(item.totalTaxAmount)}</td>` : ''}
         <td class="right num"><strong>${money(item.lineTotal)}</strong></td>
       </tr>`;
     }).join('');
 
-    const isInterState = sale.supplyType === 'INTER_STATE';
-    const taxLinesHtml = showGst
-      ? (isInterState
-        ? `<div><span>IGST</span><b class="num">${money(sale.igstAmount)}</b></div>`
-        : `<div><span>CGST</span><b class="num">${money(sale.cgstAmount)}</b></div>
-           <div><span>SGST</span><b class="num">${money(sale.sgstAmount)}</b></div>`)
-      : '';
 
-    const defaultTerms = [
-      '1. Goods once sold are subject to the applicable return policy.',
-      '2. Please retain this invoice for warranty and service claims.',
-      '3. Any discrepancy in this invoice should be reported promptly.'
-    ];
+    const defaultTerms = ['Goods once sold cannot be returned.'];
     const termsLines = settings?.termsAndConditions?.trim()
       ? settings.termsAndConditions.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
       : defaultTerms;
@@ -1324,7 +1327,7 @@ export class SalesPageComponent implements OnInit {
       .doc-title{font-size:16px;font-weight:800;letter-spacing:.6px;color:#0f2942}
       .copy-badge{display:inline-block;margin-top:4px;padding:2px 8px;border:1px solid #334155;font-size:9.5px;font-weight:700;background:#f1f5f9;color:#1e293b;letter-spacing:.3px}
       .warning-banner{margin:10px 0 0;padding:8px 10px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-size:10.5px}
-      .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+      .meta-grid{display:grid;grid-template-columns:1fr;gap:12px;margin:12px 0}
       .meta-card{border:1px solid #cbd5e1;background:#f8fafc;padding:8px 10px}
       .meta-card-title{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#475569;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px}
       .meta-row{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;line-height:1.45;padding:1px 0}
@@ -1343,16 +1346,14 @@ export class SalesPageComponent implements OnInit {
       small{display:block;color:#64748b;font-size:9px;margin-top:1px}
       .amount-words{border:1px solid #cbd5e1;background:#f8fafc;padding:6px 10px;font-size:10.5px;margin-top:6px;break-inside:avoid;page-break-inside:avoid}
       .totals-summary-block{break-inside:avoid;page-break-inside:avoid;margin-top:10px;display:flex;justify-content:space-between;gap:16px;align-items:stretch}
-      .payment-summary{flex:1;font-size:10.5px;border:1px solid #cbd5e1;padding:9px 10px;background:#f8fafc;line-height:1.55}
-      .payment-summary-title{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#475569;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px}
+      
+      
       .totals{width:295px;margin-left:auto;border:1px solid #cbd5e1;padding:8px 10px;background:#fff}
       .totals div{display:flex;justify-content:space-between;padding:2.5px 0;font-size:10.5px}
       .grand{border-top:2px solid #0f2942;font-weight:700;font-size:13px;margin-top:5px;padding-top:6px;color:#0f172a}
       .terms{break-inside:avoid;page-break-inside:avoid;margin-top:12px;border-top:1px solid #cbd5e1;padding-top:8px;font-size:9.5px;line-height:1.45;color:#334155}
       .declaration{margin-top:6px;font-size:9.5px;color:#475569;display:flex;justify-content:space-between;gap:12px}
       .footer-note{margin-top:6px;font-weight:600;color:#0f172a}
-      .sign{break-inside:avoid;page-break-inside:avoid;display:flex;justify-content:space-between;margin-top:28px}
-      .sign span{border-top:1px solid #475569;padding-top:5px;width:220px;text-align:center;font-size:10px;color:#1e293b}
       @media print{body{margin:0}.copy{border:none;padding:0;margin:0}}
       </style></head><body>
       ${copyLabels.map(copy => `
@@ -1376,27 +1377,16 @@ export class SalesPageComponent implements OnInit {
           </div>
           <div class="doc-title-box">
             <div class="doc-title">${escapeHtml(documentTitle)}</div>
+            <div class="seller-meta"><b>Invoice No:</b> ${escapeHtml(sale.invoiceNumber)}<br><b>Date:</b> ${escapeHtml(sale.saleDate)}</div>
             <div class="copy-badge">${escapeHtml(copy)}</div>
           </div>
         </header>
         ${warningHtml}
         <div class="meta-grid">
           <div class="meta-card">
-            <div class="meta-card-title">Invoice Details</div>
-            <div class="meta-row"><span>Invoice No</span><b>${escapeHtml(sale.invoiceNumber)}</b></div>
-            <div class="meta-row"><span>Invoice Date</span><b>${escapeHtml(sale.saleDate)}</b></div>
-            <div class="meta-row"><span>Status</span><b>${escapeHtml(sale.status)}</b></div>
-            <div class="meta-row"><span>Supply Type</span><b>${isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}</b></div>
-            <div class="meta-row"><span>Place of Supply</span><b>${escapeHtml(sale.placeOfSupply || seller?.state || 'Not specified')}</b></div>
-            ${sale.paymentTerms ? `<div class="meta-row"><span>Payment Terms</span><b>${escapeHtml(sale.paymentTerms)}</b></div>` : ''}
-            ${sale.dueDate ? `<div class="meta-row"><span>Due Date</span><b>${escapeHtml(sale.dueDate)}</b></div>` : ''}
-            ${sale.customerReference ? `<div class="meta-row"><span>Reference</span><b>${escapeHtml(sale.customerReference)}</b></div>` : ''}
-          </div>
-          <div class="meta-card">
             <div class="meta-card-title">Bill To</div>
             <div class="meta-row"><span>Customer</span><b>${escapeHtml(sale.customerName || 'Walk-in Customer')}</b></div>
             <div class="meta-row"><span>Phone</span><b>${escapeHtml(sale.customerPhone || 'Not provided')}</b></div>
-            <div class="meta-row"><span>Customer GSTIN</span><b>${escapeHtml(sale.customerGstin || 'Unregistered / Not provided')}</b></div>
             <div class="meta-row"><span>Billing Address</span><b>${escapeHtml(sale.billingAddress || 'Not provided')}</b></div>
             ${shippingBlock}
           </div>
@@ -1409,8 +1399,6 @@ export class SalesPageComponent implements OnInit {
               <th>Item Description</th>
               <th class="right">Qty</th>
               <th class="right">Rate</th>
-              <th class="right">Disc.</th>
-              ${showGst ? '<th class="right">Taxable</th><th class="right">GST</th><th class="right">Tax</th>' : ''}
               <th class="right">Amount</th>
             </tr>
           </thead>
@@ -1418,40 +1406,43 @@ export class SalesPageComponent implements OnInit {
         </table>
         <div class="amount-words"><b>Amount Chargeable (in words):</b> ${escapeHtml(amountInWordsInr(sale.grandTotal))}</div>
         <div class="totals-summary-block">
-          <div class="payment-summary">
-            <div class="payment-summary-title">Payment Summary</div>
-            Paid: <b class="num">${money(sale.paidAmount)}</b><br>
-            Balance Due: <b class="num">${money(sale.balanceAmount)}</b><br>
-            Payment Status: <b>${escapeHtml(sale.paymentStatus || 'UNPAID')}</b>
-            ${sale.notes ? `<br>Notes: ${escapeHtml(sale.notes)}` : ''}
-          </div>
           <div class="totals">
             <div><span>Subtotal</span><b class="num">${money(sale.subtotal)}</b></div>
-            <div><span>Discount</span><b class="num">${money(sale.discountAmount)}</b></div>
-            <div><span>Taxable Value</span><b class="num">${money(sale.taxableAmount)}</b></div>
-            ${taxLinesHtml}
-            <div><span>Round Off</span><b class="num">${money(sale.roundOffAmount)}</b></div>
+            <div><span>Packing &amp; Forwarding</span><b class="num">${money(sale.packingForwardingAmount)}</b></div>
             <div class="grand"><span>Grand Total</span><b class="num">${money(sale.grandTotal)}</b></div>
           </div>
         </div>
         <div class="terms">
           <b>Terms &amp; Conditions</b><br>
           ${termsLines.map(line => `${escapeHtml(line)}<br>`).join('')}
-          <div class="declaration">
-            <span><i>Declaration:</i> We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</span>
-            <span><b>E. &amp; O.E.</b></span>
-          </div>
           ${footerNote}
-        </div>
-        <div class="sign">
-          <span>Customer Signature</span>
-          <span>For ${escapeHtml(seller?.legalName || seller?.businessName || 'Seller')} (Authorized Signatory)</span>
         </div>
       </section>`).join('')}
       <script>window.onload=()=>window.print();</script></body></html>`;
   }
 
+  readonly printFormatSale = signal<SaleResponse | null>(null);
+
   printInvoice(sale: SaleResponse): void {
+    this.printFormatSale.set(sale);
+  }
+
+  confirmPrintFormat(format: 'STANDARD' | 'THERMAL'): void {
+    const sale = this.printFormatSale();
+    if (!sale) return;
+    this.printFormatSale.set(null);
+
+    if (format === 'THERMAL') {
+      this.service.assignThermalBillNumber(sale.uuid).subscribe({
+        next: (res: any) => {
+          const updatedSale: SaleResponse = res?.data ?? res ?? sale;
+          this.executeThermalPrint(updatedSale);
+        },
+        error: () => this.toast.error('Could not allocate the estimate number. Please retry printing.')
+      });
+      return;
+    }
+
     const doc = this.buildInvoicePrintHtml(sale).replace(/<script>window\.onload=\(\)=>window\.print\(\);<\/script>/i, '');
     void this.printManager.print({
       documentType: 'SALES_INVOICE',
@@ -1468,6 +1459,131 @@ export class SalesPageComponent implements OnInit {
         `Grand Total: ${this.money(sale.grandTotal)}`
       ]
     });
+  }
+
+  private executeThermalPrint(sale: SaleResponse): void {
+    const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const plainMoney = (v: number | null | undefined) => Number(v ?? 0).toFixed(2);
+    const billNo = sale.thermalBillNumber || sale.invoiceNumber;
+    const pf = Number(sale.packingForwardingAmount ?? 0);
+    const items = sale.products ?? [];
+    let itemsSubtotal = 0;
+    const itemsHtml = items.map((item, index) => {
+      const qty = Math.max(0.001, Number(item.quantity ?? 1));
+      const mrp = Number(item.unitPrice ?? 0);
+      const gross = qty * mrp;
+      const discountAmount = Number(item.discountAmount ?? 0);
+      const netRate = Math.max(0, (gross - discountAmount) / qty);
+      const lineAmt = Number((qty * netRate).toFixed(2));
+      itemsSubtotal += lineAmt;
+      return `
+      <tr>
+        <td class="t-col-sl">${index + 1}</td>
+        <td class="t-col-part">${esc(item.partNo || item.productCode || '')}</td>
+        <td class="t-col-name">${esc(item.productName)}</td>
+        <td class="t-col-qty">${esc(item.quantity)}</td>
+        <td class="t-col-num">${plainMoney(mrp)}</td>
+        <td class="t-col-num">${plainMoney(netRate)}</td>
+        <td class="t-col-amt"><b>${plainMoney(lineAmt)}</b></td>
+      </tr>`;
+    }).join('');
+    itemsSubtotal = Number(itemsSubtotal.toFixed(2));
+    const finalGrandTotal = Number((itemsSubtotal + pf).toFixed(2));
+    const html = `<!doctype html><html data-thermal-80mm="true"><head><meta charset="utf-8"><style>
+      @page { size: 80mm auto; margin: 2mm 2mm; }
+      @media print {
+        html, body { width: 76mm; max-width: 76mm; margin: 0; padding: 0; }
+      }
+      * { box-sizing: border-box; }
+      body { font-family: 'Courier New', Courier, monospace; width: 100%; max-width: 76mm; margin: 0 auto; padding: 2px 4px; font-size: 12px; line-height: 1.35; color: #000; font-variant-numeric: tabular-nums; }
+      .t-center { text-align: center; }
+      .t-dot-hr { border-top: 1px dotted #000; margin: 5px 0; }
+      .t-row { display: flex; justify-content: space-between; gap: 6px; padding: 1px 0; font-size: 12px; }
+      .t-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+      .t-table thead { display: table-header-group; }
+      .t-table tr { break-inside: avoid; page-break-inside: avoid; }
+      .t-table th { text-align: left; padding: 4px 3px; border-top: 1px dotted #000; border-bottom: 1px dotted #000; font-weight: bold; font-size: 12px; }
+      .t-table td { padding: 4px 3px; vertical-align: top; font-size: 12px; }
+      .t-col-sl { width: 7%; text-align: left !important; padding-right: 5px !important; white-space: nowrap; }
+      .t-col-part { width: 14%; padding-left: 3px !important; padding-right: 5px !important; word-break: break-word; overflow-wrap: anywhere; text-align: left !important; }
+      .t-col-name { width: 22%; padding-left: 3px !important; padding-right: 5px !important; word-break: break-word; overflow-wrap: anywhere; text-align: left !important; }
+      .t-col-qty { width: 8%; padding-left: 3px !important; padding-right: 5px !important; text-align: center !important; }
+      .t-col-num { width: 16%; padding-left: 4px !important; padding-right: 4px !important; text-align: right !important; white-space: nowrap; }
+      .t-col-amt { width: 17%; padding-left: 4px !important; text-align: right !important; white-space: nowrap; }
+      .t-topline { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+      .t-name { border-bottom: 1px dotted #000; padding: 4px 0; margin-bottom: 4px; font-size: 12px; }
+      .t-totals { break-inside: avoid; page-break-inside: avoid; }
+    </style></head><body>
+      <div class="t-topline"><span>Bill No: <b>${esc(billNo)}</b></span><span>Bill Date: ${esc(sale.saleDate)}</span></div>
+      <div class="t-center" style="margin-top:4px;"><b>${esc(sale.sellerProfile?.businessName || 'Autoparts ERP')}</b><br><b>ESTIMATE</b></div>
+      <div class="t-name">Name: ${esc(sale.customerName || '')}</div>
+      <table class="t-table">
+        <thead>
+          <tr>
+            <th class="t-col-sl">Sl.</th>
+            <th class="t-col-part">Part No.</th>
+            <th class="t-col-name">Part Name</th>
+            <th class="t-col-qty">Qty</th>
+            <th class="t-col-num">MRP</th>
+            <th class="t-col-num">Rate</th>
+            <th class="t-col-amt">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemsHtml}
+        </tbody>
+      </table>
+      <div class="t-totals">
+        <div class="t-dot-hr"></div>
+        <div class="t-row"><span>Subtotal</span><span>${plainMoney(itemsSubtotal)}</span></div>
+        <div class="t-row"><span>Packing &amp; Forwarding</span><span>${plainMoney(pf)}</span></div>
+        <div class="t-row"><b>Grand Total</b><b>${plainMoney(finalGrandTotal)}</b></div>
+        <div class="t-dot-hr"></div>
+        <div>Rupees ${esc(this.amountInWordsThermal(finalGrandTotal))} only</div>
+      </div>
+    </body></html>`;
+    void this.printManager.print({
+      documentType: 'SALES_INVOICE',
+      documentId: sale.uuid,
+      documentNumber: billNo,
+      documentTitle: `Estimate ${billNo}`,
+      htmlContent: html,
+      receiptLines: [
+        sale.sellerProfile?.businessName || 'Autoparts ERP',
+        `Bill No: ${billNo}`,
+        `Date: ${sale.saleDate}`,
+        `Grand Total: ${this.money(finalGrandTotal)}`
+      ]
+    });
+  }
+
+  private amountInWordsThermal(value: number | null | undefined): string {
+    const raw = Math.max(0, Number(value ?? 0));
+    const rupees = Math.floor(raw + 1e-6);
+    const paise = Math.round((raw - rupees) * 100);
+    if (rupees === 0 && paise === 0) return 'Zero';
+    const small = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+      'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const underThousand = (n: number): string => {
+      const parts: string[] = [];
+      if (n >= 100) { parts.push(`${small[Math.floor(n / 100)]} Hundred`); n %= 100; }
+      if (n >= 20) { parts.push(tens[Math.floor(n / 10)]); n %= 10; }
+      if (n > 0) parts.push(small[n]);
+      return parts.join(' ');
+    };
+    const convertInt = (num: number): string => {
+      if (num === 0) return 'Zero';
+      const parts: string[] = [];
+      let n = num;
+      for (const [unit, divisor] of [['Crore', 10000000], ['Lakh', 100000], ['Thousand', 1000]] as [string, number][]) {
+        if (n >= divisor) { parts.push(`${underThousand(Math.floor(n / divisor))} ${unit}`); n %= divisor; }
+      }
+      if (n) parts.push(underThousand(n));
+      return parts.join(' ');
+    };
+    const rupeeText = convertInt(rupees);
+    return paise > 0 ? `${rupeeText} and ${convertInt(paise)} Paise` : rupeeText;
   }
 
   openPayment(sale: SaleResponse): void {

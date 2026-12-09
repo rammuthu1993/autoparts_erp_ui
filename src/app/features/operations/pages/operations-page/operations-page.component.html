@@ -266,14 +266,20 @@
 
   @if (!loading() && type() === 'cash-register' && cashTab() === 'movements') {
     <section class="closing-action">
-      <div><strong>Manual fund movement</strong><p>Record Petty Cash or Account IN / OUT for the active fund session.</p></div>
+      <div><strong>External cash movement</strong><p>Record money brought into the active cash session from outside the business, or money withdrawn from the session for an external purpose. This is not a transfer between Petty Cash and Account.</p></div>
       <form [formGroup]="manualMovementForm" (ngSubmit)="createManualMovement()" class="closing-form" appFormValidation>
-        <select formControlName="fundType"><option value="PETTY_CASH">Petty Cash</option><option value="ACCOUNT">Account</option></select>
-        <select formControlName="movementType"><option value="IN">IN</option><option value="OUT">OUT</option></select>
+        <select formControlName="fundType" aria-label="Destination or source fund" (change)="onExternalMovementFundChange()">
+          <option value="PETTY_CASH">Petty Cash</option>
+          <option value="ACCOUNT">Account</option>
+        </select>
+        <select formControlName="movementType" aria-label="External movement direction">
+          <option value="IN">External money IN</option>
+          <option value="OUT">External money OUT</option>
+        </select>
         <input type="number" min="0.01" step="0.01" formControlName="amount" placeholder="Amount (₹)">
-        <input formControlName="referenceNumber" maxlength="100" placeholder="Reference #">
-        <input formControlName="description" maxlength="300" placeholder="Reason / explanation *">
-        <button class="primary" type="submit" [disabled]="saving() || manualMovementForm.invalid">Add movement</button>
+        <input formControlName="referenceNumber" maxlength="100" placeholder="Reference / voucher #">
+        <input formControlName="description" maxlength="300" placeholder="Category and reason (required)">
+        <button class="primary" type="submit" [disabled]="saving() || manualMovementForm.invalid">Record external movement</button>
       </form>
     </section>
     <div class="table-card"><div class="table-scroll"><table>

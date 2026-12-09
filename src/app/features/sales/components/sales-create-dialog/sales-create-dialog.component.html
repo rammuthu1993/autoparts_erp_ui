@@ -70,8 +70,8 @@
               <!-- <th class="col-product-code">Product code</th> -->
               <th class="col-part-number">Part number</th>
               <th class="col-qty">Qty *</th>
-              <th class="col-price">Unit price (₹) *</th>
-              <th class="col-discount">Discount (₹)</th>
+              <th class="col-price">MRP (₹) *</th>
+              <th class="col-discount">Discount (%)</th>
               <th class="col-gst">GST</th>
               <th class="col-total">Line total (₹)</th>
               <th class="col-action">Action</th>
@@ -131,7 +131,7 @@
                 @if(vm.fieldError(line.get('unitPrice')); as error) { <small class="field-error">{{ error }}</small> }
               </td>
               <td class="col-discount">
-                <input type="number" min="0" step="0.01" formControlName="discountAmount" (input)="vm.validateDiscount(i)">
+                <input type="number" min="0" step="0.01" formControlName="discountPercentage" (input)="vm.validateDiscount(i)">
                 @if(vm.fieldError(line.get('discountAmount')); as error) { <small class="field-error">{{ error }}</small> }
               </td>
               <td class="col-gst">
@@ -184,6 +184,14 @@
             Refresh product data or configure the product tax mapping before saving.
           </div>
         }
+        <div class="packing-forwarding-entry">
+          <label class="form-field">
+            <span>Packing &amp; Forwarding (₹) <small>Optional</small></span>
+            <input type="number" min="0" step="0.01" formControlName="packingForwardingAmount"
+              placeholder="0.00" aria-label="Packing and forwarding amount">
+            <small class="field-hint">Enter any packing, forwarding or delivery charge. This amount is included in the grand total.</small>
+          </label>
+        </div>
         <div class="preview-grid">
           <div><span>Subtotal</span><strong>{{ vm.money(vm.taxPreview().subtotal) }}</strong></div>
           <div><span>Discount</span><strong>{{ vm.money(vm.taxPreview().discount) }}</strong></div>
@@ -195,7 +203,6 @@
             <div><span>IGST</span><strong>{{ vm.money(vm.taxPreview().igstAmount) }}</strong></div>
           }
         </div>
-        <div class="preview-row"><span>Round off</span><strong>{{ vm.money(vm.taxPreview().roundOffAmount) }}</strong></div>
         <div class="preview-grand-total"><span>Grand total (including GST)</span><strong>{{ vm.money(vm.taxPreview().grandTotal) }}</strong></div>
       </section>
       <p class="tax-note">GST percentages are loaded with the product list. The backend recalculates and validates the same line-wise rounded tax amounts when the invoice is saved. Stock is deducted only when you complete the invoice.</p>

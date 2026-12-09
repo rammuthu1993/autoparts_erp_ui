@@ -728,7 +728,7 @@ tbody tr:hover {
 
 .preview-grand-total strong {
   color: var(--erp-text-primary);
-  font-size: 19px;
+  font-size: 26px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1080,3 +1080,48 @@ tbody tr:hover {
     margin-left: 0;
   }
 }
+
+
+/* Dedicated print-format selector: centered above the sales page without inheriting
+   table/modal styles from other dialogs. */
+.print-format-card {
+  width: min(440px, calc(100vw - 32px));
+  max-height: 90vh;
+  overflow: auto;
+  border: 1px solid var(--erp-border, #d8dee8);
+  border-radius: 12px;
+  background: #fff;
+  color: #172033;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, .28);
+  padding: 20px;
+}
+.print-format-card .modal-header {
+  align-items: center;
+  margin: 0 0 12px;
+}
+.print-format-card .modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.print-format-card .print-format-actions {
+  display: grid;
+  gap: 10px;
+}
+.print-format-card .print-format-choice {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #172033;
+  font-weight: 600;
+  cursor: pointer;
+}
+.print-format-card .print-format-choice:hover {
+  border-color: #64748b;
+  background: #eef2f7;
+}
+
+/* Make the invoice grand total clearly legible while billing. */
+.preview-grand-total { padding-top: 16px; margin-top: 16px; }
