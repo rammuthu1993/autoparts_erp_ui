@@ -230,11 +230,11 @@
       </div>
       <div class="print-format-actions">
         <p style="margin:0; color:#475569;">Choose a print layout for <b>{{ printSale.invoiceNumber }}</b>:</p>
-        <button type="button" class="print-format-choice" (click)="confirmPrintFormat('STANDARD')">
-          1. Standard Invoice Format
+        <button type="button" class="print-format-choice primary-button" autofocus (click)="confirmPrintFormat('THERMAL')">
+          1. Estimate / Paper Bill Format (Default)
         </button>
-        <button type="button" class="print-format-choice" (click)="confirmPrintFormat('THERMAL')">
-          2. Estimate / Paper Bill Format
+        <button type="button" class="print-format-choice" (click)="confirmPrintFormat('STANDARD')">
+          2. Standard Invoice Format
         </button>
       </div>
     </div>
