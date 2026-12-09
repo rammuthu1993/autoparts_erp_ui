@@ -1424,44 +1424,31 @@ export class SalesPageComponent implements OnInit {
   readonly printFormatSale = signal<SaleResponse | null>(null);
 
   printInvoice(sale: SaleResponse): void {
-    this.printFormatSale.set(sale);
+    if (sale.thermalBillNumber) {
+      this.executeThermalPrint(sale);
+      return;
+    }
+    this.service.assignThermalBillNumber(sale.uuid).subscribe({
+      next: (res: any) => {
+        const updatedSale: SaleResponse = res?.data ?? res ?? sale;
+        this.executeThermalPrint(updatedSale);
+      },
+      error: () => this.executeThermalPrint(sale)
+    });
   }
 
   confirmPrintFormat(format: 'STANDARD' | 'THERMAL'): void {
     const sale = this.printFormatSale();
     if (!sale) return;
     this.printFormatSale.set(null);
-
     if (format === 'THERMAL') {
-      this.service.assignThermalBillNumber(sale.uuid).subscribe({
-        next: (res: any) => {
-          const updatedSale: SaleResponse = res?.data ?? res ?? sale;
-          this.executeThermalPrint(updatedSale);
-        },
-        error: () => this.toast.error('Could not allocate the estimate number. Please retry printing.')
-      });
-      return;
+      this.printInvoice(sale);
+    } else {
+      this.executeThermalPrint(sale, 'STANDARD');
     }
-
-    const doc = this.buildInvoicePrintHtml(sale).replace(/<script>window\.onload=\(\)=>window\.print\(\);<\/script>/i, '');
-    void this.printManager.print({
-      documentType: 'SALES_INVOICE',
-      documentId: sale.uuid,
-      documentNumber: sale.invoiceNumber,
-      documentTitle: `Tax Invoice ${sale.invoiceNumber}`,
-      htmlContent: doc,
-      receiptLines: [
-        sale.sellerProfile?.businessName || 'Autoparts ERP',
-        `Invoice: ${sale.invoiceNumber}`,
-        `Date: ${sale.saleDate}`,
-        `Customer: ${sale.customerName || 'Walk-in customer'}`,
-        ...(sale.products ?? []).map(item => `${item.productName} x${item.quantity} = ${this.money(item.lineTotal)}`),
-        `Grand Total: ${this.money(sale.grandTotal)}`
-      ]
-    });
   }
 
-  private executeThermalPrint(sale: SaleResponse): void {
+  private executeThermalPrint(sale: SaleResponse, initialFormat: 'THERMAL' | 'STANDARD' = 'THERMAL'): void {
     const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const plainMoney = (v: number | null | undefined) => Number(v ?? 0).toFixed(2);
     const billNo = sale.thermalBillNumber || sale.invoiceNumber;
@@ -1542,18 +1529,47 @@ export class SalesPageComponent implements OnInit {
         <div>Rupees ${esc(this.amountInWordsThermal(finalGrandTotal))} only</div>
       </div>
     </body></html>`;
+    const standardDoc = this.buildInvoicePrintHtml(sale).replace(/<script>window\.onload=\(\)=>window\.print\(\);<\/script>/i, '');
+    const thermalReceiptLines = [
+      sale.sellerProfile?.businessName || 'Autoparts ERP',
+      `Bill No: ${billNo}`,
+      `Date: ${sale.saleDate}`,
+      `Grand Total: ${this.money(finalGrandTotal)}`
+    ];
+    const standardReceiptLines = [
+      sale.sellerProfile?.businessName || 'Autoparts ERP',
+      `Invoice: ${sale.invoiceNumber}`,
+      `Date: ${sale.saleDate}`,
+      `Customer: ${sale.customerName || 'Walk-in customer'}`,
+      ...(sale.products ?? []).map(item => `${item.productName} x${item.quantity} = ${this.money(item.lineTotal)}`),
+      `Grand Total: ${this.money(sale.grandTotal)}`
+    ];
     void this.printManager.print({
       documentType: 'SALES_INVOICE',
       documentId: sale.uuid,
-      documentNumber: billNo,
-      documentTitle: `Estimate ${billNo}`,
-      htmlContent: html,
-      receiptLines: [
-        sale.sellerProfile?.businessName || 'Autoparts ERP',
-        `Bill No: ${billNo}`,
-        `Date: ${sale.saleDate}`,
-        `Grand Total: ${this.money(finalGrandTotal)}`
-      ]
+      documentNumber: initialFormat === 'STANDARD' ? sale.invoiceNumber : billNo,
+      documentTitle: initialFormat === 'STANDARD' ? `Tax Invoice ${sale.invoiceNumber}` : `Estimate ${billNo}`,
+      htmlContent: initialFormat === 'STANDARD' ? standardDoc : html,
+      selectedFormatId: initialFormat,
+      formatOptions: [
+        {
+          id: 'THERMAL',
+          label: 'Estimate / Paper Bill Format (Default)',
+          htmlContent: html,
+          documentNumber: billNo,
+          documentTitle: `Estimate ${billNo}`,
+          receiptLines: thermalReceiptLines
+        },
+        {
+          id: 'STANDARD',
+          label: 'Standard Invoice Format',
+          htmlContent: standardDoc,
+          documentNumber: sale.invoiceNumber,
+          documentTitle: `Tax Invoice ${sale.invoiceNumber}`,
+          receiptLines: standardReceiptLines
+        }
+      ],
+      receiptLines: initialFormat === 'STANDARD' ? standardReceiptLines : thermalReceiptLines
     });
   }
 

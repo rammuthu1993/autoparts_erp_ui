@@ -239,12 +239,23 @@ export interface DesktopPrintBridge {
   }) => Promise<{ success: boolean; failureReason?: string | null }>;
 }
 
+export interface PrintFormatOption {
+  id: string;
+  label: string;
+  htmlContent: string;
+  documentNumber?: string | null;
+  documentTitle?: string;
+  receiptLines?: string[];
+}
+
 export interface PrintDocumentRequest {
   documentType: ErpDocumentType | string;
   documentId?: string | null;
   documentNumber?: string | null;
   documentTitle: string;
   htmlContent?: string;
+  selectedFormatId?: string;
+  formatOptions?: PrintFormatOption[];
   /** Optional structured data for thermal/label/dot-matrix formatters */
   receiptLines?: string[];
   labelData?: {

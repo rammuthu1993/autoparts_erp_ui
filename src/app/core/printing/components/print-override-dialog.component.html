@@ -5,9 +5,9 @@
         <div>
           <h3 id="print-dialog-title">Print {{ documentTypeLabel() }}</h3>
           <p class="print-dialog-subtitle">
-            {{ state.request.documentTitle }}
-            @if (state.request.documentNumber) {
-              <span>· {{ state.request.documentNumber }}</span>
+            {{ effectiveRequest()?.documentTitle ?? state.request.documentTitle }}
+            @if (effectiveRequest()?.documentNumber ?? state.request.documentNumber) {
+              <span>· {{ effectiveRequest()?.documentNumber ?? state.request.documentNumber }}</span>
             }
           </p>
         </div>
@@ -23,6 +23,21 @@
 
       <div class="print-dialog-body" [class.with-preview]="showPreview()">
         <div class="print-controls-panel">
+          @if (state.request.formatOptions?.length) {
+            <div class="field-group">
+              <label for="print-override-format">Bill Format</label>
+              <select
+                id="print-override-format"
+                [ngModel]="selectedFormatId()"
+                (ngModelChange)="selectedFormatId.set($event)"
+              >
+                @for (fmt of state.request.formatOptions; track fmt.id) {
+                  <option [ngValue]="fmt.id">{{ fmt.label }}</option>
+                }
+              </select>
+            </div>
+          }
+
           <div class="field-group">
             <label for="print-override-printer">Printer</label>
             <select

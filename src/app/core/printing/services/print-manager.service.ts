@@ -153,10 +153,24 @@ export class PrintManagerService {
     printerId: number | null,
     profileId: number,
     copies: number,
-    orientation: 'PORTRAIT' | 'LANDSCAPE'
+    orientation: 'PORTRAIT' | 'LANDSCAPE',
+    formatId?: string | null
   ): Promise<void> {
     const state = this.dialogState();
     if (!state) return;
+
+    const chosenFormat = formatId && state.request.formatOptions?.length
+      ? state.request.formatOptions.find(opt => opt.id === formatId)
+      : state.request.formatOptions?.find(opt => opt.id === state.request.selectedFormatId);
+    const effectiveRequest: PrintDocumentRequest = chosenFormat
+      ? {
+          ...state.request,
+          htmlContent: chosenFormat.htmlContent,
+          documentNumber: chosenFormat.documentNumber ?? state.request.documentNumber,
+          documentTitle: chosenFormat.documentTitle ?? state.request.documentTitle,
+          receiptLines: chosenFormat.receiptLines ?? state.request.receiptLines
+        }
+      : state.request;
 
     const printer = printerId ? (state.printers.find(p => p.id === printerId) ?? null) : null;
     const profile = state.profiles.find(p => p.id === profileId) ?? state.profiles[0] ?? FALLBACK_PROFILE;
@@ -173,7 +187,7 @@ export class PrintManagerService {
     this.printingInProgress.set(true);
     try {
       const result = await this.executePrint(
-        state.request,
+        effectiveRequest,
         printer,
         { ...profile, orientation, copies },
         state.templates,

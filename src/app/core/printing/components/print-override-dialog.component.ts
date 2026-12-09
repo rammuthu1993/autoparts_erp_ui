@@ -19,6 +19,7 @@ export class PrintOverrideDialogComponent {
 
   readonly selectedPrinterId = signal<number | null>(null);
   readonly selectedProfileId = signal<number>(0);
+  readonly selectedFormatId = signal<string | null>(null);
   readonly copies = signal<number>(1);
   readonly orientation = signal<PrintOrientation>('PORTRAIT');
   readonly showPreview = signal<boolean>(true);
@@ -29,12 +30,30 @@ export class PrintOverrideDialogComponent {
       if (state) {
         this.selectedPrinterId.set(state.selectedPrinterId);
         this.selectedProfileId.set(state.selectedProfileId);
+        this.selectedFormatId.set(state.request.selectedFormatId ?? state.request.formatOptions?.[0]?.id ?? null);
         this.copies.set(state.copies);
         this.orientation.set(state.orientation);
         this.showPreview.set(true);
       }
     });
   }
+
+  readonly effectiveRequest = computed(() => {
+    const state = this.printManager.dialogState();
+    if (!state) return null;
+    const formatId = this.selectedFormatId();
+    const chosen = formatId && state.request.formatOptions?.length
+      ? state.request.formatOptions.find(opt => opt.id === formatId)
+      : null;
+    if (!chosen) return state.request;
+    return {
+      ...state.request,
+      htmlContent: chosen.htmlContent,
+      documentNumber: chosen.documentNumber ?? state.request.documentNumber,
+      documentTitle: chosen.documentTitle ?? state.request.documentTitle,
+      receiptLines: chosen.receiptLines ?? state.request.receiptLines
+    };
+  });
 
   readonly documentTypeLabel = computed(() => {
     const state = this.printManager.dialogState();
@@ -64,20 +83,22 @@ export class PrintOverrideDialogComponent {
   });
 
   readonly previewHtml = computed<SafeHtml>(() => {
+    const req = this.effectiveRequest();
     const state = this.printManager.dialogState();
     const profile = this.selectedProfile();
-    if (!state || !profile || !this.showPreview()) {
+    if (!req || !state || !profile || !this.showPreview()) {
       return this.sanitizer.bypassSecurityTrustHtml('');
     }
-    const html = this.printManager.buildPreviewHtml(state.request, profile, state.templates);
+    const html = this.printManager.buildPreviewHtml(req, profile, state.templates);
     return this.sanitizer.bypassSecurityTrustHtml(html);
   });
 
   readonly previewSrcDoc = computed<string>(() => {
+    const req = this.effectiveRequest();
     const state = this.printManager.dialogState();
     const profile = this.selectedProfile();
-    if (!state || !profile || !this.showPreview()) return '';
-    return this.printManager.buildPreviewHtml(state.request, profile, state.templates);
+    if (!req || !state || !profile || !this.showPreview()) return '';
+    return this.printManager.buildPreviewHtml(req, profile, state.templates);
   });
 
   onProfileChange(profileId: number): void {
@@ -95,7 +116,8 @@ export class PrintOverrideDialogComponent {
       this.selectedPrinterId(),
       this.selectedProfileId(),
       Math.max(1, Math.min(20, Number(this.copies()) || 1)),
-      this.orientation()
+      this.orientation(),
+      this.selectedFormatId()
     );
   }
 }

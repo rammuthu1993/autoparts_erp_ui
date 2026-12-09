@@ -39,12 +39,13 @@
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius-md);
   background: var(--erp-surface);
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: visible;
+  max-width: 100%;
 }
 
 .billing-items-table {
   width: 100%;
-  min-width: 1220px;
   border-collapse: collapse;
   font-size: 13px;
 }
