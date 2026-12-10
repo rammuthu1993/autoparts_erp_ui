@@ -161,6 +161,21 @@ export class ProductCreatePageComponent implements OnInit {
     return this.rowErrors().get(row) ?? '';
   }
 
+  onProductNameInput(row: FormGroup, event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (!input) return;
+    const upper = input.value.toUpperCase();
+    if (input.value !== upper) {
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      input.value = upper;
+      row.get('name')?.setValue(upper);
+      if (start !== null && end !== null) {
+        input.setSelectionRange(start, end);
+      }
+    }
+  }
+
   isRowStarted(row: FormGroup): boolean {
     const value = row.getRawValue();
     // taxRateUuid may be preselected as a default for every blank row.
@@ -255,10 +270,17 @@ export class ProductCreatePageComponent implements OnInit {
 
     this.saving.set(true);
     from(enteredRows).pipe(
-      concatMap(row => this.masters.create('products', row.getRawValue()).pipe(
-        map((): SaveResult => ({ ok: true })),
-        catchError(error => of({ ok: false, error: error?.error?.message || 'Product could not be saved.' }))
-      )),
+      concatMap(row => {
+        const raw = row.getRawValue();
+        const payload = {
+          ...raw,
+          name: String(raw.name ?? '').trim().toUpperCase()
+        };
+        return this.masters.create('products', payload).pipe(
+          map((): SaveResult => ({ ok: true })),
+          catchError(error => of({ ok: false, error: error?.error?.message || 'Product could not be saved.' }))
+        );
+      }),
       toArray(),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({

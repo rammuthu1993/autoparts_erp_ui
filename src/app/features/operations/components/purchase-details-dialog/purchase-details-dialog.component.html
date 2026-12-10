@@ -13,6 +13,7 @@
           <div>
             <span>
               {{ line.productCode }} · {{ line.productName }} × {{ line.quantity }} (GST {{ line.taxPercent }}%)
+              <small> · Purchase Price: {{ vm.money(line.purchasePrice) }} · MRP: {{ vm.money(vm.purchaseLineMrp(line)) }} · Purchase %: {{ (line.purchasePercentage ?? 0) | number:'1.2-2' }}% · Sales %: {{ (line.salesPercentage ?? 0) | number:'1.2-2' }}%</small>
               @if (purchase.status === 'RECEIVED') {
                 <small> · Returned: {{ line.returnedQuantity ?? 0 }} · Remaining: {{ line.remainingQuantity ?? line.quantity }}</small>
               }

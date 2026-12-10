@@ -70,6 +70,7 @@
               </td>
               <td class="name-col">
                 <input formControlName="name" placeholder="Product name"
+                  (input)="onProductNameInput(row, $event)"
                   [class.invalid]="row.get('name')?.touched && row.get('name')?.invalid"
                   [attr.aria-invalid]="row.get('name')?.touched && row.get('name')?.invalid ? 'true' : null">
                 @if (fieldError(row, 'name', 'Product name', 'Use letters, numbers, spaces, or . , * # @ & ( )'); as err) {

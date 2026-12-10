@@ -235,6 +235,11 @@
         <option value="PETTY_CASH">Petty Cash</option>
         <option value="ACCOUNT">Account</option>
       </select>
+      <input type="date" aria-label="Session from date" [value]="sessionHistoryFromDate()" (change)="sessionHistoryFromDate.set($any($event.target).value); sessionHistoryPage.set(0); loadSessionHistory()" />
+      <input type="date" aria-label="Session to date" [value]="sessionHistoryToDate()" (change)="sessionHistoryToDate.set($any($event.target).value); sessionHistoryPage.set(0); loadSessionHistory()" />
+      @if (sessionHistoryFromDate() || sessionHistoryToDate()) {
+        <button type="button" class="secondary" (click)="sessionHistoryFromDate.set(''); sessionHistoryToDate.set(''); sessionHistoryPage.set(0); loadSessionHistory()">Clear dates</button>
+      }
     </div>
     <div class="table-card"><div class="table-scroll"><table>
       <thead><tr><th>Register</th><th>Fund</th><th>Opened</th><th>Closed</th><th class="right">Opening</th><th class="right">Expected</th><th class="right">Actual</th><th class="right">Difference</th><th>Status</th><th>Actions</th></tr></thead>
@@ -282,6 +287,13 @@
         <button class="primary" type="submit" [disabled]="saving() || manualMovementForm.invalid">Record external movement</button>
       </form>
     </section>
+    <div class="toolbar">
+      <input type="date" aria-label="Movement from date" [value]="movementFromDate()" (change)="movementFromDate.set($any($event.target).value); loadSessionMovements(activeMovementSessionUuid())" />
+      <input type="date" aria-label="Movement to date" [value]="movementToDate()" (change)="movementToDate.set($any($event.target).value); loadSessionMovements(activeMovementSessionUuid())" />
+      @if (movementFromDate() || movementToDate()) {
+        <button type="button" class="secondary" (click)="movementFromDate.set(''); movementToDate.set(''); loadSessionMovements(activeMovementSessionUuid())">Clear dates</button>
+      }
+    </div>
     <div class="table-card"><div class="table-scroll"><table>
       <thead><tr><th>Date/Time</th><th>Fund</th><th>Type</th><th>Source</th><th>Reference</th><th class="right">Amount</th><th>Description</th></tr></thead>
       <tbody>

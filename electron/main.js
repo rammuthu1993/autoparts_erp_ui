@@ -1,9 +1,10 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } = require('electron');
 const dns = require('dns').promises;
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { fileURLToPath } = require('url');
+const { createBackendLifecycle } = require('./backend-lifecycle');
 
 const isDev = !app.isPackaged;
 const appIcon = path.join(__dirname, 'assets', 'autoparts-erp.ico');
@@ -16,6 +17,41 @@ const HOST_PATTERN = /^[a-zA-Z0-9.-]{1,253}$/;
 const DEFAULT_PRINTER_PORTS = new Set([9100, 9101, 9102]);
 
 let mainWindow = null;
+let quitPromise = null;
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.exit(0);
+}
+
+const lifecycle = createBackendLifecycle({
+  isPackaged: app.isPackaged,
+  manageServicesInDev: process.env.AUTOPARTS_MANAGE_SERVICES === 'true',
+  appBaseDir: app.isPackaged ? path.dirname(app.getPath('exe')) : path.resolve(__dirname, '..'),
+  log: writeDiagnosticLog
+});
+
+function runShutdownAndQuit(reason, exitCode = 0) {
+  if (quitPromise) {
+    return quitPromise;
+  }
+  quitPromise = (async () => {
+    try {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+        mainWindow.hide();
+      }
+      await lifecycle.shutdown(reason);
+    } catch (err) {
+      writeDiagnosticLog('ERROR', 'lifecycle', `Shutdown error (${reason}): ${err?.message || err}`);
+    } finally {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.destroy();
+      }
+      app.exit(exitCode);
+    }
+  })();
+  return quitPromise;
+}
 
 function getLogFilePath() {
   const programDataRoot = process.env.ProgramData || 'C:\\ProgramData';
@@ -78,7 +114,7 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('com.autoparts.erp');
 }
 
-function createWindow() {
+function createWindow(options = {}) {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -97,6 +133,13 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
+  });
+
+  mainWindow.on('close', (event) => {
+    if (!lifecycle.isShutdownComplete()) {
+      event.preventDefault();
+      void runShutdownAndQuit('window-close');
+    }
   });
 
   mainWindow.on('closed', () => {
@@ -163,12 +206,18 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  if (isDev) {
-    mainWindow.loadURL(DEV_SERVER_URL);
-    mainWindow.webContents.openDevTools();
-  } else {
-    mainWindow.loadURL(PROD_SERVER_URL);
+  if (options.autoLoad !== false) {
+    if (isDev) {
+      mainWindow.loadURL(DEV_SERVER_URL);
+      mainWindow.webContents.openDevTools();
+    } else {
+      mainWindow.loadURL(PROD_SERVER_URL);
+    }
   }
+}
+
+function createWindowWithOptions(options = {}) {
+  return createWindow(options);
 }
 
 function isAllowedAppUrl(targetUrl) {
@@ -394,9 +443,70 @@ function registerPrintingIpc() {
   });
 }
 
-app.whenReady().then(() => {
+app.on('second-instance', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+    if (!mainWindow.isVisible()) {
+      mainWindow.show();
+    }
+    mainWindow.focus();
+  }
+});
+
+app.on('before-quit', (event) => {
+  if (!lifecycle.isShutdownComplete()) {
+    event.preventDefault();
+    void runShutdownAndQuit('before-quit');
+  }
+});
+
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => {
+    void runShutdownAndQuit(`signal-${signal}`);
+  });
+}
+
+process.on('uncaughtException', (err) => {
+  writeDiagnosticLog('ERROR', 'uncaughtException', err?.stack || err?.message || String(err));
+  void runShutdownAndQuit('uncaughtException', 1);
+});
+
+app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) {
+    return;
+  }
+
   registerPrintingIpc();
-  createWindow();
+  createWindowWithOptions({ autoLoad: false });
+
+  powerMonitor.on('shutdown', (event) => {
+    if (!lifecycle.isShutdownComplete()) {
+      event.preventDefault();
+      void runShutdownAndQuit('windows-shutdown');
+    }
+  });
+
+  try {
+    await lifecycle.ensureStarted();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (isDev) {
+        mainWindow.loadURL(DEV_SERVER_URL);
+        mainWindow.webContents.openDevTools();
+      } else {
+        mainWindow.loadURL(PROD_SERVER_URL);
+      }
+    }
+  } catch (err) {
+    const detail = err?.message || String(err);
+    writeDiagnosticLog('ERROR', 'startup', `Backend/frontend startup failed: ${detail}`);
+    await lifecycle.shutdown('startup-failure');
+    showStartupErrorPage(
+      'Autoparts ERP failed to start',
+      `${detail}`
+    );
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -407,6 +517,10 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
-    app.quit();
+    if (lifecycle.isShutdownComplete()) {
+      app.quit();
+    } else {
+      void runShutdownAndQuit('window-all-closed');
+    }
   }
 });

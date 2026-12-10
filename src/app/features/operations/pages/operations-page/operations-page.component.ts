@@ -139,6 +139,8 @@ export class OperationsPageComponent implements OnInit {
   readonly selectedClosingFund = signal<FundType>('PETTY_CASH');
   readonly showTransferModal = signal(false);
   readonly sessionHistoryFundFilter = signal<'' | FundType>('');
+  readonly sessionHistoryFromDate = signal('');
+  readonly sessionHistoryToDate = signal('');
   readonly sessionHistory = signal<Session[]>([]);
   readonly sessionHistoryPage = signal(0);
   readonly sessionHistoryTotalPages = signal(0);
@@ -1138,6 +1140,12 @@ export class OperationsPageComponent implements OnInit {
     if (this.sessionHistoryFundFilter()) {
       params = params.set('fundType', this.sessionHistoryFundFilter());
     }
+    if (this.sessionHistoryFromDate()) {
+      params = params.set('fromDate', this.sessionHistoryFromDate());
+    }
+    if (this.sessionHistoryToDate()) {
+      params = params.set('toDate', this.sessionHistoryToDate());
+    }
     this.http.get<Page<Session>>(`${this.base}/cash-registers/sessions/paged`, { params })
       .pipe(catchError(() => of({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })))
       .subscribe(r => {
@@ -1173,8 +1181,15 @@ export class OperationsPageComponent implements OnInit {
 
   loadSessionMovements(sessionUuid: string): void {
     if (!sessionUuid) return;
+    let params = new HttpParams().set('page', '0').set('size', '50').set('sortBy', 'createdAt').set('sortDir', 'desc');
+    if (this.movementFromDate()) {
+      params = params.set('fromDate', this.movementFromDate());
+    }
+    if (this.movementToDate()) {
+      params = params.set('toDate', this.movementToDate());
+    }
     this.http.get<Page<any>>(`${this.base}/cash-registers/sessions/${sessionUuid}/movements/paged`, {
-      params: new HttpParams().set('page', '0').set('size', '50').set('sortBy', 'createdAt').set('sortDir', 'desc')
+      params
     }).subscribe({
       next: r => this.sessionMovements.set(r.content ?? []),
       error: () => this.toast.error('Cash movements could not be loaded.')
@@ -1594,5 +1609,20 @@ export class OperationsPageComponent implements OnInit {
   onSearch(value: string): void { this.search.set(value); this.page.set(0); if (this.type() === 'purchases') this.loadPurchases(); if (this.type() === 'inventory') this.loadStock(); }
   title(): string { return ({ purchases: 'Purchases', inventory: 'Inventory', 'cash-register': 'Cash Register', 'daily-closing': 'Daily Closing' } as const)[this.type()]; }
   money(value: number | null | undefined): string { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value ?? 0)); }
+  purchaseLineMrp(line: { mrp?: number | null; productId?: number | null; productCode?: string | null; purchasePrice?: number | null; purchasePercentage?: number | null }): number {
+    const directMrp = Number(line?.mrp ?? 0);
+    if (directMrp > 0) return directMrp;
+    const match = this.products().find(p =>
+      (line?.productId != null && p.id === line.productId) ||
+      (line?.productCode && p.productCode === line.productCode)
+    );
+    if (match && Number(match.sellingPrice ?? 0) > 0) return Number(match.sellingPrice);
+    const price = Number(line?.purchasePrice ?? 0);
+    const pct = Number(line?.purchasePercentage ?? 0);
+    if (price > 0 && pct > 0 && pct < 100) {
+      return Number((price / (1 - pct / 100)).toFixed(2));
+    }
+    return 0;
+  }
   private localDate(): string { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 }
