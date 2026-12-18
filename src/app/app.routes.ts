@@ -78,6 +78,9 @@ export const routes: Routes = [
       { path: 'ai-assistant', canActivate: [permissionGuard], data: { permissions: ['AI_ASSISTANT.USE'] },
         loadComponent: () => import('./features/ai-assistant/pages/ai-assistant/ai-assistant.component').then(m => m.AiAssistantComponent) },
 
+      { path: 'ai-assistant/knowledge', canActivate: [permissionGuard], data: { permissions: ['AI_ASSISTANT.USE'] },
+        loadComponent: () => import('./features/ai-assistant/pages/knowledge-base/knowledge-base.component').then(m => m.KnowledgeBaseComponent) },
+
       { path: 'admin/ai-evaluation', canActivate: [permissionGuard], data: { permissions: ['USERS.VIEW', 'AI_ASSISTANT.USE'] },
         loadComponent: () => import('./features/ai-evaluation/pages/ai-evaluation/ai-evaluation.component').then(m => m.AiEvaluationComponent) },
 

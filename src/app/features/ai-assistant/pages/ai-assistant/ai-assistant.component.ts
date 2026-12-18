@@ -3,6 +3,8 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { AiAssistantService } from '../../services/ai-assistant.service';
 import { AiCitation, AiConversation, AiMessage } from '../../models/ai-assistant.model';
 
@@ -17,14 +19,18 @@ interface FailedSubmission {
 @Component({
   selector: 'app-ai-assistant',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RouterLink],
   templateUrl: './ai-assistant.component.html',
   styleUrl: './ai-assistant.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AiAssistantComponent implements OnInit {
   private readonly ai = inject(AiAssistantService);
+  private readonly authState = inject(AuthStateService);
   private readonly destroyRef = inject(DestroyRef);
+  readonly canManageKnowledge = computed(
+    () => this.authState.hasRole('ROLE_ADMIN') || this.authState.hasRole('ROLE_MANAGER')
+  );
   readonly conversationCanvas = viewChild<ElementRef<HTMLElement>>('conversationCanvas');
 
   readonly conversations = signal<AiConversation[]>([]);

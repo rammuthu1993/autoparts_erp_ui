@@ -5,13 +5,14 @@ import { API_BASE_URL } from '../../../core/http/api/api-config';
 import { SKIP_GLOBAL_LOADING } from '../../../core/http/interceptors/loading.interceptor';
 import {
   AiChatRequest, AiChatResponse, AiConversation, AiConversationMessagesResponse,
-  AiPageResponse
+  AiPageResponse, KnowledgeDocument, KnowledgeUploadPayload, RagQueryResponse
 } from '../models/ai-assistant.model';
 
 @Injectable({ providedIn: 'root' })
 export class AiAssistantService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${API_BASE_URL}/api/v1/ai`;
+  private readonly documentsUrl = `${API_BASE_URL}/api/v1/ai/documents`;
 
   chat(request: AiChatRequest): Observable<AiChatResponse> {
     return this.http.post<AiChatResponse>(`${this.baseUrl}/chat`, request, {
@@ -50,5 +51,55 @@ export class AiAssistantService {
       {},
       { context: new HttpContext().set(SKIP_GLOBAL_LOADING, true) }
     );
+  }
+
+  uploadKnowledgeDocument(payload: KnowledgeUploadPayload): Observable<KnowledgeDocument> {
+    const formData = new FormData();
+    formData.append('file', payload.file);
+    if (payload.documentCode?.trim()) formData.append('documentCode', payload.documentCode.trim());
+    if (payload.title?.trim()) formData.append('title', payload.title.trim());
+    if (payload.documentType) formData.append('documentType', payload.documentType);
+    if (payload.requiredRole) formData.append('requiredRole', payload.requiredRole);
+    if (payload.autoApprove !== undefined) formData.append('autoApprove', String(payload.autoApprove));
+    if (payload.effectiveFrom) formData.append('effectiveFrom', payload.effectiveFrom);
+    if (payload.effectiveUntil) formData.append('effectiveUntil', payload.effectiveUntil);
+
+    return this.http.post<KnowledgeDocument>(this.documentsUrl, formData, {
+      context: new HttpContext().set(SKIP_GLOBAL_LOADING, true)
+    });
+  }
+
+  listKnowledgeDocuments(filters: {
+    documentType?: string;
+    approvalStatus?: string;
+    activeOnly?: boolean | null;
+    page?: number;
+    size?: number;
+  } = {}): Observable<AiPageResponse<KnowledgeDocument>> {
+    let params = new HttpParams()
+      .set('page', filters.page ?? 0)
+      .set('size', filters.size ?? 20);
+    if (filters.documentType) params = params.set('documentType', filters.documentType);
+    if (filters.approvalStatus) params = params.set('approvalStatus', filters.approvalStatus);
+    if (filters.activeOnly !== undefined && filters.activeOnly !== null) {
+      params = params.set('activeOnly', String(filters.activeOnly));
+    }
+    return this.http.get<AiPageResponse<KnowledgeDocument>>(this.documentsUrl, { params });
+  }
+
+  approveKnowledgeDocument(id: string): Observable<KnowledgeDocument> {
+    return this.http.post<KnowledgeDocument>(`${this.documentsUrl}/${id}/approve`, {});
+  }
+
+  rejectKnowledgeDocument(id: string): Observable<KnowledgeDocument> {
+    return this.http.post<KnowledgeDocument>(`${this.documentsUrl}/${id}/reject`, {});
+  }
+
+  deactivateKnowledgeDocument(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.documentsUrl}/${id}`);
+  }
+
+  queryKnowledgeDocuments(question: string): Observable<RagQueryResponse> {
+    return this.http.post<RagQueryResponse>(`${this.documentsUrl}/query`, { question });
   }
 }

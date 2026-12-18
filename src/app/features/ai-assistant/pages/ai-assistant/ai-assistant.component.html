@@ -5,6 +5,11 @@
       <div><span class="eyebrow">AUTOPARTS ERP</span><h1>AI Assistant</h1></div>
     </div>
     <div class="header-actions">
+      @if (canManageKnowledge()) {
+        <a class="header-button" routerLink="/ai-assistant/knowledge">
+          <span>▤</span> Knowledge Base
+        </a>
+      }
       <button type="button" class="header-button history-toggle" (click)="toggleHistory()">
         <span>☷</span> {{ historyOpen() ? 'Hide history' : 'History' }}
       </button>

@@ -115,7 +115,8 @@ export class MainLayoutComponent {
     {
       label: 'INTELLIGENCE',
       items: [
-        { label: 'AI Assistant', icon: 'brain', route: '/ai-assistant', implemented: true, permission: 'AI_ASSISTANT.USE', badge: 'AI' }
+        { label: 'AI Assistant', icon: 'brain', route: '/ai-assistant', implemented: true, permission: 'AI_ASSISTANT.USE', badge: 'AI' },
+        { label: 'Knowledge Base', icon: 'file-chart', route: '/ai-assistant/knowledge', implemented: true, permission: 'AI_ASSISTANT.USE' }
       ]
     }
   ];

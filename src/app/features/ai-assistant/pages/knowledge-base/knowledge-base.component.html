@@ -1,0 +1,333 @@
+<section class="kb-shell">
+  <header class="kb-header">
+    <div class="kb-brand">
+      <div class="kb-icon" aria-hidden="true">▤</div>
+      <div>
+        <span class="eyebrow">AI KNOWLEDGE GOVERNANCE</span>
+        <h1>Knowledge Base &amp; Document Ingestion</h1>
+      </div>
+    </div>
+    <div class="kb-header-actions">
+      <a class="header-btn" routerLink="/ai-assistant">← Back to AI Assistant</a>
+      @if (canManageDocuments()) {
+        <button type="button" class="header-btn primary" (click)="loadDocuments()" [disabled]="loadingList()">
+          {{ loadingList() ? 'Refreshing…' : 'Refresh Library' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (!canManageDocuments()) {
+    <div class="access-banner" role="alert">
+      <strong>Access Restricted</strong>
+      <p>Only Administrators and Managers can upload, approve, or manage RAG knowledge documents.</p>
+    </div>
+  } @else {
+    <div class="kb-grid">
+      <!-- Upload Card -->
+      <article class="kb-card upload-card">
+        <div class="card-header">
+          <div>
+            <h2>Upload Document</h2>
+            <p>Ingest policies, SOPs, manuals, or FAQs into the vector knowledge base.</p>
+          </div>
+          <span class="format-hint">PDF · MD · TXT · CSV · HTML · JSON (Max 10 MB)</span>
+        </div>
+
+        <div
+          class="dropzone"
+          [class.drag-over]="dragOver()"
+          [class.has-file]="!!selectedFile()"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event)">
+          <input
+            #fileInput
+            type="file"
+            class="sr-only"
+            accept=".pdf,.txt,.md,.markdown,.csv,.html,.htm,.json"
+            (change)="onFileInputChange($event)" />
+          @if (selectedFile(); as file) {
+            <div class="selected-file">
+              <div class="file-meta">
+                <strong>{{ file.name }}</strong>
+                <span>{{ formatBytes(file.size) }}</span>
+              </div>
+              <button type="button" class="ghost-btn" (click)="clearFile()">Remove</button>
+            </div>
+          } @else {
+            <div class="dropzone-prompt">
+              <strong>Drag &amp; drop a document here</strong>
+              <span>or</span>
+              <button type="button" class="browse-btn" (click)="fileInput.click()">Browse files</button>
+            </div>
+          }
+        </div>
+
+        <form class="upload-form" (ngSubmit)="submitUpload()">
+          <div class="form-row">
+            <label class="field">
+              <span>Document Title</span>
+              <input
+                type="text"
+                name="title"
+                maxlength="200"
+                [ngModel]="title()"
+                (ngModelChange)="title.set($event)"
+                placeholder="e.g. Warranty & Return Policy" />
+            </label>
+            <label class="field">
+              <span>Document Code <small>(optional)</small></span>
+              <input
+                type="text"
+                name="documentCode"
+                maxlength="80"
+                [ngModel]="documentCode()"
+                (ngModelChange)="documentCode.set($event)"
+                placeholder="Auto-generated if blank (e.g. WARRANTY_POLICY)" />
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label class="field">
+              <span>Document Type</span>
+              <select name="documentType" [ngModel]="documentType()" (ngModelChange)="documentType.set($event)">
+                @for (dt of documentTypes; track dt.value) {
+                  <option [value]="dt.value">{{ dt.label }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              <span>Access Visibility (Required Role)</span>
+              <select name="requiredRole" [ngModel]="requiredRole()" (ngModelChange)="requiredRole.set($event)">
+                @for (role of roleOptions; track role.value) {
+                  <option [value]="role.value">{{ role.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label class="field">
+              <span>Effective From <small>(optional)</small></span>
+              <input
+                type="datetime-local"
+                name="effectiveFrom"
+                [ngModel]="effectiveFrom()"
+                (ngModelChange)="effectiveFrom.set($event)" />
+            </label>
+            <label class="field">
+              <span>Effective Until <small>(optional)</small></span>
+              <input
+                type="datetime-local"
+                name="effectiveUntil"
+                [ngModel]="effectiveUntil()"
+                (ngModelChange)="effectiveUntil.set($event)" />
+            </label>
+          </div>
+
+          <div class="approval-row">
+            <label class="checkbox-field" [class.disabled]="!isAdmin()">
+              <input
+                type="checkbox"
+                name="autoApprove"
+                [disabled]="!isAdmin()"
+                [ngModel]="autoApprove()"
+                (ngModelChange)="autoApprove.set($event)" />
+              <span>
+                <strong>Auto-approve immediately</strong>
+                <small>
+                  @if (isAdmin()) {
+                    Make this version immediately searchable by AutoParts AI.
+                  } @else {
+                    Only Administrators can auto-approve; Manager uploads enter Pending Approval.
+                  }
+                </small>
+              </span>
+            </label>
+          </div>
+
+          @if (uploadError()) {
+            <div class="banner error" role="alert">{{ uploadError() }}</div>
+          }
+          @if (uploadSuccess()) {
+            <div class="banner success" role="status">{{ uploadSuccess() }}</div>
+          }
+
+          <div class="form-actions">
+            <button type="submit" class="submit-btn" [disabled]="!selectedFile() || uploading()">
+              {{ uploading() ? 'Uploading & Indexing…' : 'Upload & Ingest Document' }}
+            </button>
+          </div>
+        </form>
+      </article>
+
+      <!-- Quick RAG Verification Card -->
+      <article class="kb-card query-card">
+        <div class="card-header">
+          <div>
+            <h2>Verify Knowledge Retrieval</h2>
+            <p>Test how AutoParts AI retrieves and cites approved documents.</p>
+          </div>
+        </div>
+        <div class="query-box">
+          <textarea
+            rows="3"
+            maxlength="4000"
+            [ngModel]="testQuestion()"
+            (ngModelChange)="testQuestion.set($event)"
+            placeholder="Ask a policy or SOP question (e.g. What is our brake pad warranty period?)"></textarea>
+          <button type="button" class="submit-btn" (click)="runTestQuery()" [disabled]="!testQuestion().trim() || querying()">
+            {{ querying() ? 'Searching…' : 'Run Test Query' }}
+          </button>
+        </div>
+        @if (queryError()) {
+          <div class="banner error" role="alert">{{ queryError() }}</div>
+        }
+        @if (queryResult(); as res) {
+          <div class="query-result">
+            <div class="query-answer">{{ res.answer }}</div>
+            @if (res.citations.length) {
+              <div class="query-citations">
+                <strong>Citations ({{ res.citations.length }})</strong>
+                @for (c of res.citations; track $index) {
+                  <div class="cite-chip">
+                    <span>{{ c.title }} v{{ c.version }} · §{{ c.sectionTitle }}@if (c.pageNumber) { · p. {{ c.pageNumber }} }</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </article>
+    </div>
+
+    <!-- Document Library -->
+    <article class="kb-card library-card">
+      <div class="library-header">
+        <div>
+          <h2>Document Library</h2>
+          <p>{{ totalElements() }} document versions</p>
+        </div>
+        <div class="filters">
+          <select aria-label="Filter by document type" [ngModel]="filterType()" (ngModelChange)="filterType.set($event); applyFilters()">
+            <option value="">All Types</option>
+            @for (dt of documentTypes; track dt.value) {
+              <option [value]="dt.value">{{ dt.label }}</option>
+            }
+          </select>
+          <select aria-label="Filter by approval status" [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); applyFilters()">
+            <option value="">All Approvals</option>
+            <option value="APPROVED">Approved</option>
+            <option value="PENDING_APPROVAL">Pending Approval</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+          <select aria-label="Filter by active state" [ngModel]="filterActive()" (ngModelChange)="filterActive.set($event); applyFilters()">
+            <option value="true">Active Only</option>
+            <option value="all">All Versions</option>
+            <option value="false">Inactive Only</option>
+          </select>
+          <button type="button" class="ghost-btn" (click)="resetFilters()">Reset</button>
+        </div>
+      </div>
+
+      @if (listError()) {
+        <div class="banner error" role="alert">{{ listError() }}</div>
+      }
+
+      @if (loadingList()) {
+        <div class="empty-state">Loading knowledge documents…</div>
+      } @else if (documents().length === 0) {
+        <div class="empty-state">No knowledge documents match the selected filters.</div>
+      } @else {
+        <div class="table-wrap">
+          <table class="kb-table">
+            <thead>
+              <tr>
+                <th>Document</th>
+                <th>Type &amp; Role</th>
+                <th>Approval</th>
+                <th>Ingestion</th>
+                <th>Uploaded</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (doc of documents(); track doc.id) {
+                <tr [class.inactive-row]="!doc.active">
+                  <td>
+                    <div class="doc-title-cell">
+                      <strong>{{ doc.title }}</strong>
+                      <div class="doc-sub">
+                        <code>{{ doc.documentCode }}</code>
+                        <span>v{{ doc.version }}</span>
+                        <span>· {{ doc.contentFormat }}</span>
+                        <span>· {{ formatBytes(doc.fileSizeBytes) }}</span>
+                      </div>
+                      <small class="doc-filename">{{ doc.fileName }}</small>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="badge-stack">
+                      <span class="badge neutral">{{ doc.documentType }}</span>
+                      <span class="badge role">{{ doc.requiredRole }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.approved]="doc.approvalStatus === 'APPROVED'"
+                      [class.pending]="doc.approvalStatus === 'PENDING_APPROVAL'"
+                      [class.rejected]="doc.approvalStatus === 'REJECTED'">
+                      {{ doc.approvalStatus }}
+                    </span>
+                    @if (!doc.active) {
+                      <div class="inactive-tag">Inactive</div>
+                    }
+                  </td>
+                  <td>
+                    <div class="ingestion-cell">
+                      <span class="badge" [class.approved]="doc.ingestionStatus === 'COMPLETED'" [class.rejected]="doc.ingestionStatus.includes('FAILED')">
+                        {{ doc.ingestionStatus }}
+                      </span>
+                      <small>{{ doc.chunkCount }} chunks</small>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="audit-cell">
+                      <span>{{ doc.createdBy }}</span>
+                      <small>{{ doc.createdAt | date:'dd MMM yyyy, h:mm a' }}</small>
+                    </div>
+                  </td>
+                  <td class="actions-col">
+                    <div class="row-actions">
+                      @if (doc.approvalStatus === 'PENDING_APPROVAL') {
+                        <button type="button" class="action-btn approve" [disabled]="isDocBusy(doc.id)" (click)="approveDocument(doc)">
+                          Approve
+                        </button>
+                        <button type="button" class="action-btn reject" [disabled]="isDocBusy(doc.id)" (click)="rejectDocument(doc)">
+                          Reject
+                        </button>
+                      }
+                      @if (doc.active) {
+                        <button type="button" class="action-btn deactivate" [disabled]="isDocBusy(doc.id)" (click)="deactivateDocument(doc)">
+                          Deactivate
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <button type="button" class="ghost-btn" [disabled]="page() === 0" (click)="previousPage()">Previous</button>
+          <span>Page {{ totalPages() === 0 ? 0 : page() + 1 }} of {{ totalPages() }}</span>
+          <button type="button" class="ghost-btn" [disabled]="page() + 1 >= totalPages()" (click)="nextPage()">Next</button>
+        </div>
+      }
+    </article>
+  }
+</section>
