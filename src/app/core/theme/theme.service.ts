@@ -19,6 +19,7 @@ export interface ThemePreset {
   id: ErpTheme;
   name: string;
   hex: string;
+  cardHex: string;
   description: string;
   badge?: string;
 }
@@ -28,6 +29,7 @@ export const CORE_THEMES: ThemePreset[] = [
     id: 'soft-blue',
     name: 'Soft Blue Grey',
     hex: '#F1F5F9',
+    cardHex: '#FFFFFF',
     description: 'Zoho-inspired enterprise blue-grey',
     badge: 'Recommended',
   },
@@ -35,27 +37,29 @@ export const CORE_THEMES: ThemePreset[] = [
     id: 'light',
     name: 'Crisp Light',
     hex: '#F8FAFC',
+    cardHex: '#FFFFFF',
     description: 'Classic clean neutral workspace',
   },
   {
     id: 'eye-care',
     name: 'Eye-Safety Gray',
     hex: '#D8DCE2',
+    cardHex: '#E6E9EE',
     description: 'Low-glare matte slate for long hours',
   },
 ];
 
 export const PROFESSIONAL_BG_THEMES: ThemePreset[] = [
-  { id: 'warm-mist', name: 'Warm Mist', hex: '#F5F4EF', description: 'Soft warm off-white' },
-  { id: 'sage-mist', name: 'Sage Mist', hex: '#EEF3EE', description: 'Gentle green-grey' },
-  { id: 'soft-lavender', name: 'Soft Lavender', hex: '#F2F0F8', description: 'Subtle lavender' },
-  { id: 'warm-beige', name: 'Warm Beige', hex: '#F5F0E8', description: 'Warm neutral' },
-  { id: 'silver-grey', name: 'Silver Grey', hex: '#F1F2F4', description: 'Clean professional grey' },
-  { id: 'mint-mist', name: 'Mint Mist', hex: '#EDF5F1', description: 'Very light muted green' },
-  { id: 'sand-white', name: 'Sand White', hex: '#F6F3EC', description: 'Natural cream' },
-  { id: 'rose-mist', name: 'Rose Mist', hex: '#F6F0F0', description: 'Very subtle warm pink' },
-  { id: 'cloud-white', name: 'Cloud White', hex: '#F7F7F5', description: 'Minimal neutral' },
-  { id: 'soft-olive-grey', name: 'Soft Olive Grey', hex: '#F0F2EA', description: 'Muted earthy green' },
+  { id: 'warm-mist', name: 'Warm Mist', hex: '#F5F4EF', cardHex: '#FCFBF8', description: 'Soft warm off-white' },
+  { id: 'sage-mist', name: 'Sage Mist', hex: '#EEF3EE', cardHex: '#FAFCFA', description: 'Gentle green-grey' },
+  { id: 'soft-lavender', name: 'Soft Lavender', hex: '#F2F0F8', cardHex: '#FBFAFD', description: 'Subtle lavender' },
+  { id: 'warm-beige', name: 'Warm Beige', hex: '#F5F0E8', cardHex: '#FDFBF7', description: 'Warm neutral' },
+  { id: 'silver-grey', name: 'Silver Grey', hex: '#F1F2F4', cardHex: '#FAFBFC', description: 'Clean professional grey' },
+  { id: 'mint-mist', name: 'Mint Mist', hex: '#EDF5F1', cardHex: '#F9FCFA', description: 'Very light muted green' },
+  { id: 'sand-white', name: 'Sand White', hex: '#F6F3EC', cardHex: '#FEFCF8', description: 'Natural cream' },
+  { id: 'rose-mist', name: 'Rose Mist', hex: '#F6F0F0', cardHex: '#FDFAFA', description: 'Very subtle warm pink' },
+  { id: 'cloud-white', name: 'Cloud White', hex: '#F7F7F5', cardHex: '#FEFEFD', description: 'Minimal neutral' },
+  { id: 'soft-olive-grey', name: 'Soft Olive Grey', hex: '#F0F2EA', cardHex: '#FAFBF8', description: 'Muted earthy green' },
 ];
 
 const ALL_THEME_IDS = new Set<string>([

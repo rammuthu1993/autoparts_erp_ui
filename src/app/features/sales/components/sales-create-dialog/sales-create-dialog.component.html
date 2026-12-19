@@ -93,7 +93,10 @@
                   [displayFn]="productDisplay"
                   [detailFn]="productDetail"
                   [metaFn]="productMeta"
+                  [subOptionsEnabled]="vm.isBillingPage()"
+                  [subOptionsFn]="productSubOptions"
                   (selectionChange)="vm.onProductSelected(i)"
+                  (subOptionSelected)="onProductSubOptionSelected(i, $event)"
                 />
                 <app-validation-message [control]="line.get('productUuid')" label="Product" requiredMessage="Product is required." />
                 @if (selectedProduct) {
@@ -112,8 +115,8 @@
                       type="button"
                       class="mrp-chip"
                       [class.active]="vm.isLineMrpSelected(i, opt.mrp)"
-                      (click)="vm.selectLineMrp(i, opt.mrp)"
-                      [attr.title]="(opt.lastSupplierName ? opt.lastSupplierName + ' · ' : '') + (opt.lastPurchaseDate || '')"
+                      (click)="vm.selectLineMrp(i, opt.mrp, opt.salesPercentage)"
+                      [attr.title]="(opt.salesPercentage != null ? 'Disc ' + opt.salesPercentage.toFixed(2) + '% · ' : '') + (opt.lastSupplierName ? opt.lastSupplierName + ' · ' : '') + (opt.lastPurchaseDate || '')"
                     >
                       ₹{{ opt.mrp | number:'1.2-2' }}@if (isFirst) { <span class="mrp-latest-tag">Latest</span> }
                     </button>
@@ -305,9 +308,6 @@
       <footer class="modal-footer">
         @if (vm.isBillingPage()) {
           <div class="billing-shortcuts-hint" aria-label="Billing keyboard shortcuts">
-            <span><kbd>F2</kbd> Product</span>
-            <span><kbd>F4</kbd> Qty</span>
-            <span><kbd>F8</kbd> Payment</span>
             <span><kbd>Esc</kbd> Close / Exit</span>
             <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> Submit</span>
           </div>

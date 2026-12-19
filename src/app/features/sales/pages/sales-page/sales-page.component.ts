@@ -6,7 +6,7 @@ import { SalesDetailsDialogComponent } from '../../components/sales-details-dial
 import { SalesCreateDialogComponent } from '../../components/sales-create-dialog/sales-create-dialog.component';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, map, Observable, of } from 'rxjs';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { Router } from '@angular/router';
 import { BillingFocusService } from '../../../../core/billing/billing-focus.service';
@@ -32,6 +32,7 @@ interface SalesTaxPreview {
 }
 import { SalesService } from '../../services/sales.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
+import { SearchableSubOption } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 import { BillConfirmDialogComponent, BillConfirmSummary } from '../../../../shared/components/bill-confirm-dialog/bill-confirm-dialog.component';
@@ -59,6 +60,7 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
   readonly rows = signal<SaleResponse[]>([]);
   readonly products = signal<ProductLookup[]>([]);
   readonly recentMrpsByProduct = signal<Record<string, ProductRecentMrp[]>>({});
+  private explicitMrpOverrideByLine: Record<number, { mrp: number; salesPercentage?: number | null }> = {};
   readonly availableStock = signal<Record<string, number>>({});
   readonly stockLoaded = signal(false);
   readonly cashRegisterLoaded = signal(false);
@@ -327,10 +329,16 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     return Math.abs(Number(line.get('unitPrice')?.value ?? 0) - Number(mrp)) < 0.01;
   }
 
-  selectLineMrp(index: number, mrp: number): void {
+  selectLineMrp(index: number, mrp: number, salesPercentage?: number | null): void {
     const line = this.productLines.at(index);
     if (!line || !line.get('productUuid')?.value || this.saving()) return;
-    line.patchValue({ unitPrice: this.roundMoney(Math.max(0, Number(mrp))) });
+    const patch: Record<string, any> = {
+      unitPrice: this.roundMoney(Math.max(0, Number(mrp)))
+    };
+    if (salesPercentage != null && Number.isFinite(Number(salesPercentage))) {
+      patch['discountPercentage'] = this.roundMoney(Math.max(0, Math.min(100, Number(salesPercentage))));
+    }
+    line.patchValue(patch);
     line.get('unitPrice')?.markAsDirty();
     this.onDiscountPercentageChange(index);
     this.validateSaleLine(index);
@@ -338,18 +346,72 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     this.refreshTaxPreview();
   }
 
+  getRecentMrpSubOptions(product: ProductLookup | null | undefined): Observable<SearchableSubOption[]> {
+    if (!product?.uuid) return of([]);
+    return this.service.recentMrps(product.uuid).pipe(
+      map(mrps => {
+        const list = Array.isArray(mrps)
+          ? mrps.map(item => ({
+              ...item,
+              mrp: Number(item.mrp),
+              salesPercentage: item.salesPercentage != null ? Number(item.salesPercentage) : null
+            }))
+          : [];
+        this.recentMrpsByProduct.update(mapState => ({ ...mapState, [product.uuid]: list }));
+        return list.map((item, idx) => {
+          const discText = item.salesPercentage != null && item.salesPercentage > 0
+            ? `Disc ${item.salesPercentage.toFixed(2)}%`
+            : '';
+          return {
+            label: `₹${item.mrp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+            badge: idx === 0 ? 'Latest' : undefined,
+            meta: [discText, item.lastSupplierName, item.lastPurchaseDate].filter(Boolean).join(' · '),
+            value: { mrp: item.mrp, salesPercentage: item.salesPercentage }
+          };
+        });
+      }),
+      catchError(() => of([]))
+    );
+  }
+
+  onProductSubOptionSelected(index: number, selection: { mrp: number; salesPercentage?: number | null } | number): void {
+    const mrp = typeof selection === 'number' ? selection : Number(selection?.mrp);
+    const salesPercentage = typeof selection === 'number' ? undefined : selection?.salesPercentage;
+    if (!Number.isFinite(mrp) || mrp <= 0) return;
+    this.explicitMrpOverrideByLine[index] = { mrp, salesPercentage };
+    this.selectLineMrp(index, mrp, salesPercentage);
+  }
+
   private loadRecentMrpsForLine(productUuid: string, index: number): void {
     if (!productUuid) return;
+    const explicit = this.explicitMrpOverrideByLine[index];
+    if (explicit !== undefined) {
+      delete this.explicitMrpOverrideByLine[index];
+      this.selectLineMrp(index, explicit.mrp, explicit.salesPercentage);
+      return;
+    }
     const cached = this.recentMrpsByProduct()[productUuid];
     if (cached && cached.length > 0) {
-      this.applyLatestMrpToLine(index, productUuid, cached[0].mrp);
+      this.applyLatestMrpToLine(index, productUuid, cached[0]);
     }
     this.service.recentMrps(productUuid).subscribe({
       next: mrps => {
-        const list = Array.isArray(mrps) ? mrps.map(item => ({ ...item, mrp: Number(item.mrp) })) : [];
+        const list = Array.isArray(mrps)
+          ? mrps.map(item => ({
+              ...item,
+              mrp: Number(item.mrp),
+              salesPercentage: item.salesPercentage != null ? Number(item.salesPercentage) : null
+            }))
+          : [];
         this.recentMrpsByProduct.update(map => ({ ...map, [productUuid]: list }));
+        if (this.explicitMrpOverrideByLine[index] !== undefined) {
+          const chosen = this.explicitMrpOverrideByLine[index];
+          delete this.explicitMrpOverrideByLine[index];
+          this.selectLineMrp(index, chosen.mrp, chosen.salesPercentage);
+          return;
+        }
         if (list.length > 0) {
-          this.applyLatestMrpToLine(index, productUuid, list[0].mrp);
+          this.applyLatestMrpToLine(index, productUuid, list[0]);
         }
       },
       error: () => {
@@ -360,11 +422,17 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     });
   }
 
-  private applyLatestMrpToLine(index: number, productUuid: string, latestMrp: number): void {
+  private applyLatestMrpToLine(index: number, productUuid: string, latest: ProductRecentMrp): void {
     const line = this.productLines.at(index);
     if (!line || line.get('productUuid')?.value !== productUuid) return;
-    if (latestMrp <= 0) return;
-    line.patchValue({ unitPrice: this.roundMoney(latestMrp) });
+    if (!latest || latest.mrp <= 0) return;
+    const patch: Record<string, any> = {
+      unitPrice: this.roundMoney(latest.mrp)
+    };
+    if (latest.salesPercentage != null && Number.isFinite(Number(latest.salesPercentage))) {
+      patch['discountPercentage'] = this.roundMoney(Math.max(0, Math.min(100, Number(latest.salesPercentage))));
+    }
+    line.patchValue(patch);
     this.onDiscountPercentageChange(index);
     this.validateSaleLine(index);
     this.validateDiscount(index);

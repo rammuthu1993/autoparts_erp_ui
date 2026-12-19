@@ -601,7 +601,7 @@
                       (keydown.space)="$event.preventDefault(); selectTheme(option.id)"
                     >
                       <div class="theme-div-swatch" [style.background]="option.hex">
-                        <span class="theme-swatch-card-preview"></span>
+                        <span class="theme-swatch-card-preview" [style.background]="option.cardHex"></span>
                       </div>
                       <div class="theme-div-meta">
                         <div class="theme-div-title-row">
@@ -641,7 +641,7 @@
                       (keydown.space)="$event.preventDefault(); selectTheme(option.id)"
                     >
                       <div class="theme-div-swatch" [style.background]="option.hex">
-                        <span class="theme-swatch-card-preview"></span>
+                        <span class="theme-swatch-card-preview" [style.background]="option.cardHex"></span>
                       </div>
                       <div class="theme-div-meta">
                         <div class="theme-div-title-row">

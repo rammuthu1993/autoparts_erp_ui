@@ -14,6 +14,14 @@ import {
   SimpleChanges
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { isObservable, Observable } from 'rxjs';
+
+export interface SearchableSubOption {
+  label: string;
+  badge?: string;
+  meta?: string;
+  value: any;
+}
 
 @Component({
   selector: 'app-searchable-select',
@@ -48,7 +56,12 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     return text.includes(query.toLowerCase());
   };
 
+  @Input() subOptionsEnabled = false;
+  @Input() subOptionsEmptyText = 'No previous MRPs found';
+  @Input() subOptionsFn?: (option: any) => Observable<SearchableSubOption[]> | SearchableSubOption[];
+
   @Output() selectionChange = new EventEmitter<any>();
+  @Output() subOptionSelected = new EventEmitter<{ option: any; subOption: SearchableSubOption }>();
 
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
 
@@ -57,6 +70,9 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
   activeIndex = -1;
   selectedOption: any = null;
   dropdownStyle: Record<string, string> = {};
+  expandedOptionKey: string | null = null;
+  subOptionsLoadingKey: string | null = null;
+  subOptionsByKey: Record<string, SearchableSubOption[]> = {};
   private value: any = null;
   private focused = false;
   private onChange: (value: any) => void = () => {};
@@ -116,8 +132,69 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     this.value = this.valueFn(option);
     this.open = false;
     this.activeIndex = -1;
+    this.expandedOptionKey = null;
     this.onChange(this.value);
     this.selectionChange.emit(option);
+  }
+
+  optionKey(option: any): string {
+    const val = this.valueFn(option);
+    return val != null ? String(val) : this.displayFn(option);
+  }
+
+  isOptionExpanded(option: any): boolean {
+    return this.expandedOptionKey !== null && this.expandedOptionKey === this.optionKey(option);
+  }
+
+  getSubOptions(option: any): SearchableSubOption[] {
+    return this.subOptionsByKey[this.optionKey(option)] ?? [];
+  }
+
+  toggleSubOptions(option: any, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.subOptionsEnabled || !this.subOptionsFn) return;
+
+    const key = this.optionKey(option);
+    if (this.expandedOptionKey === key) {
+      this.expandedOptionKey = null;
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.expandedOptionKey = key;
+    const result = this.subOptionsFn(option);
+    if (isObservable(result)) {
+      this.subOptionsLoadingKey = key;
+      this.cdr.markForCheck();
+      result.subscribe({
+        next: items => {
+          this.subOptionsByKey = { ...this.subOptionsByKey, [key]: items ?? [] };
+          if (this.subOptionsLoadingKey === key) {
+            this.subOptionsLoadingKey = null;
+          }
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.subOptionsByKey = { ...this.subOptionsByKey, [key]: [] };
+          if (this.subOptionsLoadingKey === key) {
+            this.subOptionsLoadingKey = null;
+          }
+          this.cdr.markForCheck();
+        }
+      });
+    } else {
+      this.subOptionsByKey = { ...this.subOptionsByKey, [key]: result ?? [] };
+      this.subOptionsLoadingKey = null;
+      this.cdr.markForCheck();
+    }
+  }
+
+  selectSubOption(option: any, subOption: SearchableSubOption, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.selectOption(option);
+    this.subOptionSelected.emit({ option, subOption });
   }
 
   clear(event?: Event): void {

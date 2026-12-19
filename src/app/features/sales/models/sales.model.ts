@@ -153,6 +153,7 @@ export interface SaleResponse {
 }
 export interface ProductRecentMrp {
   mrp: number;
+  salesPercentage?: number | null;
   lastPurchaseDate: string;
   totalPurchasedQty: number;
   lastSupplierName?: string | null;

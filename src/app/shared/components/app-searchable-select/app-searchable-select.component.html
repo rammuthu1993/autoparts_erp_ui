@@ -23,18 +23,56 @@
         <div class="suggestion-state">Loading options…</div>
       } @else if (filteredOptions.length) {
         @for (option of filteredOptions; track valueFn(option); let i = $index) {
-          <button
-            type="button"
-            role="option"
-            [attr.aria-selected]="activeIndex === i"
-            [class.active]="activeIndex === i"
-            (mouseenter)="activeIndex = i"
-            (mousedown)="selectOption(option)"
-          >
-            <span class="suggestion-main">{{ displayFn(option) }}</span>
-            @if (detailFn(option)) { <span class="suggestion-detail">{{ detailFn(option) }}</span> }
-            @if (metaFn(option)) { <span class="suggestion-meta">{{ metaFn(option) }}</span> }
-          </button>
+          <div class="suggestion-group" [class.active]="activeIndex === i" (mouseenter)="activeIndex = i">
+            <div class="suggestion-row">
+              <button
+                type="button"
+                class="suggestion-option-btn"
+                role="option"
+                [attr.aria-selected]="activeIndex === i"
+                [class.active]="activeIndex === i"
+                (mousedown)="selectOption(option)"
+              >
+                <span class="suggestion-main">{{ displayFn(option) }}</span>
+                @if (detailFn(option)) { <span class="suggestion-detail">{{ detailFn(option) }}</span> }
+                @if (metaFn(option)) { <span class="suggestion-meta">{{ metaFn(option) }}</span> }
+              </button>
+              @if (subOptionsEnabled) {
+                <button
+                  type="button"
+                  class="suggestion-expand-btn"
+                  [class.expanded]="isOptionExpanded(option)"
+                  [attr.aria-expanded]="isOptionExpanded(option)"
+                  aria-label="View previous MRPs"
+                  title="View previous MRPs"
+                  (mousedown)="toggleSubOptions(option, $event)"
+                >
+                  <span class="expand-chevron" aria-hidden="true">▾</span>
+                </button>
+              }
+            </div>
+            @if (subOptionsEnabled && isOptionExpanded(option)) {
+              <div class="suggestion-sub-list" (mousedown)="$event.preventDefault()">
+                @if (subOptionsLoadingKey === optionKey(option)) {
+                  <span class="suggestion-sub-state">Loading MRPs…</span>
+                } @else if (getSubOptions(option).length) {
+                  @for (sub of getSubOptions(option); track $index) {
+                    <button
+                      type="button"
+                      class="suggestion-sub-option"
+                      (mousedown)="selectSubOption(option, sub, $event)"
+                    >
+                      <span class="sub-label">{{ sub.label }}</span>
+                      @if (sub.badge) { <span class="sub-badge">{{ sub.badge }}</span> }
+                      @if (sub.meta) { <span class="sub-meta">{{ sub.meta }}</span> }
+                    </button>
+                  }
+                } @else {
+                  <span class="suggestion-sub-state">{{ subOptionsEmptyText }}</span>
+                }
+              </div>
+            }
+          </div>
         }
       } @else {
         <div class="suggestion-state">{{ emptyText }}</div>

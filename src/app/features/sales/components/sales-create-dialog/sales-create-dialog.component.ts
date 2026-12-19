@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, I
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import type { SalesPageComponent } from '../../pages/sales-page/sales-page.component';
-import { AppSearchableSelectComponent } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
+import { AppSearchableSelectComponent, SearchableSubOption } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 import { AppValidationMessageComponent } from '../../../../shared/components/app-validation-message/app-validation-message.component';
 
@@ -125,4 +125,8 @@ export class SalesCreateDialogComponent {
   readonly productDetail = () => '';
   readonly productMeta = (product: any) =>
     `Stock ${this.vm.availableQuantity(product?.uuid) ?? '—'} ${product?.unit || 'units'} · MRP ₹${Number(product?.sellingPrice ?? 0).toLocaleString('en-IN')} · Sales discount ${Number(product?.salesPercentage ?? 0).toFixed(2)}% · GST ${product?.gstRate ?? 'N/A'}%`;
+  readonly productSubOptions = (product: any) => this.vm.getRecentMrpSubOptions(product);
+  onProductSubOptionSelected(index: number, event: { option: any; subOption: SearchableSubOption }): void {
+    this.vm.onProductSubOptionSelected(index, event.subOption.value);
+  }
 }
