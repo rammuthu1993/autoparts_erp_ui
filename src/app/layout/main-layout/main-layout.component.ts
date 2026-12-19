@@ -7,6 +7,8 @@ import { AppIconComponent } from '../../shared/components/app-icon/app-icon.comp
 import { AppTooltipDirective } from '../../shared/directives/app-tooltip.directive';
 import { PrintOverrideDialogComponent } from '../../core/printing/components/print-override-dialog.component';
 
+export type ErpTheme = 'light' | 'eye-care' | 'dark';
+
 interface NavigationItem {
   label: string;
   icon: string;
@@ -42,9 +44,11 @@ export class MainLayoutComponent {
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
   private readonly SIDEBAR_PINNED_KEY = 'autoparts_erp_sidebar_pinned';
+  private readonly THEME_KEY = 'autoparts_erp_theme';
 
   readonly mobileExpanded = signal(false);
   readonly sidebarPinned = signal(this.readPinnedState());
+  readonly theme = signal<ErpTheme>(this.readAndApplyTheme());
   readonly userMenuOpen = signal(false);
   readonly isLoggingOut = signal(false);
   readonly isRefreshing = signal(false);
@@ -81,8 +85,6 @@ export class MainLayoutComponent {
     {
       label: 'MASTERS',
       items: [
-        { label: 'Products', icon: 'package', route: '/masters/products', implemented: true, permission: 'PRODUCTS.VIEW' },
-        { label: 'Add Products', icon: 'package-plus', route: '/masters/products/new', implemented: true, permission: 'PRODUCTS.CREATE' },
         { label: 'Categories', icon: 'tag', route: '/masters/categories', implemented: true, permission: 'CATEGORIES.VIEW' },
         { label: 'Brands', icon: 'tag', route: '/masters/brands', implemented: true, permission: 'BRANDS.VIEW' },
         { label: 'Customers', icon: 'users', route: '/masters/customers', implemented: true, permission: 'CUSTOMERS.VIEW' },
@@ -319,6 +321,39 @@ export class MainLayoutComponent {
       window.location.reload();
     } else {
       this.isRefreshing.set(false);
+    }
+  }
+
+  setTheme(next: ErpTheme): void {
+    this.theme.set(next);
+    this.applyTheme(next);
+    try {
+      localStorage.setItem(this.THEME_KEY, next);
+    } catch {
+      // Ignore storage failures in restricted contexts.
+    }
+  }
+
+  private readAndApplyTheme(): ErpTheme {
+    let saved: ErpTheme = 'light';
+    try {
+      const raw = localStorage.getItem(this.THEME_KEY);
+      if (raw === 'light' || raw === 'eye-care' || raw === 'dark') {
+        saved = raw;
+      }
+    } catch {
+      // Ignore storage failures in restricted contexts.
+    }
+    this.applyTheme(saved);
+    return saved;
+  }
+
+  private applyTheme(theme: ErpTheme): void {
+    if (typeof document === 'undefined') return;
+    if (theme === 'light') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
     }
   }
 

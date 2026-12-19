@@ -199,9 +199,12 @@
   width: 118px;
 }
 
-.billing-items-table .col-price,
+.billing-items-table .col-price {
+  width: 112px;
+}
+
 .billing-items-table .col-discount {
-  width: 120px;
+  width: 158px;
 }
 
 .billing-items-table .col-gst {
@@ -256,6 +259,60 @@
   color: var(--erp-text-secondary);
   font-size: 11px;
   font-weight: 600;
+}
+
+.discount-input-wrap {
+  display: flex;
+  align-items: center;
+  height: var(--erp-input-height);
+  padding: 0 8px;
+  border: 1px solid var(--erp-border-strong);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  overflow: hidden;
+  cursor: text;
+}
+
+.discount-input-wrap:focus-within {
+  border-color: var(--erp-primary);
+  box-shadow: 0 0 0 3px rgba(22, 119, 200, 0.12);
+}
+
+.billing-items-table .discount-input-wrap input {
+  flex: 0 0 auto;
+  min-width: 1ch;
+  max-width: 68px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  -moz-appearance: textfield;
+}
+
+.billing-items-table .discount-input-wrap input::-webkit-outer-spin-button,
+.billing-items-table .discount-input-wrap input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.discount-inline-meta {
+  flex-shrink: 0;
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.discount-override-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--erp-primary);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .product-row-meta {
@@ -418,14 +475,14 @@
   gap: 6px;
   margin: 12px 0 16px;
   padding: 12px 14px;
-  border: 1px solid var(--border-color, #dbe2ea);
+  border: 1px solid var(--erp-border);
   border-radius: 10px;
-  background: var(--surface-subtle, #f8fafc);
+  background: var(--erp-surface-subtle);
 }
 .barcode-scan-toolbar > label {
   font-size: 12px;
   font-weight: 700;
-  color: var(--text-primary, #1f2937);
+  color: var(--erp-text-primary);
 }
 .barcode-scan-control {
   display: flex;
@@ -437,16 +494,46 @@
   min-width: 180px;
   min-height: 40px;
   padding: 8px 11px;
-  border: 1px solid var(--border-color, #cbd5e1);
+  border: 1px solid var(--erp-border-strong);
   border-radius: 8px;
-  background: var(--surface, #fff);
-  color: var(--text-primary, #111827);
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
 }
 .barcode-scan-toolbar small {
-  color: var(--text-muted, #64748b);
+  color: var(--erp-text-muted);
   font-size: 11px;
 }
 @media (max-width: 600px) {
   .barcode-scan-control { align-items: stretch; flex-direction: column; }
   .barcode-scan-control button { width: 100%; }
+}
+
+.billing-items-table .col-discount-amount {
+  width: 112px;
+}
+
+.roundoff-toggle,
+.settle-bill-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface-subtle);
+  cursor: pointer;
+}
+
+.roundoff-toggle span,
+.settle-bill-toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.roundoff-toggle small,
+.settle-bill-toggle small {
+  color: var(--erp-text-secondary);
 }

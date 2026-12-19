@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { RouterLink } from '@angular/router';
+import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { AiAssistantService } from '../../services/ai-assistant.service';
 import { AiCitation, AiConversation, AiMessage } from '../../models/ai-assistant.model';
@@ -19,7 +20,7 @@ interface FailedSubmission {
 @Component({
   selector: 'app-ai-assistant',
   standalone: true,
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [FormsModule, DatePipe, RouterLink, AppTooltipDirective],
   templateUrl: './ai-assistant.component.html',
   styleUrl: './ai-assistant.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -41,6 +42,7 @@ export class AiAssistantComponent implements OnInit {
   readonly conversationSummary = signal<string | null>(null);
   readonly summaryExpanded = signal(false);
   readonly expandedCitationKey = signal<string | null>(null);
+  readonly copiedMessageId = signal<number | null>(null);
   readonly loadingHistory = signal(false);
   readonly loadingMessages = signal(false);
   readonly sending = signal(false);
@@ -59,6 +61,7 @@ export class AiAssistantComponent implements OnInit {
   private activeChatSub: Subscription | null = null;
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
   private userCancelledActiveRequest = false;
+  private instantNextScroll = false;
 
   readonly suggestions = [
     'Which products are running low on stock?',
@@ -87,9 +90,16 @@ export class AiAssistantComponent implements OnInit {
 
   private scrollToBottom(): void {
     if (typeof requestAnimationFrame === 'undefined') return;
+    const instant = this.instantNextScroll;
+    if (instant) {
+      this.instantNextScroll = false;
+    }
     requestAnimationFrame(() => {
       const el = this.conversationCanvas()?.nativeElement;
-      if (el && typeof el.scrollTo === 'function') {
+      if (!el) return;
+      if (instant) {
+        el.scrollTop = el.scrollHeight;
+      } else if (typeof el.scrollTo === 'function') {
         el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
       }
     });
@@ -136,6 +146,7 @@ export class AiAssistantComponent implements OnInit {
     this.loadingMessages.set(true);
     this.ai.getMessages(conversation.id).subscribe({
       next: result => {
+        this.instantNextScroll = true;
         this.messages.set(result.messages ?? []);
         this.conversationSummary.set(result.conversationSummary ?? null);
         this.loadingMessages.set(false);
@@ -466,6 +477,85 @@ export class AiAssistantComponent implements OnInit {
     this.retryAfterSeconds.set(0);
     this.errorMessage.set('');
     this.failedSubmission.set(null);
+  }
+
+  copyMessage(message: AiMessage): void {
+    if (!message.content || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    navigator.clipboard.writeText(message.content).then(() => {
+      this.copiedMessageId.set(message.id);
+      setTimeout(() => {
+        if (this.copiedMessageId() === message.id) {
+          this.copiedMessageId.set(null);
+        }
+      }, 2000);
+    }).catch(() => {});
+  }
+
+  rateMessage(message: AiMessage, feedback: 'UP' | 'DOWN'): void {
+    const convId = this.activeConversationId();
+    if (!convId || message.id <= 0 || message.role === 'USER') return;
+    this.messages.update(list => list.map(m => m.id === message.id ? { ...m, feedback } : m));
+    this.ai.submitMessageFeedback(convId, message.id, feedback).subscribe({
+      error: () => {
+        this.messages.update(list => list.map(m => m.id === message.id ? { ...m, feedback: null } : m));
+      }
+    });
+  }
+
+  formatMessageHtml(content: string): string {
+    if (!content) return '';
+    const escaped = content
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    const lines = escaped.split(/\r?\n/);
+    const out: string[] = [];
+    let inUl = false;
+    let inOl = false;
+
+    const closeLists = () => {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (inOl) { out.push('</ol>'); inOl = false; }
+    };
+
+    const inlineFormat = (text: string) =>
+      text
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        closeLists();
+        continue;
+      }
+      if (/^---+$/.test(line)) {
+        closeLists();
+        out.push('<hr>');
+        continue;
+      }
+      const ulMatch = line.match(/^[-•]\s+(.+)$/);
+      if (ulMatch) {
+        if (inOl) { out.push('</ol>'); inOl = false; }
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push(`<li>${inlineFormat(ulMatch[1])}</li>`);
+        continue;
+      }
+      const olMatch = line.match(/^\d+\.\s+(.+)$/);
+      if (olMatch) {
+        if (inUl) { out.push('</ul>'); inUl = false; }
+        if (!inOl) { out.push('<ol>'); inOl = true; }
+        out.push(`<li>${inlineFormat(olMatch[1])}</li>`);
+        continue;
+      }
+      closeLists();
+      out.push(`<p>${inlineFormat(line)}</p>`);
+    }
+    closeLists();
+    return out.join('');
   }
 
   private generateIdempotencyKey(): string {

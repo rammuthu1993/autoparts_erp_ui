@@ -71,7 +71,8 @@
               <th class="col-part-number">Part number</th>
               <th class="col-qty">Qty *</th>
               <th class="col-price">MRP (₹) *</th>
-              <th class="col-discount">Discount (%)</th>
+              <th class="col-discount">Disc (%/₹)</th>
+              <th class="col-discount-amount">Total Disc (₹)</th>
               <th class="col-gst">GST</th>
               <th class="col-total">Line total (₹)</th>
               <th class="col-action">Action</th>
@@ -121,7 +122,7 @@
               </td>
               <td class="col-qty">
                 <div class="qty-input-wrap">
-                  <input type="number" min="0.001" step="0.001" formControlName="quantity" (input)="vm.validateSaleLine(i)">
+                  <input type="number" min="0.001" step="0.001" formControlName="quantity" (input)="vm.onQuantityChange(i)">
                   @if (selectedProduct?.unit) { <span class="unit-pill">{{ selectedProduct?.unit }}</span> }
                 </div>
                 @if(vm.fieldError(line.get('quantity')); as error) { <small class="field-error">{{ error }}</small> }
@@ -131,7 +132,25 @@
                 @if(vm.fieldError(line.get('unitPrice')); as error) { <small class="field-error">{{ error }}</small> }
               </td>
               <td class="col-discount">
-                <input type="number" min="0" step="0.01" formControlName="discountPercentage" (input)="vm.validateDiscount(i)">
+                <div class="discount-input-wrap" (click)="discInput.focus()">
+                  <input
+                    #discInput
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    formControlName="discountPercentage"
+                    [style.width.ch]="((line.get('discountPercentage')?.value ?? 0) + '').length"
+                    (input)="vm.onDiscountPercentageChange(i)">
+                  @if (selectedProduct) {
+                    <span class="discount-inline-meta">% / ₹{{ vm.lineConfiguredUnitDiscountAmount(i) | number:'1.2-2' }}</span>
+                  }
+                </div>
+                @if (selectedProduct && vm.isTotalDiscountOverridden(i)) {
+                  <small class="discount-override-note">Applied: {{ vm.effectiveDiscountPercentage(i) | number:'1.2-2' }}% / ₹{{ vm.lineUnitDiscountAmount(i) | number:'1.2-2' }}</small>
+                }
+              </td>
+              <td class="col-discount-amount">
+                <input type="number" min="0" step="0.01" formControlName="discountAmount" (input)="vm.onDiscountAmountChange(i)">
                 @if(vm.fieldError(line.get('discountAmount')); as error) { <small class="field-error">{{ error }}</small> }
               </td>
               <td class="col-gst">
@@ -165,7 +184,7 @@
                 <strong>{{ vm.selectedLinesCount() }}</strong> item(s) billed
               </td>
               <td class="tfoot-qty">Qty {{ vm.totalLineQuantity() | number:'1.0-3' }}</td>
-              <td colspan="2" class="tfoot-label">Taxable: ₹{{ vm.taxPreview().taxableAmount | number:'1.2-2' }}</td>
+              <td colspan="3" class="tfoot-label">Taxable: ₹{{ vm.taxPreview().taxableAmount | number:'1.2-2' }}</td>
               <td class="tfoot-tax">₹{{ (vm.taxPreview().cgstAmount + vm.taxPreview().sgstAmount + vm.taxPreview().igstAmount) | number:'1.2-2' }}</td>
               <td class="tfoot-total">₹{{ (vm.taxPreview().taxableAmount + vm.taxPreview().cgstAmount + vm.taxPreview().sgstAmount + vm.taxPreview().igstAmount) | number:'1.2-2' }}</td>
               <td></td>
@@ -201,6 +220,9 @@
             <div><span>SGST</span><strong>{{ vm.money(vm.taxPreview().sgstAmount) }}</strong></div>
           } @else {
             <div><span>IGST</span><strong>{{ vm.money(vm.taxPreview().igstAmount) }}</strong></div>
+          }
+          @if(vm.taxPreview().roundOffAmount !== 0) {
+            <div><span>Round off</span><strong>{{ vm.taxPreview().roundOffAmount >= 0 ? '+' : '' }}{{ vm.money(vm.taxPreview().roundOffAmount) }}</strong></div>
           }
         </div>
         <div class="preview-grand-total"><span>Grand total (including GST)</span><strong>{{ vm.money(vm.taxPreview().grandTotal) }}</strong></div>
@@ -242,10 +264,19 @@
             }
           </label>
         </div>
+        @if (vm.form.controls.paymentMethod.value !== 'CREDIT' && (vm.form.controls.amountReceived.value ?? 0) > 0 && (vm.form.controls.amountReceived.value ?? 0) < vm.taxPreview().grandTotal) {
+          <label class="settle-bill-toggle">
+            <input type="checkbox" formControlName="settleBill">
+            <span>
+              <strong>Mark as Settled (No further payment required)</strong>
+              <small>Settle this invoice with ₹{{ (vm.form.controls.amountReceived.value ?? 0) | number:'1.2-2' }} received (waiving ₹{{ (vm.taxPreview().grandTotal - (vm.form.controls.amountReceived.value ?? 0)) | number:'1.2-2' }}) instead of marking Partially Paid.</small>
+            </span>
+          </label>
+        }
         <div class="payment-entry-summary">
           <span>Invoice total <strong>{{ vm.money(vm.taxPreview().grandTotal) }}</strong></span>
           <span>Received now <strong>{{ vm.money(vm.form.controls.amountReceived.value) }}</strong></span>
-          <span>Due after this payment <strong>{{ vm.money(vm.createBalancePreview()) }}</strong></span>
+          <span>Due after this payment <strong>{{ vm.money(vm.createBalancePreview()) }}@if (vm.form.controls.settleBill.value && (vm.form.controls.amountReceived.value ?? 0) > 0 && (vm.form.controls.amountReceived.value ?? 0) < vm.taxPreview().grandTotal) { (Settled) }</strong></span>
         </div>
         <p class="payment-entry-note">Any advance amount entered here is saved with the draft. The remaining balance stays due until further payment is recorded.</p>
       </section>

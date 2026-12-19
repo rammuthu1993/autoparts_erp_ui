@@ -30,6 +30,35 @@ h1 {
   font-size: 13px;
 }
 
+.tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--erp-border);
+  margin-bottom: 16px;
+}
+
+.tabs button {
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--erp-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--erp-text-primary);
+}
+
+.tabs button.active {
+  color: var(--erp-primary);
+  border-color: var(--erp-primary);
+  font-weight: 600;
+}
+
 .primary,
 .secondary {
   height: var(--erp-btn-height);
@@ -967,6 +996,6 @@ tbody tr:hover {
 .preview-refreshing {
   display: inline-block;
   margin-top: 4px;
-  color: var(--text-muted, #64748b);
+  color: var(--erp-text-muted);
   font-size: 0.75rem;
 }

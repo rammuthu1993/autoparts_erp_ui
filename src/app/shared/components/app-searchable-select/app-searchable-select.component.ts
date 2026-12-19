@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
@@ -91,7 +92,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     if (!this.disabled) {
       this.focused = true;
       this.open = true;
-      this.updateDropdownPosition();
+      this.scheduleDropdownPositionSync();
     }
   }
 
@@ -102,7 +103,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     this.selectedOption = null;
     this.value = null;
     this.onChange(null);
-    this.updateDropdownPosition();
+    this.scheduleDropdownPositionSync();
   }
 
   selectOption(option: any): void {
@@ -122,8 +123,9 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     this.searchText = '';
     this.value = null;
     this.onChange(null);
+    this.selectionChange.emit(null);
     this.open = true;
-    this.updateDropdownPosition();
+    this.scheduleDropdownPositionSync();
     queueMicrotask(() => this.searchInput?.nativeElement.focus());
   }
 
@@ -163,6 +165,17 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     }
   }
 
+  private scheduleDropdownPositionSync(): void {
+    this.updateDropdownPosition();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (!this.open) return;
+        this.updateDropdownPosition();
+        this.cdr.markForCheck();
+      });
+    }
+  }
+
   private updateDropdownPosition(): void {
     const input = this.searchInput?.nativeElement;
     if (!input || typeof input.getBoundingClientRect !== 'function') return;
@@ -173,8 +186,9 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     const spaceAbove = rect.top - 12;
     const openAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
     const maxHeight = Math.max(120, Math.min(260, openAbove ? spaceAbove : spaceBelow));
-    const width = Math.max(rect.width, 220);
-    const left = Math.min(rect.left, Math.max(8, window.innerWidth - width - 8));
+    const minWidth = Math.max(rect.width, 220);
+    const left = Math.min(rect.left, Math.max(8, window.innerWidth - minWidth - 8));
+    const maxWidth = Math.max(minWidth, Math.min(600, window.innerWidth - left - 12));
 
     this.dropdownStyle = openAbove
       ? {
@@ -182,7 +196,9 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
           left: `${left}px`,
           bottom: `${window.innerHeight - rect.top + 4}px`,
           top: 'auto',
-          width: `${width}px`,
+          minWidth: `${minWidth}px`,
+          width: 'max-content',
+          maxWidth: `${maxWidth}px`,
           maxHeight: `${maxHeight}px`
         }
       : {
@@ -190,7 +206,9 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
           left: `${left}px`,
           top: `${rect.bottom + 4}px`,
           bottom: 'auto',
-          width: `${width}px`,
+          minWidth: `${minWidth}px`,
+          width: 'max-content',
+          maxWidth: `${maxWidth}px`,
           maxHeight: `${maxHeight}px`
         };
   }
@@ -207,5 +225,8 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     }
   }
 
-  constructor(private readonly elementRef: ElementRef<HTMLElement>) {}
+  constructor(
+    private readonly elementRef: ElementRef<HTMLElement>,
+    private readonly cdr: ChangeDetectorRef
+  ) {}
 }

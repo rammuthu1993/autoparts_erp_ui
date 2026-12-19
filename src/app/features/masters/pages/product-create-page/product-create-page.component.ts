@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, HostListener, Input, OnInit, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -22,6 +22,9 @@ interface SaveResult { ok: boolean; error?: string; }
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ProductCreatePageComponent implements OnInit {
+  @Input() embedded = false;
+  @Output() completed = new EventEmitter<void>();
+
   private readonly fb = inject(FormBuilder);
   private readonly http = inject(HttpClient);
   private readonly masters = inject(MastersService);
@@ -98,7 +101,7 @@ export class ProductCreatePageComponent implements OnInit {
     const row = this.fb.group({
       productCode: ['', [Validators.required, Validators.maxLength(50), Validators.pattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')]],
       partNo: ['', [Validators.required, Validators.maxLength(100)]],
-      name: ['', [Validators.required, Validators.maxLength(200), Validators.pattern('^[a-zA-Z0-9 .,\\*#@&()]+$')]],
+      name: ['', [Validators.required, Validators.maxLength(200), Validators.pattern('^[a-zA-Z0-9 .,\\*#@&()/\\-]+$')]],
       description: ['', Validators.maxLength(1000)],
       categoryId: [null, Validators.required],
       brandId: [null, Validators.required],
@@ -210,6 +213,10 @@ export class ProductCreatePageComponent implements OnInit {
     if (this.hasUnsavedRows() && !confirm('You have unsaved product entries. Leave without saving?')) {
       return;
     }
+    if (this.embedded) {
+      this.completed.emit();
+      return;
+    }
     this.router.navigate(['/masters/products']);
   }
 
@@ -290,7 +297,15 @@ export class ProductCreatePageComponent implements OnInit {
         const failed = results.length - succeeded;
         if (failed === 0) {
           this.toast.success(`${succeeded} product(s) created successfully.`);
-          this.router.navigate(['/masters/products']);
+          if (this.embedded) {
+            this.rows.set([]);
+            this.submitError.set('');
+            this.rowErrors.set(new Map());
+            this.addRow();
+            this.completed.emit();
+          } else {
+            this.router.navigate(['/masters/products']);
+          }
         } else {
           const nextRowErrors = new Map<FormGroup, string>();
           const succeededRows = new Set<FormGroup>();

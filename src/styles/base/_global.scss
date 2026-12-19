@@ -65,6 +65,81 @@
   --erp-font-mono: #{$font-mono};
 }
 
+:root[data-theme='eye-care'] {
+  color-scheme: light;
+  --erp-bg: #d8dce2;
+  --erp-surface: #e6e9ee;
+  --erp-surface-subtle: #dce0e6;
+  --erp-surface-hover: #cfd5dd;
+
+  --erp-primary: #1d6fb8;
+  --erp-primary-hover: #175c99;
+  --erp-primary-soft: #d2e2f2;
+  --erp-primary-border: #a3c1e3;
+
+  --erp-text-primary: #1e293b;
+  --erp-text-body: #334155;
+  --erp-text-secondary: #475569;
+  --erp-text-muted: #64748b;
+
+  --erp-border: #c0c7d1;
+  --erp-border-strong: #949eab;
+
+  --erp-success-soft: #d6e9de;
+  --erp-warning-soft: #efe4c8;
+  --erp-danger-soft: #efd6d6;
+  --erp-info-soft: #d2e2f2;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --erp-bg: #0b1120;
+  --erp-surface: #111827;
+  --erp-surface-subtle: #182234;
+  --erp-surface-hover: #1f2937;
+
+  --erp-primary: #2563eb;
+  --erp-primary-hover: #3b82f6;
+  --erp-primary-soft: #172554;
+  --erp-primary-border: #1d4ed8;
+
+  --erp-text-primary: #f1f5f9;
+  --erp-text-body: #cbd5e1;
+  --erp-text-secondary: #94a3b8;
+  --erp-text-muted: #64748b;
+
+  --erp-border: #263244;
+  --erp-border-strong: #374151;
+
+  --erp-success: #4ade80;
+  --erp-success-soft: #0f291e;
+  --erp-success-border: #166534;
+
+  --erp-warning: #fbbf24;
+  --erp-warning-soft: #2b210e;
+  --erp-warning-border: #92400e;
+
+  --erp-danger: #f87171;
+  --erp-danger-hover: #ef4444;
+  --erp-danger-soft: #2f1417;
+  --erp-danger-border: #991b1b;
+
+  --erp-info: #60a5fa;
+  --erp-info-soft: #172554;
+  --erp-info-border: #1e40af;
+
+  --erp-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --erp-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.5);
+  --erp-shadow-dropdown: 0 12px 28px rgba(0, 0, 0, 0.6);
+  --erp-shadow-modal: 0 20px 44px rgba(0, 0, 0, 0.72);
+}
+
+:root[data-theme='dark'] select option,
+:root[data-theme='eye-care'] select option {
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
+}
+
 body {
   font-family: var(--erp-font);
   font-size: 13.5px;

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, Input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProductBarcodeDialogComponent } from '../../components/product-barcode-dialog/product-barcode-dialog.component';
 import { ProductDetailsDialogComponent } from '../../components/product-details-dialog/product-details-dialog.component';
@@ -103,6 +103,9 @@ const EMAIL_PATTERN = '^$|^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$'
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MasterPageComponent implements OnInit {
+  @Input() embedded = false;
+  @Input() embeddedMasterType?: MasterType;
+
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(MastersService);
@@ -236,7 +239,7 @@ export class MasterPageComponent implements OnInit {
   readonly form = new FormGroup<Record<string, FormControl<any>>>({});
 
   ngOnInit(): void {
-    const type = (this.route.snapshot.data['masterType'] ?? 'products') as MasterType;
+    const type = (this.embeddedMasterType ?? this.route.snapshot.data['masterType'] ?? 'products') as MasterType;
     this.config.set(this.buildConfig(type));
     this.sortBy.set(
       type === 'products' || type === 'categories' || type === 'brands' ? 'id' :
@@ -290,7 +293,8 @@ export class MasterPageComponent implements OnInit {
         columns: [
           { key: 'productCode', label: 'Code' }, { key: 'partNo', label: 'Part number' },
           { key: 'name', label: 'Product' }, { key: 'categoryName', label: 'Category' },
-          { key: 'brandName', label: 'Brand' }, { key: 'sellingPrice', label: 'MRP (Maximum Retail Price)' },
+          { key: 'brandName', label: 'Brand' }, { key: 'purchasePrice', label: 'Purchase rate' },
+          { key: 'sellingPrice', label: 'MRP' },
           { key: 'purchasePercentage', label: 'Purchase %' }, { key: 'salesPercentage', label: 'Sales %' },
           { key: 'minimumStock', label: 'Min. stock' }, { key: 'active', label: 'Status' }
         ],
@@ -299,13 +303,13 @@ export class MasterPageComponent implements OnInit {
           { ...commonText('partNo', 'Part number', true), maxLength: 100 },
           {
             ...commonText('name', 'Product name', true), maxLength: 200,
-            pattern: '^[a-zA-Z0-9 .,\\*#@&()]+$'
+            pattern: '^[a-zA-Z0-9 .,\\*#@&()/\\-]+$'
           },
           { key: 'description', label: 'Description', type: 'textarea', maxLength: 1000 },
           { key: 'categoryId', label: 'Category', type: 'select', required: true, options: [] },
           { key: 'brandId', label: 'Brand', type: 'select', required: true, options: [] },
           { key: 'purchasePrice', label: 'Purchase price', type: 'number', required: true, min: 0, step: '0.01' },
-          { key: 'sellingPrice', label: 'MRP (Maximum Retail Price)', type: 'number', required: true, min: 0, step: '0.01' },
+          { key: 'sellingPrice', label: 'MRP', type: 'number', required: true, min: 0, step: '0.01' },
           { key: 'purchasePercentage', label: 'Purchase Percentage (%)', type: 'number' },
           { key: 'salesPercentage', label: 'Sales Percentage (%)', type: 'number' },
           { key: 'minimumStock', label: 'Minimum stock', type: 'number', required: true, min: 0, step: '0.001' },

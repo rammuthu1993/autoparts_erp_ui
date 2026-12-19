@@ -131,6 +131,42 @@
       </div>
 
       <div class="topbar-actions">
+        <div class="theme-switcher" role="group" aria-label="Color theme">
+          <button
+            type="button"
+            class="theme-option"
+            [class.active]="theme() === 'light'"
+            (click)="setTheme('light')"
+            appTooltip="Light theme"
+            aria-label="Light theme"
+          >
+            <span class="theme-swatch swatch-light" aria-hidden="true"></span>
+            <span>Light</span>
+          </button>
+          <button
+            type="button"
+            class="theme-option"
+            [class.active]="theme() === 'eye-care'"
+            (click)="setTheme('eye-care')"
+            appTooltip="Eye-safety gray theme"
+            aria-label="Eye-safety gray theme"
+          >
+            <span class="theme-swatch swatch-eye-care" aria-hidden="true"></span>
+            <span>Gray</span>
+          </button>
+          <button
+            type="button"
+            class="theme-option"
+            [class.active]="theme() === 'dark'"
+            (click)="setTheme('dark')"
+            appTooltip="Dark theme"
+            aria-label="Dark theme"
+          >
+            <span class="theme-swatch swatch-dark" aria-hidden="true"></span>
+            <span>Dark</span>
+          </button>
+        </div>
+
         @if (canAccessAi()) {
           <a class="header-action-link" routerLink="/ai-assistant" appTooltip="AI Assistant">
             <app-icon name="brain" [size]="16" />

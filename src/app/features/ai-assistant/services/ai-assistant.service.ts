@@ -53,6 +53,14 @@ export class AiAssistantService {
     );
   }
 
+  submitMessageFeedback(conversationId: string, messageId: number, feedback: 'UP' | 'DOWN'): Observable<void> {
+    return this.http.post<void>(
+      `${this.baseUrl}/conversations/${conversationId}/messages/${messageId}/feedback`,
+      { feedback },
+      { context: new HttpContext().set(SKIP_GLOBAL_LOADING, true) }
+    );
+  }
+
   uploadKnowledgeDocument(payload: KnowledgeUploadPayload): Observable<KnowledgeDocument> {
     const formData = new FormData();
     formData.append('file', payload.file);
@@ -64,6 +72,7 @@ export class AiAssistantService {
     if (payload.effectiveFrom) formData.append('effectiveFrom', payload.effectiveFrom);
     if (payload.effectiveUntil) formData.append('effectiveUntil', payload.effectiveUntil);
 
+    formData.append('async', 'true');
     return this.http.post<KnowledgeDocument>(this.documentsUrl, formData, {
       context: new HttpContext().set(SKIP_GLOBAL_LOADING, true)
     });

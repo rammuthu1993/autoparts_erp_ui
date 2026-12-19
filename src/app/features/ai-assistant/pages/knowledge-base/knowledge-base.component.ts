@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -26,6 +26,17 @@ const ALLOWED_EXTENSIONS = ['.pdf', '.txt', '.md', '.markdown', '.csv', '.html',
 export class KnowledgeBaseComponent implements OnInit {
   private readonly ai = inject(AiAssistantService);
   private readonly authState = inject(AuthStateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.pollTimer !== null) {
+        clearTimeout(this.pollTimer);
+        this.pollTimer = null;
+      }
+    });
+  }
 
   readonly isAdmin = computed(() => this.authState.hasRole('ROLE_ADMIN'));
   readonly canManageDocuments = computed(
@@ -175,7 +186,9 @@ export class KnowledgeBaseComponent implements OnInit {
       next: doc => {
         this.uploading.set(false);
         this.uploadSuccess.set(
-          `Uploaded "${doc.title}" (${doc.documentCode} v${doc.version}) — ${doc.chunkCount} chunks indexed (${doc.approvalStatus}).`
+          doc.ingestionStatus === 'COMPLETED'
+            ? `Uploaded "${doc.title}" (${doc.documentCode} v${doc.version}) — ${doc.chunkCount} chunks indexed (${doc.approvalStatus}).`
+            : `Queued "${doc.title}" (${doc.documentCode} v${doc.version}) for background indexing (${doc.ingestionStatus}).`
         );
         this.selectedFile.set(null);
         this.documentCode.set('');
@@ -203,11 +216,13 @@ export class KnowledgeBaseComponent implements OnInit {
       size: 10
     }).subscribe({
       next: res => {
-        this.documents.set(res.content ?? []);
+        const items = res.content ?? [];
+        this.documents.set(items);
         this.page.set(res.page ?? 0);
         this.totalPages.set(res.totalPages ?? 0);
         this.totalElements.set(res.totalElements ?? 0);
         this.loadingList.set(false);
+        this.schedulePollIfIngesting(items);
       },
       error: (err: HttpErrorResponse) => {
         this.loadingList.set(false);
@@ -303,6 +318,19 @@ export class KnowledgeBaseComponent implements OnInit {
 
   nextPage(): void {
     if (this.page() + 1 < this.totalPages()) this.loadDocuments(this.page() + 1);
+  }
+
+  private schedulePollIfIngesting(items: KnowledgeDocument[]): void {
+    if (this.pollTimer !== null) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+    }
+    const hasInProgress = items.some(d =>
+      ['EXTRACTING', 'CHUNKING', 'EMBEDDING', 'INDEXING'].includes(d.ingestionStatus)
+    );
+    if (hasInProgress && typeof setTimeout !== 'undefined') {
+      this.pollTimer = setTimeout(() => this.loadDocuments(this.page()), 2500);
+    }
   }
 
   private setDocBusy(id: string, busy: boolean): void {

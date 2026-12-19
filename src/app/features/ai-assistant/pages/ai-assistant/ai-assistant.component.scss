@@ -722,3 +722,112 @@
     display: none;
   }
 }
+
+.copy-msg-btn {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--erp-border);
+  border-radius: 6px;
+  background: var(--erp-surface);
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.copy-msg-btn:hover {
+  background: var(--erp-surface-hover);
+  color: var(--erp-text-primary);
+}
+
+.formatted-markdown p {
+  margin: 0 0 6px;
+}
+
+.formatted-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.formatted-markdown ul,
+.formatted-markdown ol {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.formatted-markdown li {
+  margin-bottom: 3px;
+}
+
+.formatted-markdown hr {
+  margin: 10px 0;
+  border: none;
+  border-top: 1px solid var(--erp-border);
+}
+
+.formatted-markdown code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.06);
+  font-size: 12px;
+}
+
+.message-actions-inline {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.feedback-btn {
+  padding: 2px 6px;
+  border: 1px solid var(--erp-border);
+  border-radius: 6px;
+  background: var(--erp-surface);
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.feedback-btn:hover,
+.feedback-btn.active {
+  opacity: 1;
+  border-color: var(--erp-primary);
+  background: color-mix(in srgb, var(--erp-primary) 10%, var(--erp-surface));
+}
+
+.message-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+
+.message.from-user .message-footer {
+  justify-content: flex-end;
+}
+
+.copy-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--erp-border);
+  border-radius: 6px;
+  background: var(--erp-surface);
+  color: var(--erp-text-secondary);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.copy-icon-btn:hover {
+  background: var(--erp-surface-hover);
+  color: var(--erp-text-primary);
+}
+
+.copy-icon-btn.copied {
+  color: #15803d;
+  border-color: #86efac;
+  background: #f0fdf4;
+}

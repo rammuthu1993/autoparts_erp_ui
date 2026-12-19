@@ -1,15 +1,28 @@
-import { Directive, ElementRef, HostListener, Input, OnDestroy, inject } from '@angular/core';
+import { Directive, ElementRef, HostListener, Input, OnChanges, OnDestroy, SimpleChanges, inject } from '@angular/core';
 
 @Directive({
   selector: '[appTooltip]',
   standalone: true
 })
-export class AppTooltipDirective implements OnDestroy {
+export class AppTooltipDirective implements OnChanges, OnDestroy {
   @Input('appTooltip') text = '';
   @Input() appTooltipPosition: 'top' | 'bottom' = 'top';
+  @Input() appTooltipHideOnClick = true;
 
   private readonly el = inject(ElementRef<HTMLElement>);
   private tooltipEl: HTMLElement | null = null;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['text'] && !changes['text'].firstChange && this.tooltipEl) {
+      const label = this.text?.trim();
+      if (!label) {
+        this.removeTooltip();
+      } else {
+        this.tooltipEl.textContent = label;
+        this.positionTooltip(this.tooltipEl);
+      }
+    }
+  }
 
   @HostListener('mouseenter')
   @HostListener('focusin')
@@ -23,7 +36,11 @@ export class AppTooltipDirective implements OnDestroy {
     tip.textContent = label;
     document.body.appendChild(tip);
     this.tooltipEl = tip;
+    this.positionTooltip(tip);
+    requestAnimationFrame(() => tip.classList.add('visible'));
+  }
 
+  private positionTooltip(tip: HTMLElement): void {
     const rect = this.el.nativeElement.getBoundingClientRect();
     const tipRect = tip.getBoundingClientRect();
     const gap = 8;
@@ -43,14 +60,19 @@ export class AppTooltipDirective implements OnDestroy {
 
     tip.style.top = `${Math.round(top)}px`;
     tip.style.left = `${Math.round(left)}px`;
-    requestAnimationFrame(() => tip.classList.add('visible'));
   }
 
   @HostListener('mouseleave')
   @HostListener('focusout')
-  @HostListener('click')
   onHide(): void {
     this.removeTooltip();
+  }
+
+  @HostListener('click')
+  onClick(): void {
+    if (this.appTooltipHideOnClick) {
+      this.removeTooltip();
+    }
   }
 
   ngOnDestroy(): void {

@@ -39,6 +39,8 @@ export interface SaleCreateRequest {
   payments?: SalePaymentRequest[];
   notes?: string;
   packingForwardingAmount?: number;
+  roundOffEnabled?: boolean;
+  settleBill?: boolean;
 }
 export interface SaleProductResponse {
   uuid: string;

@@ -10,7 +10,7 @@
         }
       </p>
     </div>
-    @if (type() === 'inventory' && canAdjustStock) { <button class="primary" (click)="openNewStockAdjustment()">+ Add / adjust stock</button> }
+    @if (type() === 'inventory' && canAdjustStock && (inventoryTab() === 'stock' || inventoryTab() === 'movements')) { <button class="primary" (click)="openNewStockAdjustment()">+ Add / adjust stock</button> }
     @if (type() === 'cash-register' && canCreateRegister) { <button class="primary" (click)="showRegisterForm.set(true)">Configure Main Counter</button> }
   </header>
 
@@ -37,33 +37,46 @@
   }
 
   @if (type() === 'inventory') {
-    <div class="toolbar">
-      <button type="button" [class]="inventoryTab() === 'stock' ? 'primary' : 'secondary'" (click)="inventoryTab.set('stock'); loadStock()">Stock register</button>
-      <button type="button" [class]="inventoryTab() === 'movements' ? 'primary' : 'secondary'" (click)="inventoryTab.set('movements'); loadMovements()">Movements</button>
-      <input aria-label="Search inventory" [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Search by code, name or notes">
-      @if (inventoryTab() === 'stock') {
-        <select aria-label="Stock status" [value]="stockStatusFilter()" (change)="stockStatusFilter.set($any($event.target).value); page.set(0); loadStock()">
-          <option value="ALL">All stock</option>
-          <option value="IN_STOCK">In stock</option>
-          <option value="LOW_STOCK">Low stock</option>
-          <option value="OUT_OF_STOCK">Out of stock</option>
-        </select>
-      } @else {
-        <select aria-label="Movement type" [value]="movementTypeFilter()" (change)="movementTypeFilter.set($any($event.target).value); movementPage.set(0); loadMovements()">
-          <option value="">All movement types</option>
-          <option value="PURCHASE_RECEIPT">Purchase receipt</option>
-          <option value="SALE">Sale</option>
-          <option value="SALES_RETURN">Sales return</option>
-          <option value="SALES_CANCELLATION">Sales cancellation</option>
-          <option value="PURCHASE_RETURN">Purchase return</option>
-          <option value="ADJUSTMENT">Adjustment</option>
-          <option value="RECONCILIATION">Reconciliation</option>
-          <option value="OPENING_STOCK">Opening stock</option>
-        </select>
-        <input type="date" aria-label="From date" [value]="movementFromDate()" (change)="movementFromDate.set($any($event.target).value); movementPage.set(0); loadMovements()">
-        <input type="date" aria-label="To date" [value]="movementToDate()" (change)="movementToDate.set($any($event.target).value); movementPage.set(0); loadMovements()">
+    <div class="tabs" role="tablist" aria-label="Inventory sections">
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'stock'" [class.active]="inventoryTab() === 'stock'" (click)="inventoryTab.set('stock'); loadStock()">Stock register</button>
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'movements'" [class.active]="inventoryTab() === 'movements'" (click)="inventoryTab.set('movements'); loadMovements()">Movements</button>
+      @if (canViewProducts) {
+        <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'products'" [class.active]="inventoryTab() === 'products'" (click)="inventoryTab.set('products')">Products</button>
+      }
+      @if (canCreateProducts) {
+        <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'add-product'" [class.active]="inventoryTab() === 'add-product'" (click)="inventoryTab.set('add-product')">Add Products</button>
       }
     </div>
+    @if (inventoryTab() === 'stock' || inventoryTab() === 'movements') {
+      <div class="toolbar">
+        <input aria-label="Search inventory" [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Search by code, name or notes">
+        @if (inventoryTab() === 'stock') {
+          <select aria-label="Stock status" [value]="stockStatusFilter()" (change)="stockStatusFilter.set($any($event.target).value); page.set(0); loadStock()">
+            <option value="ALL">All stock</option>
+            <option value="IN_STOCK">In stock</option>
+            <option value="LOW_STOCK">Low stock</option>
+            <option value="OUT_OF_STOCK">Out of stock</option>
+          </select>
+          <button type="button" class="secondary" (click)="exportInventoryStockExcel()" [disabled]="exportingStock() || loading()">
+            {{ exportingStock() ? 'Exporting…' : 'Export Excel' }}
+          </button>
+        } @else {
+          <select aria-label="Movement type" [value]="movementTypeFilter()" (change)="movementTypeFilter.set($any($event.target).value); movementPage.set(0); loadMovements()">
+            <option value="">All movement types</option>
+            <option value="PURCHASE_RECEIPT">Purchase receipt</option>
+            <option value="SALE">Sale</option>
+            <option value="SALES_RETURN">Sales return</option>
+            <option value="SALES_CANCELLATION">Sales cancellation</option>
+            <option value="PURCHASE_RETURN">Purchase return</option>
+            <option value="ADJUSTMENT">Adjustment</option>
+            <option value="RECONCILIATION">Reconciliation</option>
+            <option value="OPENING_STOCK">Opening stock</option>
+          </select>
+          <input type="date" aria-label="From date" [value]="movementFromDate()" (change)="movementFromDate.set($any($event.target).value); movementPage.set(0); loadMovements()">
+          <input type="date" aria-label="To date" [value]="movementToDate()" (change)="movementToDate.set($any($event.target).value); movementPage.set(0); loadMovements()">
+        }
+      </div>
+    }
   }
 
   @if (type() === 'cash-register') {
@@ -79,7 +92,7 @@
     </div>
   }
 
-  @if (loading()) {
+  @if (loading() && (type() !== 'inventory' || inventoryTab() === 'stock' || inventoryTab() === 'movements')) {
     @if (type() === 'cash-register' && cashTab() === 'registers') {
       <app-skeleton variant="cards" [count]="3" />
     } @else {
@@ -135,6 +148,7 @@
         <div><span>In stock</span><strong>{{ sum.inStockProducts }}</strong></div>
         <div><span>Low stock</span><strong class="warning-text">{{ sum.lowStockProducts }}</strong></div>
         <div><span>Out of stock</span><strong class="warning-text">{{ sum.outOfStockProducts }}</strong></div>
+        <div><span>Total purchase value</span><strong>{{ money(sum.totalPurchaseValue) }}</strong></div>
       </div>
     }
     <div class="table-card"><div class="table-scroll"><table>
@@ -182,6 +196,14 @@
       </tbody>
     </table></div>
     <footer class="table-footer"><span>Page {{ movementPage()+1 }} of {{ movementTotalPages() || 1 }}</span><div><button class="secondary" [disabled]="movementPage()===0" (click)="movementPage.set(movementPage()-1); loadMovements()">Previous</button><button class="secondary" [disabled]="movementPage()+1>=movementTotalPages()" (click)="movementPage.set(movementPage()+1); loadMovements()">Next</button></div></footer></div>
+  }
+
+  @if (type() === 'inventory' && inventoryTab() === 'products' && canViewProducts) {
+    <app-master-page [embedded]="true" embeddedMasterType="products" />
+  }
+
+  @if (type() === 'inventory' && inventoryTab() === 'add-product' && canCreateProducts) {
+    <app-product-create-page [embedded]="true" (completed)="onEmbeddedProductsSaved()" />
   }
 
   @if (!loading() && type() === 'cash-register' && cashTab() === 'registers') {

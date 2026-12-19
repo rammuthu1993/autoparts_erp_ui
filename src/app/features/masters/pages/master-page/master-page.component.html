@@ -1,19 +1,21 @@
 <section class="master-page">
-  <div class="page-heading">
-    <div>
-      <div class="eyebrow">MASTER DATA</div>
-      <h1>{{ config().title }}</h1>
-      <p>Manage your {{ config().title.toLowerCase() }} and keep business records accurate.</p>
+  @if (!embedded) {
+    <div class="page-heading">
+      <div>
+        <div class="eyebrow">MASTER DATA</div>
+        <h1>{{ config().title }}</h1>
+        <p>Manage your {{ config().title.toLowerCase() }} and keep business records accurate.</p>
+      </div>
+      <div class="heading-actions">
+        @if (supportsStatusAndExport()) {
+          <button class="secondary-button" type="button" (click)="exportToExcel()" [attr.data-tooltip]="'Export ' + config().title.toLowerCase()">⭳ Export Excel</button>
+        }
+        @if (canCreate() && config().type !== 'products') {
+          <button class="primary-button" type="button" (click)="openCreate()" [attr.data-tooltip]="'Add ' + config().singular">＋ Add {{ config().singular }}</button>
+        }
+      </div>
     </div>
-    <div class="heading-actions">
-      @if (supportsStatusAndExport()) {
-        <button class="secondary-button" type="button" (click)="exportToExcel()" [attr.data-tooltip]="'Export ' + config().title.toLowerCase()">⭳ Export Excel</button>
-      }
-      @if (canCreate() && config().type !== 'products') {
-        <button class="primary-button" type="button" (click)="openCreate()" [attr.data-tooltip]="'Add ' + config().singular">＋ Add {{ config().singular }}</button>
-      }
-    </div>
-  </div>
+  }
 
   <div class="toolbar">
     <div class="toolbar-filters">
@@ -42,6 +44,9 @@
         <input class="filter-input" type="search" [value]="stateFilter()" placeholder="State"
           aria-label="Filter by state" (input)="onStateFilterChange($any($event.target).value)" />
       }
+      @if (embedded && supportsStatusAndExport()) {
+        <button class="secondary-button" type="button" (click)="exportToExcel()" [attr.data-tooltip]="'Export ' + config().title.toLowerCase()">⭳ Export Excel</button>
+      }
     </div>
     <div class="record-count">
       @if (loading()) { Loading… } @else { {{ totalElements() }} records }
@@ -62,7 +67,7 @@
           <tr>
             @for (column of config().columns; track column.key) {
               <th
-                [class.numeric-cell]="column.key === 'sellingPrice' || column.key === 'minimumStock'">
+                [class.numeric-cell]="column.key === 'sellingPrice' || column.key === 'purchasePrice' || column.key === 'minimumStock'">
                 @if (column.sortable && column.sortKey) {
                   <button class="sort-header" type="button" (click)="onSortChange(column.sortKey)">
                     <span>{{ column.label }}</span>
@@ -84,7 +89,7 @@
             <tr>
               @for (column of config().columns; track column.key) {
                 <td
-                  [class.numeric-cell]="column.key === 'sellingPrice' || column.key === 'minimumStock'"
+                  [class.numeric-cell]="column.key === 'sellingPrice' || column.key === 'purchasePrice' || column.key === 'minimumStock'"
                   [class.code-cell]="column.key === 'productCode' || column.key === 'partNo'">
                   @if (column.key === 'active') {
                     <span class="status-pill" [class.inactive]="row.active !== true">{{ display(row, column.key) }}</span>

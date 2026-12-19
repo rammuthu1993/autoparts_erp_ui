@@ -116,9 +116,11 @@ export class SalesPageComponent implements OnInit {
     supplyType: ['INTRA_STATE' as SupplyType, Validators.required],
     notes: ['', Validators.maxLength(1000)],
     packingForwardingAmount: [0, [Validators.min(0)]],
+    roundOffEnabled: [true],
     paymentMethod: ['CREDIT' as PaymentMethod, Validators.required],
     fundType: ['PETTY_CASH' as FundType],
     amountReceived: [0 as number, [Validators.min(0)]],
+    settleBill: [false],
     products: this.fb.array([this.createLine()])
   });
 
@@ -237,18 +239,73 @@ export class SalesPageComponent implements OnInit {
   onProductSelected(index: number): void {
     const line = this.productLines.at(index);
     const product = this.products().find(item => item.uuid === line.get('productUuid')?.value);
-    if (product) {
-      const mrp = Number(product.sellingPrice ?? 0);
-      const minimumSalesPct = Math.max(0, Math.min(100, Number(product.salesPercentage ?? 0)));
-      line.patchValue({
-        unitPrice: mrp,
-        discountPercentage: minimumSalesPct,
-        discountAmount: this.roundMoney(mrp * minimumSalesPct / 100)
+    if (!product) {
+      line.reset({
+        productUuid: null,
+        quantity: 1,
+        unitPrice: 0,
+        discountPercentage: 0,
+        discountAmount: 0
       });
       this.validateSaleLine(index);
-      if (index === this.productLines.length - 1) this.addLine(1);
+      this.refreshTaxPreview();
+      return;
     }
+    const mrp = Number(product.sellingPrice ?? 0);
+    const minimumSalesPct = Math.max(0, Math.min(100, Number(product.salesPercentage ?? 0)));
+    line.patchValue({
+      unitPrice: mrp,
+      discountPercentage: minimumSalesPct
+    });
+    this.validateSaleLine(index);
+    this.validateDiscount(index);
+    if (index === this.productLines.length - 1) this.addLine(1);
     this.refreshTaxPreview();
+  }
+
+  onQuantityChange(index: number): void {
+    this.validateSaleLine(index);
+    this.validateDiscount(index);
+  }
+
+  lineConfiguredUnitDiscountAmount(index: number): number {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value) return 0;
+    const unitPrice = Math.max(0, Number(line.get('unitPrice')?.value ?? 0));
+    const discountPct = Math.max(0, Math.min(100, Number(line.get('discountPercentage')?.value ?? 0)));
+    return this.roundMoney(unitPrice * discountPct / 100);
+  }
+
+  lineUnitDiscountAmount(index: number): number {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value) return 0;
+    const quantity = Number(line.get('quantity')?.value ?? 0);
+    const amount = Math.max(0, Number(line.get('discountAmount')?.value ?? 0));
+    if (quantity > 0) return this.roundMoney(amount / quantity);
+    return this.lineConfiguredUnitDiscountAmount(index);
+  }
+
+  effectiveDiscountPercentage(index: number): number {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value) return 0;
+    const quantity = Math.max(0, Number(line.get('quantity')?.value ?? 0));
+    const unitPrice = Math.max(0, Number(line.get('unitPrice')?.value ?? 0));
+    const gross = this.roundMoney(quantity * unitPrice);
+    if (gross <= 0) return 0;
+    const amount = Math.max(0, Number(line.get('discountAmount')?.value ?? 0));
+    return this.roundMoney(Math.max(0, Math.min(100, (amount / gross) * 100)));
+  }
+
+  isTotalDiscountOverridden(index: number): boolean {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value) return false;
+    const quantity = Math.max(0, Number(line.get('quantity')?.value ?? 0));
+    const unitPrice = Math.max(0, Number(line.get('unitPrice')?.value ?? 0));
+    const gross = this.roundMoney(quantity * unitPrice);
+    const discountPct = Math.max(0, Math.min(100, Number(line.get('discountPercentage')?.value ?? 0)));
+    const expected = this.roundMoney(gross * discountPct / 100);
+    const actual = this.roundMoney(Math.max(0, Number(line.get('discountAmount')?.value ?? 0)));
+    return Math.abs(actual - expected) >= 0.01;
   }
 
   availableQuantity(productUuid: string | null | undefined): number | null {
@@ -279,9 +336,11 @@ export class SalesPageComponent implements OnInit {
     if (!line || !line.get('productUuid')?.value) return 0;
     const quantity = Math.max(0, Number(line.get('quantity')?.value ?? 0));
     const unitPrice = this.roundMoney(Math.max(0, Number(line.get('unitPrice')?.value ?? 0)));
+    const gross = this.roundMoney(quantity * unitPrice);
+    const rawAmount = Math.max(0, Math.min(gross, Number(line.get('discountAmount')?.value ?? 0)));
     const discountPct = Math.max(0, Math.min(100, Number(line.get('discountPercentage')?.value ?? 0)));
-    const discount = this.roundMoney(this.roundMoney(quantity * unitPrice) * discountPct / 100);
-    return this.roundMoney(Math.max(0, this.roundMoney(quantity * unitPrice) - discount));
+    const discount = rawAmount > 0 ? this.roundMoney(rawAmount) : this.roundMoney(gross * discountPct / 100);
+    return this.roundMoney(Math.max(0, gross - discount));
   }
 
   lineTaxAmount(index: number): number {
@@ -359,6 +418,10 @@ export class SalesPageComponent implements OnInit {
     delete existing['duplicateProduct'];
     quantityControl?.setErrors({ ...existing, ...errors });
     if (!Object.keys(existing).length && !Object.keys(errors).length) quantityControl?.setErrors(null);
+    this.validateDiscountBounds(index);
+  }
+
+  onDiscountPercentageChange(index: number): void {
     this.validateDiscount(index);
   }
 
@@ -367,12 +430,37 @@ export class SalesPageComponent implements OnInit {
     if (!line) return;
     const quantity = Number(line.get('quantity')?.value ?? 0);
     const price = Number(line.get('unitPrice')?.value ?? 0);
+    this.validateDiscountBounds(index);
+    const discount = Number(line.get('discountPercentage')?.value ?? 0);
+    const gross = this.roundMoney(Math.max(0, quantity) * Math.max(0, price));
+    const discountAmount = this.roundMoney(gross * Math.max(0, Math.min(100, discount)) / 100);
+    line.get('discountAmount')?.setValue(discountAmount, { emitEvent: false });
+    this.refreshTaxPreview();
+  }
+
+  private validateDiscountBounds(index: number): void {
+    const line = this.productLines.at(index);
+    if (!line) return;
     const discountControl = line.get('discountPercentage');
     const discount = Number(discountControl?.value ?? 0);
     const errors = { ...(discountControl?.errors ?? {}) };
     delete errors['exceedsLineValue'];
     if (discount < 0 || discount > 100) errors['exceedsLineValue'] = true;
     discountControl?.setErrors(Object.keys(errors).length ? errors : null);
+  }
+
+  onDiscountAmountChange(index: number): void {
+    const line = this.productLines.at(index);
+    if (!line) return;
+    const quantity = Number(line.get('quantity')?.value ?? 0);
+    const price = Number(line.get('unitPrice')?.value ?? 0);
+    const gross = this.roundMoney(Math.max(0, quantity) * Math.max(0, price));
+    const amountControl = line.get('discountAmount');
+    const amount = Number(amountControl?.value ?? 0);
+    const errors = { ...(amountControl?.errors ?? {}) };
+    delete errors['exceedsLineValue'];
+    if (amount < 0 || (gross > 0 && amount > gross)) errors['exceedsLineValue'] = true;
+    amountControl?.setErrors(Object.keys(errors).length ? errors : null);
     this.refreshTaxPreview();
   }
 
@@ -420,8 +508,9 @@ export class SalesPageComponent implements OnInit {
       const quantity = Number(line.quantity ?? 0);
       const unitPrice = this.roundMoney(Number(line.unitPrice ?? 0));
       const gross = this.roundMoney(quantity * unitPrice);
+      const rawAmount = Math.max(0, Math.min(gross, Number(line.discountAmount ?? 0)));
       const discountPct = Math.max(0, Math.min(100, Number(line.discountPercentage ?? 0)));
-      const discount = this.roundMoney(gross * discountPct / 100);
+      const discount = rawAmount > 0 ? this.roundMoney(rawAmount) : this.roundMoney(gross * discountPct / 100);
       const taxable = this.roundMoney(Math.max(0, gross - discount));
 
       subtotal = this.roundMoney(subtotal + gross);
@@ -449,12 +538,11 @@ export class SalesPageComponent implements OnInit {
     }
 
     const packingForwarding = Math.max(0, Number(this.form.controls.packingForwardingAmount.value ?? 0) || 0);
-    // Keep the invoice total exact to paise. Any commercial adjustment is
-    // entered explicitly as Packing & Forwarding; do not apply a hidden round-off.
-    const grandTotal = this.roundMoney(
+    const exactGrandTotal = this.roundMoney(
       taxableTotal + cgstTotal + sgstTotal + igstTotal + packingForwarding
     );
-    const roundOffAmount = 0;
+    const grandTotal = Math.round(exactGrandTotal);
+    const roundOffAmount = this.roundMoney(grandTotal - exactGrandTotal);
     const previousGrandTotal = this.taxPreview().grandTotal;
     this.taxPreview.set({
       subtotal, discount: discountTotal, taxableAmount: taxableTotal,
@@ -742,14 +830,13 @@ export class SalesPageComponent implements OnInit {
       supplyType: raw.supplyType!,
       notes: raw.notes || undefined,
       packingForwardingAmount: Math.max(0, Number(raw.packingForwardingAmount ?? 0) || 0),
+      roundOffEnabled: true,
+      settleBill: !!raw.settleBill && paymentMethod !== 'CREDIT' && amountReceived > 0 && amountReceived < this.taxPreview().grandTotal,
       products: (raw.products ?? []).filter(line => !!line.productUuid).map(line => ({
         productUuid: line.productUuid!,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
-        discountAmount: this.roundMoney(
-          Number(line.quantity) * Number(line.unitPrice) *
-          Number(line.discountPercentage ?? 0) / 100
-        )
+        discountAmount: this.roundMoney(Math.max(0, Number(line.discountAmount ?? 0)))
       })),
       payments: this.editingDraftUuid()
         ? this.editingInitialPayments()
@@ -766,7 +853,8 @@ export class SalesPageComponent implements OnInit {
     const preview = this.taxPreview();
     const totalQty = selectedLines.reduce((sum, { line }) => sum + Number(line.get('quantity')?.value ?? 0), 0);
     const totalGst = Number((preview.cgstAmount + preview.sgstAmount + preview.igstAmount).toFixed(2));
-    const balanceDue = Math.max(0, Number((preview.grandTotal - amountReceived).toFixed(2)));
+    const isSettled = !!raw.settleBill && paymentMethod !== 'CREDIT' && amountReceived > 0 && amountReceived < preview.grandTotal;
+    const balanceDue = isSettled ? 0 : Math.max(0, Number((preview.grandTotal - amountReceived).toFixed(2)));
 
     const summary: BillConfirmSummary = {
       title: completeAfterCreate ? 'Review & Confirm Sales Invoice' : 'Review & Confirm Sales Draft',
@@ -901,7 +989,11 @@ export class SalesPageComponent implements OnInit {
 
   createBalancePreview(): number {
     const received = Number(this.form.controls.amountReceived.value ?? 0);
-    return Math.max(0, this.taxPreview().grandTotal - received);
+    const grandTotal = this.taxPreview().grandTotal;
+    if (this.form.controls.settleBill.value && received > 0 && received < grandTotal) {
+      return 0;
+    }
+    return Math.max(0, grandTotal - received);
   }
 
   paymentMethodLabel(value: PaymentMethod | string): string {
@@ -984,7 +1076,7 @@ export class SalesPageComponent implements OnInit {
   }
 
   netPayableForSale(sale: SaleResponse): number {
-    if (sale.status === 'CANCELLED') return 0;
+    if (sale.status === 'CANCELLED' || sale.paymentStatus === 'SETTLED') return 0;
     return this.roundMoney(Math.max(0, this.netInvoiceForSale(sale) - this.netPaidForSale(sale)));
   }
 
@@ -1409,7 +1501,10 @@ export class SalesPageComponent implements OnInit {
           <div class="totals">
             <div><span>Subtotal</span><b class="num">${money(sale.subtotal)}</b></div>
             <div><span>Packing &amp; Forwarding</span><b class="num">${money(sale.packingForwardingAmount)}</b></div>
+            ${Number(sale.roundOffAmount ?? 0) !== 0 ? `<div><span>Round Off</span><b class="num">${money(sale.roundOffAmount)}</b></div>` : ''}
             <div class="grand"><span>Grand Total</span><b class="num">${money(sale.grandTotal)}</b></div>
+            ${Number(sale.paidAmount ?? 0) > 0 ? `<div><span>Received Amount</span><b class="num">${money(sale.paidAmount)}</b></div>` : ''}
+            ${sale.paymentStatus === 'SETTLED' ? `<div><span>Payment Status</span><b class="num">SETTLED</b></div><div style="grid-column:1/-1;color:#15803d;font-weight:600;padding-top:4px;">No further payment required — Account settled in full.</div>` : ''}
           </div>
         </div>
         <div class="terms">
@@ -1453,6 +1548,9 @@ export class SalesPageComponent implements OnInit {
     const plainMoney = (v: number | null | undefined) => Number(v ?? 0).toFixed(2);
     const billNo = sale.thermalBillNumber || sale.invoiceNumber;
     const pf = Number(sale.packingForwardingAmount ?? 0);
+    const roundOff = Number(sale.roundOffAmount ?? 0);
+    const paid = Number(sale.paidAmount ?? 0);
+    const isSettled = sale.paymentStatus === 'SETTLED';
     const items = sale.products ?? [];
     let itemsSubtotal = 0;
     const itemsHtml = items.map((item, index) => {
@@ -1475,7 +1573,7 @@ export class SalesPageComponent implements OnInit {
       </tr>`;
     }).join('');
     itemsSubtotal = Number(itemsSubtotal.toFixed(2));
-    const finalGrandTotal = Number((itemsSubtotal + pf).toFixed(2));
+    const finalGrandTotal = Number((itemsSubtotal + pf + roundOff).toFixed(2));
     const html = `<!doctype html><html data-thermal-80mm="true"><head><meta charset="utf-8"><style>
       @page { size: 80mm auto; margin: 2mm 2mm; }
       @media print {
@@ -1524,7 +1622,10 @@ export class SalesPageComponent implements OnInit {
         <div class="t-dot-hr"></div>
         <div class="t-row"><span>Subtotal</span><span>${plainMoney(itemsSubtotal)}</span></div>
         <div class="t-row"><span>Packing &amp; Forwarding</span><span>${plainMoney(pf)}</span></div>
+        ${roundOff !== 0 ? `<div class="t-row"><span>Round Off</span><span>${plainMoney(roundOff)}</span></div>` : ''}
         <div class="t-row"><b>Grand Total</b><b>${plainMoney(finalGrandTotal)}</b></div>
+        ${paid > 0 ? `<div class="t-row"><span>Received Amount</span><span>${plainMoney(paid)}</span></div>` : ''}
+        ${isSettled ? `<div class="t-row"><b>Status</b><b>SETTLED</b></div><div class="t-center" style="margin-top:3px;font-weight:bold;">NO FURTHER PAYMENT REQUIRED</div>` : ''}
         <div class="t-dot-hr"></div>
         <div>Rupees ${esc(this.amountInWordsThermal(finalGrandTotal))} only</div>
       </div>

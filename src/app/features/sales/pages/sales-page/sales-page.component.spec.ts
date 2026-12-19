@@ -224,7 +224,7 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     const headerText = Array.from(headers).map(header => header.textContent?.trim());
     expect(headerText).toEqual([
       '#', 'Product *', 'Part number', 'Qty *', 'MRP (₹) *',
-      'Discount (%)', 'GST', 'Line total (₹)', 'Action'
+      'Disc (%/₹)', 'Total Disc (₹)', 'GST', 'Line total (₹)', 'Action'
     ]);
 
     const rows = fixture.nativeElement.querySelectorAll('.billing-items-table tbody tr');

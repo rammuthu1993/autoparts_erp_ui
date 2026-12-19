@@ -369,14 +369,14 @@
   gap: 6px;
   margin: 12px 0 16px;
   padding: 12px 14px;
-  border: 1px solid var(--border-color, #dbe2ea);
+  border: 1px solid var(--erp-border);
   border-radius: 10px;
-  background: var(--surface-subtle, #f8fafc);
+  background: var(--erp-surface-subtle);
 }
 .barcode-scan-toolbar > label {
   font-size: 12px;
   font-weight: 700;
-  color: var(--text-primary, #1f2937);
+  color: var(--erp-text-primary);
 }
 .barcode-scan-control {
   display: flex;
@@ -388,13 +388,13 @@
   min-width: 180px;
   min-height: 40px;
   padding: 8px 11px;
-  border: 1px solid var(--border-color, #cbd5e1);
+  border: 1px solid var(--erp-border-strong);
   border-radius: 8px;
-  background: var(--surface, #fff);
-  color: var(--text-primary, #111827);
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
 }
 .barcode-scan-toolbar small {
-  color: var(--text-muted, #64748b);
+  color: var(--erp-text-muted);
   font-size: 11px;
 }
 @media (max-width: 600px) {

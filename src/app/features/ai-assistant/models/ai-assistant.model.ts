@@ -34,6 +34,7 @@ export interface AiMessage {
   content: string;
   createdAt: string;
   citations?: AiCitation[];
+  feedback?: 'UP' | 'DOWN' | null;
 }
 
 export interface AiConversationMessagesResponse {

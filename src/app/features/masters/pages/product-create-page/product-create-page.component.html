@@ -1,12 +1,14 @@
 <section class="product-create-page">
-  <header class="page-heading">
-    <div>
-      <div class="eyebrow">MASTER DATA / PRODUCTS</div>
-      <h1>Add Products</h1>
-      <p>Fill one product row at a time. A new row is added automatically when the current row is completed, or use Add Row.</p>
-    </div>
-    <button type="button" class="secondary-button" (click)="goBack()" [disabled]="saving()">← Back to Products</button>
-  </header>
+  @if (!embedded) {
+    <header class="page-heading">
+      <div>
+        <div class="eyebrow">MASTER DATA / PRODUCTS</div>
+        <h1>Add Products</h1>
+        <p>Fill one product row at a time. A new row is added automatically when the current row is completed, or use Add Row.</p>
+      </div>
+      <button type="button" class="secondary-button" (click)="goBack()" [disabled]="saving()">← Back to Products</button>
+    </header>
+  }
 
   @if (loadError()) { <div class="alert error">{{ loadError() }}</div> }
   @if (gstConfigurationError()) { <div class="alert error" role="alert">{{ gstConfigurationError() }}</div> }
@@ -73,7 +75,7 @@
                   (input)="onProductNameInput(row, $event)"
                   [class.invalid]="row.get('name')?.touched && row.get('name')?.invalid"
                   [attr.aria-invalid]="row.get('name')?.touched && row.get('name')?.invalid ? 'true' : null">
-                @if (fieldError(row, 'name', 'Product name', 'Use letters, numbers, spaces, or . , * # @ & ( )'); as err) {
+                @if (fieldError(row, 'name', 'Product name', 'Use letters, numbers, spaces, or . , * # @ & ( ) / -'); as err) {
                   <small class="field-error" role="alert">{{ err }}</small>
                 }
               </td>

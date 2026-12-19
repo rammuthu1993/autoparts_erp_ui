@@ -8,18 +8,21 @@
       <button type="button" class="close" (click)="vm.showAdjust.set(false)">×</button>
     </header>
     <form [formGroup]="vm.adjustmentForm" (ngSubmit)="vm.adjustStock()" class="form-grid" appFormValidation>
-      @if (!stock) {
-        <label class="wide-field">Product *
-          <select [ngModel]="vm.selected()?.productUuid || ''" (ngModelChange)="vm.selectAdjustmentProduct($event)" [ngModelOptions]="{standalone: true}" required>
-            <option value="" disabled>Select a product</option>
-            @for (product of vm.stockOptions(); track product.productUuid) {
-              <option [value]="product.productUuid">{{ product.productCode }} · {{ product.productName }} (Available: {{ product.quantity }} {{ product.unit }})</option>
-            }
-          </select>
-          @if (vm.stockOptionsLoading()) { <small>Loading products…</small> }
-          @if (!vm.stockOptionsLoading() && vm.stockOptions().length === 0) { <small class="field-error">No active products are available.</small> }
-        </label>
-      }
+      <label class="wide-field">Product *
+        <app-searchable-select
+          placeholder="Search by code, part no. or product name"
+          emptyText="No matching products"
+          [options]="vm.stockOptions()"
+          [valueFn]="stockValue"
+          [displayFn]="stockDisplay"
+          [detailFn]="stockDetail"
+          [metaFn]="stockMeta"
+          [ngModel]="vm.selected()?.productUuid || ''"
+          (ngModelChange)="vm.selectAdjustmentProduct($event)"
+          [ngModelOptions]="{standalone: true}" />
+        @if (vm.stockOptionsLoading()) { <small>Loading products…</small> }
+        @if (!vm.stockOptionsLoading() && vm.stockOptions().length === 0) { <small class="field-error">No active products are available.</small> }
+      </label>
       @if (vm.selected(); as selectedStock) {
         <div class="wide-field detail-lines">
           <div><span>Current available quantity</span><strong>{{ selectedStock.quantity }} {{ selectedStock.unit }}</strong></div>

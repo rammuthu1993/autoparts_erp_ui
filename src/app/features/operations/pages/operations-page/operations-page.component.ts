@@ -21,6 +21,8 @@ import { SkeletonComponent } from '../../../../shared/components/skeleton/skelet
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 import { BillConfirmDialogComponent, BillConfirmSummary } from '../../../../shared/components/bill-confirm-dialog/bill-confirm-dialog.component';
+import { MasterPageComponent } from '../../../masters/pages/master-page/master-page.component';
+import { ProductCreatePageComponent } from '../../../masters/pages/product-create-page/product-create-page.component';
 
 type OperationType = 'purchases' | 'inventory' | 'cash-register' | 'daily-closing';
 export type FundType = 'PETTY_CASH' | 'ACCOUNT';
@@ -65,7 +67,7 @@ export interface PurchaseLineRateHint {
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -118,9 +120,9 @@ export class OperationsPageComponent implements OnInit {
   private readonly productProcurementCache = new Map<string, any>();
 
   // Inventory summary, movements & reconciliation
-  readonly inventorySummary = signal<{ totalActiveProducts: number; inStockProducts: number; lowStockProducts: number; outOfStockProducts: number } | null>(null);
+  readonly inventorySummary = signal<{ totalActiveProducts: number; inStockProducts: number; lowStockProducts: number; outOfStockProducts: number; totalPurchaseValue: number } | null>(null);
   readonly stockStatusFilter = signal('ALL');
-  readonly inventoryTab = signal<'stock' | 'movements'>('stock');
+  readonly inventoryTab = signal<'stock' | 'movements' | 'products' | 'add-product'>('stock');
   readonly movements = signal<any[]>([]);
   readonly movementTypeFilter = signal('');
   readonly movementFromDate = signal('');
@@ -244,6 +246,8 @@ export class OperationsPageComponent implements OnInit {
   get canRecordPurchasePayment(): boolean { return this.auth.hasPermission('PURCHASES.PAYMENT_RECORD'); }
   get canAdjustStock(): boolean { return this.auth.hasPermission('INVENTORY.ADJUST'); }
   get canReconcileStock(): boolean { return this.auth.hasPermission('INVENTORY.RECONCILE'); }
+  get canViewProducts(): boolean { return this.auth.hasPermission('PRODUCTS.VIEW'); }
+  get canCreateProducts(): boolean { return this.auth.hasPermission('PRODUCTS.CREATE'); }
   get canCreateRegister(): boolean { return this.auth.hasPermission('CASH_REGISTER.CREATE') && !this.registers().some(r => r.active); }
   get canOpenRegister(): boolean { return this.auth.hasPermission('CASH_REGISTER.OPEN'); }
   get canCloseRegister(): boolean { return this.auth.hasPermission('CASH_REGISTER.CLOSE'); }
@@ -269,7 +273,20 @@ export class OperationsPageComponent implements OnInit {
         this.loadPurchases();
       }
     }
-    if (this.type() === 'inventory') { this.loadInventorySummary(); this.loadStock(); this.loadStockOptions(); }
+    if (this.type() === 'inventory') {
+      const requestedTab = this.route.snapshot.queryParamMap.get('tab');
+      if (requestedTab === 'movements') {
+        this.inventoryTab.set('movements');
+        this.loadMovements();
+      } else if (requestedTab === 'products' && this.canViewProducts) {
+        this.inventoryTab.set('products');
+      } else if (requestedTab === 'add-product' && this.canCreateProducts) {
+        this.inventoryTab.set('add-product');
+      }
+      this.loadInventorySummary();
+      this.loadStock();
+      this.loadStockOptions();
+    }
     if (this.type() === 'cash-register') {
       this.loadRegisters();
       this.loadSessionHistory();
@@ -975,6 +992,8 @@ export class OperationsPageComponent implements OnInit {
       .subscribe(s => this.inventorySummary.set(s));
   }
 
+  readonly exportingStock = signal(false);
+
   loadStock(): void {
     this.loading.set(true);
     let params = new HttpParams().set('page', String(this.page())).set('size', '20').set('sortBy', 'productName').set('sortDir', 'asc');
@@ -1069,6 +1088,13 @@ export class OperationsPageComponent implements OnInit {
       },
       error: () => { this.stockOptions.set([]); this.stockOptionsLoading.set(false); this.toast.error('Product stock options could not be loaded.'); }
     });
+  }
+
+  onEmbeddedProductsSaved(): void {
+    this.inventoryTab.set(this.canViewProducts ? 'products' : 'stock');
+    this.loadInventorySummary();
+    this.loadStock();
+    this.loadStockOptions();
   }
 
   openNewStockAdjustment(): void {
@@ -1571,6 +1597,41 @@ export class OperationsPageComponent implements OnInit {
         },
         error: e => this.toast.error(e?.error?.message || 'Daily closing failed.') });
   }
+  exportInventoryStockExcel(): void {
+    if (this.exportingStock()) return;
+    this.exportingStock.set(true);
+    let params = new HttpParams().set('page', '0').set('size', '1000').set('sortBy', 'productName').set('sortDir', 'asc');
+    if (this.search().trim()) params = params.set('search', this.search().trim());
+    const statusFilter = this.stockStatusFilter() || 'ALL';
+    if (statusFilter !== 'ALL') params = params.set('stockStatus', statusFilter);
+
+    this.http.get<Page<Stock>>(`${this.base}/inventory/stock/paged`, { params })
+      .pipe(finalize(() => this.exportingStock.set(false)))
+      .subscribe({
+        next: res => {
+          const rows = (res.content ?? []).map(s => ({
+            'SKU / Code': s.productCode ?? '',
+            'Part No.': s.partNo ?? '',
+            'Product Name': s.productName ?? '',
+            'Available Qty': Number(s.quantity ?? 0),
+            'Unit': s.unit ?? '',
+            'Reorder Level': Number(s.minimumStock ?? 0),
+            'Status': s.quantity <= 0 ? 'OUT OF STOCK' : (s.lowStock ? 'LOW STOCK' : 'IN STOCK')
+          }));
+          if (!rows.length) {
+            this.toast.error('No stock records match the selected filter to export.');
+            return;
+          }
+          const ws = XLSX.utils.json_to_sheet(rows);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'Inventory Stock');
+          const slug = statusFilter.toLowerCase().replace(/_/g, '-');
+          XLSX.writeFile(wb, `inventory-${slug}.xlsx`);
+        },
+        error: () => this.toast.error('Could not export inventory stock.')
+      });
+  }
+
   exportClosingExcel(c: Closing): void {
     const s = c.summary ?? {};
     const rows = [

@@ -108,13 +108,12 @@
 }
 
 .suggestion-main {
-  overflow: hidden;
   grid-column: 1;
   color: var(--erp-text-primary);
   font-size: 13px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .suggestion-detail {
