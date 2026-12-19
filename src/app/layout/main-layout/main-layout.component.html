@@ -1,8 +1,15 @@
-<div class="erp-shell" [class.sidebar-pinned]="sidebarPinned()">
+<div
+  class="erp-shell"
+  [class.sidebar-pinned]="sidebarPinned() && !billingFocusActive()"
+  [class.billing-focus-active]="billingFocusActive()"
+>
   <aside
     class="sidebar"
-    [class.pinned]="sidebarPinned()"
-    [class.mobile-expanded]="mobileExpanded()"
+    [class.pinned]="sidebarPinned() && !billingFocusActive()"
+    [class.mobile-expanded]="mobileExpanded() && !billingFocusActive()"
+    [attr.inert]="billingFocusActive() ? '' : null"
+    [attr.aria-hidden]="billingFocusActive() ? 'true' : null"
+    (click)="onSidebarInteraction($event)"
     aria-label="Main navigation"
   >
     <div class="sidebar-brand">
@@ -106,19 +113,21 @@
   <div class="main-area">
     <header class="topbar">
       <div class="topbar-left">
-        <button
-          class="sidebar-toggle-btn"
-          type="button"
-          (click)="toggleSidebar()"
-          [attr.aria-expanded]="sidebarPinned() || mobileExpanded()"
-          aria-label="Toggle navigation sidebar"
-        >
-          <app-icon name="menu" [size]="19" />
-        </button>
+        @if (!billingFocusActive()) {
+          <button
+            class="sidebar-toggle-btn"
+            type="button"
+            (click)="toggleSidebar()"
+            [attr.aria-expanded]="sidebarPinned() || mobileExpanded()"
+            aria-label="Toggle navigation sidebar"
+          >
+            <app-icon name="menu" [size]="19" />
+          </button>
+        }
 
         <nav class="breadcrumb" aria-label="Breadcrumb">
           @for (crumb of breadcrumbs(); track crumb.label; let last = $last) {
-            @if (crumb.route && !last) {
+            @if (crumb.route && !last && !billingFocusActive()) {
               <a class="breadcrumb-link" [routerLink]="crumb.route">{{ crumb.label }}</a>
             } @else {
               <span [class.breadcrumb-current]="last">{{ crumb.label }}</span>
@@ -128,65 +137,52 @@
             }
           }
         </nav>
+
+        @if (billingFocusActive()) {
+          <span class="focus-mode-indicator" role="status" aria-live="polite">
+            <span class="focus-mode-dot" aria-hidden="true"></span>
+            <span>Focus Mode</span>
+            @if (billingFocusDirty()) {
+              <span class="focus-mode-dirty">· Unsaved</span>
+            }
+          </span>
+        }
       </div>
 
       <div class="topbar-actions">
-        <div class="theme-switcher" role="group" aria-label="Color theme">
+        @if (billingFocusActive()) {
           <button
+            class="exit-focus-btn"
             type="button"
-            class="theme-option"
-            [class.active]="theme() === 'light'"
-            (click)="setTheme('light')"
-            appTooltip="Light theme"
-            aria-label="Light theme"
+            (click)="exitBillingFocus()"
+            [disabled]="billingFocusSaving()"
+            [appTooltip]="focusExitLabel"
+            [attr.aria-label]="focusExitLabel"
           >
-            <span class="theme-swatch swatch-light" aria-hidden="true"></span>
-            <span>Light</span>
+            <span>{{ focusExitLabel }}</span>
           </button>
+        } @else {
+          @if (canAccessAi()) {
+            <a class="header-action-link" routerLink="/ai-assistant" appTooltip="AI Assistant">
+              <app-icon name="brain" [size]="16" />
+              <span>AI Assistant</span>
+            </a>
+          }
           <button
+            class="header-icon-button refresh-page-btn"
             type="button"
-            class="theme-option"
-            [class.active]="theme() === 'eye-care'"
-            (click)="setTheme('eye-care')"
-            appTooltip="Eye-safety gray theme"
-            aria-label="Eye-safety gray theme"
+            (click)="refreshCurrentPage()"
+            [disabled]="isRefreshing()"
+            appTooltip="Refresh page"
+            aria-label="Refresh current page"
           >
-            <span class="theme-swatch swatch-eye-care" aria-hidden="true"></span>
-            <span>Gray</span>
+            <app-icon name="refresh" [size]="17" />
           </button>
-          <button
-            type="button"
-            class="theme-option"
-            [class.active]="theme() === 'dark'"
-            (click)="setTheme('dark')"
-            appTooltip="Dark theme"
-            aria-label="Dark theme"
-          >
-            <span class="theme-swatch swatch-dark" aria-hidden="true"></span>
-            <span>Dark</span>
-          </button>
-        </div>
-
-        @if (canAccessAi()) {
-          <a class="header-action-link" routerLink="/ai-assistant" appTooltip="AI Assistant">
-            <app-icon name="brain" [size]="16" />
-            <span>AI Assistant</span>
-          </a>
-        }
-        <button
-          class="header-icon-button refresh-page-btn"
-          type="button"
-          (click)="refreshCurrentPage()"
-          [disabled]="isRefreshing()"
-          appTooltip="Refresh page"
-          aria-label="Refresh current page"
-        >
-          <app-icon name="refresh" [size]="17" />
-        </button>
-        @if (canAccessSettings()) {
-          <a class="header-icon-link" routerLink="/admin/settings" appTooltip="Settings" aria-label="Settings">
-            <app-icon name="settings" [size]="17" />
-          </a>
+          @if (canAccessSettings()) {
+            <a class="header-icon-link" routerLink="/admin/settings" appTooltip="Settings" aria-label="Settings">
+              <app-icon name="settings" [size]="17" />
+            </a>
+          }
         }
 
         <div class="user-menu-wrapper">
@@ -242,3 +238,32 @@
   </div>
 </div>
 <app-print-override-dialog />
+
+@if (billingFocusLeaveOpen()) {
+  <div class="focus-leave-backdrop" role="presentation" (click)="stayOnBilling()">
+    <div
+      class="focus-leave-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="focus-leave-title"
+      aria-describedby="focus-leave-desc"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="focus-leave-header">
+        <span class="focus-leave-badge">Unsaved changes</span>
+        <h3 id="focus-leave-title">{{ focusLeaveTitle }}</h3>
+      </div>
+      <p id="focus-leave-desc">
+        You have unsaved changes in the active session. If you leave now, unsaved changes will be lost. Save as a draft first if you want to resume later.
+      </p>
+      <div class="focus-leave-actions">
+        <button type="button" class="primary-button" autofocus (click)="stayOnBilling()">
+          {{ focusLeaveStayLabel }}
+        </button>
+        <button type="button" class="danger-button" (click)="confirmLeaveBilling()">
+          {{ focusLeaveConfirmLabel }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

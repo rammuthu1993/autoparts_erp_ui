@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CashRegisterDialogComponent } from '../../components/cash-register-dialog/cash-register-dialog.component';
 import { CloseSessionDialogComponent } from '../../components/close-session-dialog/close-session-dialog.component';
@@ -16,6 +16,8 @@ import { catchError, debounceTime, finalize, forkJoin, fromEvent, of, Subscripti
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { BillingFocusService } from '../../../../core/billing/billing-focus.service';
+import { BillingFocusDeactivatable } from '../../../../core/billing/billing-focus-leave.guard';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
@@ -72,7 +74,7 @@ export interface PurchaseLineRateHint {
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class OperationsPageComponent implements OnInit {
+export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusDeactivatable {
   private readonly fb = inject(FormBuilder);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
@@ -80,6 +82,7 @@ export class OperationsPageComponent implements OnInit {
   private readonly auth = inject(AuthStateService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly billingFocus = inject(BillingFocusService);
   private readonly base = `${API_BASE_URL}/api/v1`;
 
   readonly type = signal<OperationType>('purchases');
@@ -262,13 +265,21 @@ export class OperationsPageComponent implements OnInit {
       if (this.purchaseEntryPage()) {
         const editUuid = this.route.snapshot.queryParamMap.get('edit');
         if (editUuid) {
-          if (this.canUpdatePurchase) this.loadPurchaseDraftForEdit(editUuid);
-          else this.router.navigate(['/access-denied']);
+          if (this.canUpdatePurchase) {
+            this.billingFocus.activate(true);
+            this.loadPurchaseDraftForEdit(editUuid);
+          } else {
+            this.router.navigate(['/access-denied']);
+          }
         } else if (this.canCreatePurchase) {
+          this.billingFocus.activate(false);
           this.openPurchaseForm();
         } else {
           this.router.navigate(['/access-denied']);
         }
+        this.purchaseForm.valueChanges
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => this.syncPurchaseDirtyState());
       } else {
         this.loadPurchases();
       }
@@ -701,12 +712,22 @@ export class OperationsPageComponent implements OnInit {
     this.purchaseLines.clear();
     this.purchaseLineHints.set({});
     this.addPurchaseLine(1);
+    this.purchaseForm.markAsPristine();
+    this.purchaseForm.markAsUntouched();
+    if (this.purchaseEntryPage()) {
+      this.billingFocus.setEditingDraft(false);
+      this.billingFocus.setDirty(false);
+    }
     this.showForm.set(true);
   }
   closePurchaseForm(): void {
+    if (this.saving()) return;
+    if (this.purchaseEntryPage()) {
+      this.router.navigate(['/operations/purchases']);
+      return;
+    }
     this.showForm.set(false);
     this.editingPurchaseUuid.set(null);
-    if (this.purchaseEntryPage()) this.router.navigate(['/operations/purchases']);
   }
   editPurchaseDraft(p: Purchase): void {
     if (p.status !== 'DRAFT' || !this.canUpdatePurchase) return;
@@ -719,6 +740,7 @@ export class OperationsPageComponent implements OnInit {
       next: purchase => {
         if (purchase.status !== 'DRAFT') {
           this.toast.error('This purchase has already been received. Received purchases are locked because stock and supplier balances have been posted. Use a purchase return or an approved correction transaction.');
+          if (this.purchaseEntryPage()) this.billingFocus.allowNextNavigation();
           this.router.navigate(['/operations/purchases']);
           return;
         }
@@ -742,10 +764,17 @@ export class OperationsPageComponent implements OnInit {
           this.purchaseLines.push(grp);
         }
         this.purchaseLines.push(this.purchaseLine());
+        this.purchaseForm.markAsPristine();
+        this.purchaseForm.markAsUntouched();
+        if (this.purchaseEntryPage()) {
+          this.billingFocus.setEditingDraft(true);
+          this.billingFocus.setDirty(false);
+        }
         this.showForm.set(true);
       },
       error: () => {
         this.toast.error('Purchase draft could not be loaded for editing.');
+        if (this.purchaseEntryPage()) this.billingFocus.allowNextNavigation();
         this.router.navigate(['/operations/purchases']);
       }
     });
@@ -875,18 +904,62 @@ export class OperationsPageComponent implements OnInit {
 
   private executeCreatePurchase(payload: any, editUuid: string | null): void {
     this.saving.set(true);
+    if (this.purchaseEntryPage()) this.billingFocus.setSaving(true);
     const req$ = editUuid
       ? this.http.put<Purchase>(`${this.base}/purchases/${editUuid}`, payload)
       : this.http.post<Purchase>(`${this.base}/purchases`, payload);
-    req$.pipe(finalize(() => this.saving.set(false)))
+    req$.pipe(finalize(() => {
+      this.saving.set(false);
+      if (this.purchaseEntryPage()) this.billingFocus.setSaving(false);
+    }))
       .subscribe({ next: () => {
           this.showForm.set(false);
           this.editingPurchaseUuid.set(null);
           this.toast.success(editUuid ? 'Purchase draft updated.' : 'Purchase draft created. Receive it after checking the supplier invoice.');
-          if (this.purchaseEntryPage()) this.router.navigate(['/operations/purchases']);
-          else this.loadPurchases();
+          if (this.purchaseEntryPage()) {
+            this.billingFocus.setDirty(false);
+            this.billingFocus.allowNextNavigation();
+            this.router.navigate(['/operations/purchases']);
+          } else {
+            this.loadPurchases();
+          }
         },
         error: e => this.toast.error(e?.error?.message || 'Purchase could not be saved.') });
+  }
+
+  ngOnDestroy(): void {
+    if (this.purchaseEntryPage()) {
+      this.billingFocus.deactivate();
+    }
+  }
+
+  canDeactivateBilling(): boolean | Promise<boolean> {
+    if (!this.purchaseEntryPage()) return true;
+    this.syncPurchaseDirtyState();
+    return this.billingFocus.requestLeave();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.purchaseEntryPage() && this.billingFocus.hasUnsavedChanges() && !this.billingFocus.isSaving()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  private syncPurchaseDirtyState(): void {
+    if (!this.purchaseEntryPage()) return;
+    this.billingFocus.setDirty(this.hasUnsavedPurchaseData());
+  }
+
+  private hasUnsavedPurchaseData(): boolean {
+    if (this.purchaseForm.dirty) return true;
+    const raw = this.purchaseForm.getRawValue();
+    const hasProduct = (raw.products ?? []).some(line => line.productId != null);
+    const hasSupplier = raw.supplierId != null;
+    const hasInvoiceNo = !!(raw.supplierInvoiceNo && String(raw.supplierInvoiceNo).trim());
+    const hasNotes = !!(raw.notes && String(raw.notes).trim());
+    return hasProduct || hasSupplier || hasInvoiceNo || hasNotes;
   }
   cancelPurchaseDraft(p: Purchase): void {
     if (!this.canCancelPurchase || p.status !== 'DRAFT' || this.saving()) return;

@@ -151,6 +151,13 @@ export interface SaleResponse {
   invoiceSettings?: InvoiceDocumentSettings | null;
   invoiceValidation?: InvoiceValidationStatus | null;
 }
+export interface ProductRecentMrp {
+  mrp: number;
+  lastPurchaseDate: string;
+  totalPurchasedQty: number;
+  lastSupplierName?: string | null;
+}
+
 export interface ProductLookup {
   uuid: string;
   productCode: string;

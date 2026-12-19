@@ -4,6 +4,6 @@
 
 @if (loading.isInitializing()) {
   <app-loader variant="init" size="lg" label="Preparing your workspace..." />
-} @else if (navigating() || loading.isVisible()) {
+} @else if ((navigating() && !billingFocus.leaveConfirmOpen()) || loading.isVisible()) {
   <app-loader variant="overlay" size="lg" label="Preparing your workspace..." />
 }

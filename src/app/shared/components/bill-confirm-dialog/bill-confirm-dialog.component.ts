@@ -38,9 +38,11 @@ export class BillConfirmDialogComponent {
   @Output() confirmed = new EventEmitter<void>();
   @Output() cancelled = new EventEmitter<void>();
 
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event?: Event): void {
     if (!this.busy) {
+      event?.preventDefault();
+      event?.stopPropagation();
       this.cancelled.emit();
     }
   }

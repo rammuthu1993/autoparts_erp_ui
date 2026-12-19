@@ -13,12 +13,14 @@ import { SkeletonComponent } from '../../../../shared/components/skeleton/skelet
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 import { PrintingSettingsComponent } from '../../components/printing-settings/printing-settings.component';
+import { ErpTheme, ThemeService } from '../../../../core/theme/theme.service';
 
 type AdminTab = 'users' | 'roles' | 'audit' | 'settings';
 type SettingsSection =
   | 'business-profile'
   | 'invoice'
   | 'printing'
+  | 'appearance'
   | 'financial-year'
   | 'audit-retention'
   | 'security-policy'
@@ -186,6 +188,7 @@ export class AdministrationComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthStateService);
   private readonly toast = inject(ToastService);
+  readonly themeService = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly search$ = new Subject<string>();
 
@@ -303,6 +306,7 @@ export class AdministrationComponent {
       case 'business-profile': return this.auth.hasPermission('SETTINGS.BUSINESS_PROFILE.VIEW');
       case 'invoice': return this.auth.hasPermission('SETTINGS.INVOICE.VIEW');
       case 'printing': return this.isAdmin() || this.auth.hasPermission('SETTINGS.PRINTING.VIEW');
+      case 'appearance': return true;
       case 'financial-year': return this.auth.hasPermission('SETTINGS.FINANCIAL_YEAR.VIEW');
       case 'audit-retention': return this.auth.hasPermission('SETTINGS.AUDIT_RETENTION.VIEW');
       case 'security-policy': return this.auth.hasPermission('SETTINGS.SECURITY_POLICY.VIEW');
@@ -1123,7 +1127,7 @@ export class AdministrationComponent {
       this.settingsError.set('You do not have permission to view this settings section.');
       return;
     }
-    if (section === 'printing') {
+    if (section === 'printing' || section === 'appearance') {
       this.settingsError.set(null);
       this.settingsLoading.set(false);
       return;
@@ -1235,6 +1239,10 @@ export class AdministrationComponent {
     const trimmed = value?.trim();
     if (!trimmed) return true;
     return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmed);
+  }
+
+  selectTheme(next: ErpTheme): void {
+    this.themeService.setTheme(next);
   }
 
   saveCurrentSettings(): void {

@@ -75,7 +75,7 @@
             </tr>
           </thead>
           <tbody>
-            @for(line of vm.purchaseLines.controls; let i = $index; track i) {
+            @for(line of vm.purchaseLines.controls; let i = $index; track line) {
             @let selectedProduct = vm.selectedPurchaseProduct(i);
             <tr [formGroupName]="i" [class.is-active-row]="line.get('productId')?.value != null">
               <td class="col-index">{{ i + 1 }}</td>
@@ -223,6 +223,15 @@
         </div>
       }
       <footer>
+        @if (vm.purchaseEntryPage()) {
+          <div class="billing-shortcuts-hint" aria-label="Purchase entry keyboard shortcuts">
+            <span><kbd>F2</kbd> Product</span>
+            <span><kbd>F4</kbd> Qty</span>
+            <span><kbd>F8</kbd> Price / Inv #</span>
+            <span><kbd>Esc</kbd> Close / Exit</span>
+            <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> Save draft</span>
+          </div>
+        }
         <div class="footer-actions">
           <button type="button" class="secondary" (click)="vm.closePurchaseForm()">Cancel</button>
           <button type="submit" class="primary" [disabled]="vm.saving()">

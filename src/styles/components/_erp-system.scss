@@ -7,8 +7,8 @@ textarea {
   font-family: var(--erp-font);
   font-size: 13px;
   color: var(--erp-text-primary);
-  background-color: var(--erp-surface);
-  border: 1px solid var(--erp-border-strong);
+  background-color: var(--erp-input-bg);
+  border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius-sm);
   outline: none;
 }
@@ -27,7 +27,7 @@ textarea {
 select {
   appearance: none;
   padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   background-size: 14px 14px;
@@ -37,14 +37,15 @@ select {
 input:not([type='checkbox']):not([type='radio']):not([type='file']):hover:not(:disabled):not(:focus),
 select:hover:not(:disabled):not(:focus),
 textarea:hover:not(:disabled):not(:focus) {
-  border-color: #9ca3af;
+  border-color: var(--erp-border-strong);
 }
 
 input:not([type='checkbox']):not([type='radio']):not([type='file']):focus,
 select:focus,
 textarea:focus {
+  background-color: var(--erp-surface);
   border-color: var(--erp-primary);
-  box-shadow: 0 0 0 3px rgba(22, 119, 200, 0.12);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 input:disabled,
@@ -96,7 +97,7 @@ input[type='radio'] {
 .secondary .btn-spinner,
 .secondary-button .btn-spinner,
 .ghost .btn-spinner {
-  border-color: rgba(22, 119, 200, 0.2);
+  border-color: rgba(37, 99, 235, 0.2);
   border-top-color: var(--erp-primary);
 }
 
@@ -316,10 +317,10 @@ button.secondary:focus-visible {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: #cbd5e1;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+  background: #94a3b8;
 }

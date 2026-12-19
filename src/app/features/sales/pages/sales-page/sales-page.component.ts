@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SalesCancellationDialogComponent } from '../../components/sales-cancellation-dialog/sales-cancellation-dialog.component';
 import { SalesPaymentDialogComponent } from '../../components/sales-payment-dialog/sales-payment-dialog.component';
 import { SalesDetailsDialogComponent } from '../../components/sales-details-dialog/sales-details-dialog.component';
@@ -8,10 +9,12 @@ import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { finalize, forkJoin, of } from 'rxjs';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { Router } from '@angular/router';
+import { BillingFocusService } from '../../../../core/billing/billing-focus.service';
+import { BillingFocusDeactivatable } from '../../../../core/billing/billing-focus-leave.guard';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { PrintManagerService } from '../../../../core/printing/services/print-manager.service';
 import {
-  CustomerLookup, FundType, PaymentMethod, ProductLookup, SalePaymentRequest, SaleResponse,
+  CustomerLookup, FundType, PaymentMethod, ProductLookup, ProductRecentMrp, SalePaymentRequest, SaleResponse,
   SalesCancellationPreviewResponse, SalesCancellationRefundResponse,
   SalesCancellationResponse, SalesCancelRequest, SupplyType, SalesStatusOption, SalesSummary
 } from '../../models/sales.model';
@@ -41,17 +44,21 @@ import { BillConfirmDialogComponent, BillConfirmSummary } from '../../../../shar
   styleUrl: './sales-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class SalesPageComponent implements OnInit {
+export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeactivatable {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(SalesService);
   private readonly auth = inject(AuthStateService);
   private readonly toast = inject(ToastService);
   private readonly printManager = inject(PrintManagerService);
   private readonly router = inject(Router);
+  private readonly billingFocus = inject(BillingFocusService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly isBillingPage = signal(false);
+  readonly billingFocusActive = this.billingFocus.isActive;
 
   readonly rows = signal<SaleResponse[]>([]);
   readonly products = signal<ProductLookup[]>([]);
+  readonly recentMrpsByProduct = signal<Record<string, ProductRecentMrp[]>>({});
   readonly availableStock = signal<Record<string, number>>({});
   readonly stockLoaded = signal(false);
   readonly cashRegisterLoaded = signal(false);
@@ -86,6 +93,7 @@ export class SalesPageComponent implements OnInit {
   readonly saving = signal(false);
   readonly showCreate = signal(false);
   readonly editingDraftUuid = signal<string | null>(null);
+  readonly editingCompletedPartial = signal(false);
   readonly editingInitialPayments = signal<SalePaymentRequest[]>([]);
   readonly showPayment = signal(false);
   readonly paymentSaving = signal(false);
@@ -147,9 +155,11 @@ export class SalesPageComponent implements OnInit {
     this.isBillingPage.set(billingRoute);
     if (billingRoute) {
       if (!this.canCreate()) { this.router.navigate(['/operations/sales']); return; }
-      this.loadCashRegisterEligibility();
       const editUuid = this.router.parseUrl(this.router.url).queryParams['edit'];
-      if (typeof editUuid === 'string' && editUuid.trim()) {
+      const isEditing = typeof editUuid === 'string' && !!editUuid.trim();
+      this.billingFocus.activate(isEditing);
+      this.loadCashRegisterEligibility();
+      if (isEditing) {
         this.openSaleEditor(editUuid);
       } else {
         this.openCreate();
@@ -160,11 +170,51 @@ export class SalesPageComponent implements OnInit {
     }
     this.loadLookups();
     if (!billingRoute) this.loadStock();
-    this.form.valueChanges.subscribe(() => {
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.refreshTaxPreview();
       this.productLines.controls.forEach((_, index) => this.validateSaleLine(index));
+      if (this.isBillingPage()) {
+        this.syncBillingDirtyState();
+      }
     });
     this.refreshTaxPreview();
+  }
+
+  ngOnDestroy(): void {
+    if (this.isBillingPage()) {
+      this.billingFocus.deactivate();
+    }
+  }
+
+  canDeactivateBilling(): boolean | Promise<boolean> {
+    if (!this.isBillingPage()) return true;
+    this.syncBillingDirtyState();
+    return this.billingFocus.requestLeave();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.isBillingPage() && this.billingFocus.hasUnsavedChanges() && !this.billingFocus.isSaving()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  private syncBillingDirtyState(): void {
+    if (!this.isBillingPage()) return;
+    this.billingFocus.setDirty(this.hasUnsavedBillingData());
+  }
+
+  private hasUnsavedBillingData(): boolean {
+    if (this.form.dirty) return true;
+    if (this.editingDraftUuid()) return false;
+    const raw = this.form.getRawValue();
+    const hasProduct = (raw.products ?? []).some(line => !!line.productUuid);
+    const hasCustomer = !!raw.customerUuid;
+    const hasNotes = !!(raw.notes && raw.notes.trim());
+    const hasPacking = Number(raw.packingForwardingAmount ?? 0) > 0;
+    const hasAmount = Number(raw.amountReceived ?? 0) > 0;
+    return hasProduct || hasCustomer || hasNotes || hasPacking || hasAmount;
   }
 
   private createLine() {
@@ -253,13 +303,71 @@ export class SalesPageComponent implements OnInit {
     }
     const mrp = Number(product.sellingPrice ?? 0);
     const minimumSalesPct = Math.max(0, Math.min(100, Number(product.salesPercentage ?? 0)));
+    const qty = Math.max(0, Number(line.get('quantity')?.value ?? 1));
     line.patchValue({
       unitPrice: mrp,
-      discountPercentage: minimumSalesPct
+      discountPercentage: minimumSalesPct,
+      discountAmount: this.roundMoney((qty * mrp) * minimumSalesPct / 100)
     });
     this.validateSaleLine(index);
     this.validateDiscount(index);
     if (index === this.productLines.length - 1) this.addLine(1);
+    this.refreshTaxPreview();
+    this.loadRecentMrpsForLine(product.uuid, index);
+  }
+
+  recentMrpsForProduct(productUuid: string | null | undefined): ProductRecentMrp[] {
+    if (!productUuid) return [];
+    return this.recentMrpsByProduct()[productUuid] ?? [];
+  }
+
+  isLineMrpSelected(index: number, mrp: number): boolean {
+    const line = this.productLines.at(index);
+    if (!line) return false;
+    return Math.abs(Number(line.get('unitPrice')?.value ?? 0) - Number(mrp)) < 0.01;
+  }
+
+  selectLineMrp(index: number, mrp: number): void {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value || this.saving()) return;
+    line.patchValue({ unitPrice: this.roundMoney(Math.max(0, Number(mrp))) });
+    line.get('unitPrice')?.markAsDirty();
+    this.onDiscountPercentageChange(index);
+    this.validateSaleLine(index);
+    this.validateDiscount(index);
+    this.refreshTaxPreview();
+  }
+
+  private loadRecentMrpsForLine(productUuid: string, index: number): void {
+    if (!productUuid) return;
+    const cached = this.recentMrpsByProduct()[productUuid];
+    if (cached && cached.length > 0) {
+      this.applyLatestMrpToLine(index, productUuid, cached[0].mrp);
+    }
+    this.service.recentMrps(productUuid).subscribe({
+      next: mrps => {
+        const list = Array.isArray(mrps) ? mrps.map(item => ({ ...item, mrp: Number(item.mrp) })) : [];
+        this.recentMrpsByProduct.update(map => ({ ...map, [productUuid]: list }));
+        if (list.length > 0) {
+          this.applyLatestMrpToLine(index, productUuid, list[0].mrp);
+        }
+      },
+      error: () => {
+        if (cached === undefined) {
+          this.recentMrpsByProduct.update(map => ({ ...map, [productUuid]: [] }));
+        }
+      }
+    });
+  }
+
+  private applyLatestMrpToLine(index: number, productUuid: string, latestMrp: number): void {
+    const line = this.productLines.at(index);
+    if (!line || line.get('productUuid')?.value !== productUuid) return;
+    if (latestMrp <= 0) return;
+    line.patchValue({ unitPrice: this.roundMoney(latestMrp) });
+    this.onDiscountPercentageChange(index);
+    this.validateSaleLine(index);
+    this.validateDiscount(index);
     this.refreshTaxPreview();
   }
 
@@ -329,6 +437,20 @@ export class SalesPageComponent implements OnInit {
       && product.sgstRate !== null && product.sgstRate !== undefined
       && product.igstRate !== null && product.igstRate !== undefined
       && !startsAfter && !endedBefore;
+  }
+
+  lineQuantity(index: number): number {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value) return 0;
+    return Math.max(0, Number(line.get('quantity')?.value ?? 0));
+  }
+
+  lineGrossMrpAmount(index: number): number {
+    const line = this.productLines.at(index);
+    if (!line || !line.get('productUuid')?.value) return 0;
+    const quantity = Math.max(0, Number(line.get('quantity')?.value ?? 0));
+    const unitPrice = this.roundMoney(Math.max(0, Number(line.get('unitPrice')?.value ?? 0)));
+    return this.roundMoney(quantity * unitPrice);
   }
 
   lineTaxableAmount(index: number): number {
@@ -683,6 +805,7 @@ export class SalesPageComponent implements OnInit {
   openCreate(): void {
     if (!this.canCreate()) return;
     this.editingDraftUuid.set(null);
+    this.editingCompletedPartial.set(false);
     this.editingInitialPayments.set([]);
     this.loadCashRegisterEligibility();
     this.loadStock();
@@ -693,6 +816,12 @@ export class SalesPageComponent implements OnInit {
     });
     this.productLines.clear();
     this.productLines.push(this.createLine());
+    this.form.markAsPristine();
+    this.form.markAsUntouched();
+    if (this.isBillingPage()) {
+      this.billingFocus.setEditingDraft(false);
+      this.billingFocus.setDirty(false);
+    }
     this.showCreate.set(true);
     this.refreshTaxPreview();
   }
@@ -711,6 +840,8 @@ export class SalesPageComponent implements OnInit {
   }
 
   private openSaleEditor(uuid: string): void {
+    this.loadCashRegisterEligibility();
+    this.loadStock();
     this.service.get(uuid).subscribe({
       next: detail => {
         const isDraft = detail.status === 'DRAFT';
@@ -718,11 +849,13 @@ export class SalesPageComponent implements OnInit {
           && String(detail.paymentStatus ?? '').toUpperCase() === 'PARTIALLY_PAID';
         if (!isDraft && !isPartiallyPaid) {
           this.toast.error('Only draft and partially paid invoices can be opened for editing.');
+          this.billingFocus.allowNextNavigation();
           this.router.navigate(['/operations/sales']);
           return;
         }
 
         this.editingDraftUuid.set(detail.uuid);
+        this.editingCompletedPartial.set(isPartiallyPaid);
         this.editingInitialPayments.set((detail.payments ?? []).map(payment => ({
           paymentMethod: payment.paymentMethod,
           amount: Number(payment.amount),
@@ -742,29 +875,50 @@ export class SalesPageComponent implements OnInit {
           }));
         if (missingProducts.length) this.products.set([...known, ...missingProducts]);
 
+        const firstPayment = detail.payments?.[0];
+        const draftPaymentMethod = (firstPayment?.paymentMethod ?? 'CREDIT') as PaymentMethod;
+        const draftFundType = (firstPayment?.fundType ?? (draftPaymentMethod === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT')) as FundType;
+        const draftAmountReceived = (detail.payments ?? []).reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+
         this.form.reset({
           customerUuid: detail.customerUuid || '',
           saleDate: detail.saleDate,
           supplyType: detail.supplyType || 'INTRA_STATE',
           notes: detail.notes || '',
-          paymentMethod: 'CREDIT',
-          amountReceived: 0
+          packingForwardingAmount: Number(detail.packingForwardingAmount ?? 0),
+          paymentMethod: isPartiallyPaid ? 'CREDIT' : draftPaymentMethod,
+          fundType: isPartiallyPaid ? 'PETTY_CASH' : draftFundType,
+          amountReceived: isPartiallyPaid ? 0 : draftAmountReceived,
+          settleBill: false
         });
         this.productLines.clear();
         for (const line of detail.products ?? []) {
+          const qty = Number(line.quantity || 0);
+          const price = Number(line.unitPrice || 0);
+          const discAmt = Number(line.discountAmount || 0);
+          const gross = qty * price;
+          const discPct = gross > 0 ? this.roundMoney((discAmt / gross) * 100) : 0;
           this.productLines.push(this.fb.group({
             productUuid: [line.productUuid, Validators.required],
-            quantity: [Number(line.quantity), [Validators.required, Validators.min(0.001)]],
-            unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
-            discountAmount: [Number(line.discountAmount || 0), [Validators.min(0)]]
+            quantity: [qty, [Validators.required, Validators.min(0.001)]],
+            unitPrice: [price, [Validators.required, Validators.min(0)]],
+            discountPercentage: [discPct, [Validators.min(0), Validators.max(100)]],
+            discountAmount: [discAmt, [Validators.min(0)]]
           }));
         }
         this.productLines.push(this.createLine());
+        this.form.markAsPristine();
+        this.form.markAsUntouched();
+        if (this.isBillingPage()) {
+          this.billingFocus.setEditingDraft(true);
+          this.billingFocus.setDirty(false);
+        }
         this.showCreate.set(true);
         this.refreshTaxPreview();
       },
       error: error => {
         this.toast.error(error?.error?.message || 'Could not load the invoice for editing.');
+        this.billingFocus.allowNextNavigation();
         this.router.navigate(['/operations/sales']);
       }
     });
@@ -838,7 +992,7 @@ export class SalesPageComponent implements OnInit {
         unitPrice: Number(line.unitPrice),
         discountAmount: this.roundMoney(Math.max(0, Number(line.discountAmount ?? 0)))
       })),
-      payments: this.editingDraftUuid()
+      payments: this.editingCompletedPartial()
         ? this.editingInitialPayments()
         : amountReceived > 0
           ? [{ paymentMethod, fundType: (raw.fundType ?? (paymentMethod === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT')) as FundType, amount: amountReceived }]
@@ -907,12 +1061,14 @@ export class SalesPageComponent implements OnInit {
 
   private executeCreateSale(request: any, completeAfterCreate: boolean): void {
     this.saving.set(true);
+    this.billingFocus.setSaving(true);
     const saveRequest = this.editingDraftUuid()
       ? this.service.updateDraft(this.editingDraftUuid()!, request)
       : this.service.create(request);
     saveRequest.subscribe({
       next: sale => {
         this.editingDraftUuid.set(null);
+        this.editingCompletedPartial.set(false);
         this.editingInitialPayments.set([]);
 
         // Saving a draft and completing an invoice are different user actions.
@@ -920,6 +1076,9 @@ export class SalesPageComponent implements OnInit {
         // that inventory/payment posting and the invoice status transition succeeded.
         if (!completeAfterCreate) {
           this.saving.set(false);
+          this.billingFocus.setSaving(false);
+          this.billingFocus.setDirty(false);
+          this.billingFocus.allowNextNavigation();
           this.showCreate.set(false);
           if (this.isBillingPage()) {
             this.router.navigate(['/operations/sales'], {
@@ -933,9 +1092,14 @@ export class SalesPageComponent implements OnInit {
         }
 
         this.service.complete(sale.uuid).pipe(
-          finalize(() => this.saving.set(false))
+          finalize(() => {
+            this.saving.set(false);
+            this.billingFocus.setSaving(false);
+          })
         ).subscribe({
           next: completed => {
+            this.billingFocus.setDirty(false);
+            this.billingFocus.allowNextNavigation();
             this.showCreate.set(false);
             if (this.isBillingPage()) {
               this.router.navigate(['/operations/sales'], {
@@ -952,6 +1116,8 @@ export class SalesPageComponent implements OnInit {
             this.toast.error(error?.error?.message || 'The draft was saved, but invoice completion failed. The draft is still available in Sales Invoices; resolve the issue and complete it there.');
             this.load();
             if (this.isBillingPage()) {
+              this.billingFocus.setDirty(false);
+              this.billingFocus.allowNextNavigation();
               this.router.navigate(['/operations/sales'], {
                 queryParams: { status: 'DRAFT', created: sale.uuid }
               });
@@ -962,6 +1128,7 @@ export class SalesPageComponent implements OnInit {
       },
       error: error => {
         this.saving.set(false);
+        this.billingFocus.setSaving(false);
         const message = error?.error?.message || error?.error?.detail || 'Sale could not be saved. Verify the entered values and available stock.';
         this.toast.error(message);
       }

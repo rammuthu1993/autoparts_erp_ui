@@ -2,6 +2,7 @@ import { Component, DestroyRef, HostListener, inject, signal } from '@angular/co
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { LoadingService } from './core/loading/loading.service';
+import { BillingFocusService } from './core/billing/billing-focus.service';
 import { LoaderComponent } from './shared/components/loader/loader.component';
 import { ToastComponent } from './shared/components/toast/toast.component';
 import { SessionExpiryDialogComponent } from './shared/components/session-expiry-dialog/session-expiry-dialog.component';
@@ -17,6 +18,7 @@ import { SessionActivityReporterService } from './core/auth/services/session-act
 })
 export class App {
   readonly loading = inject(LoadingService);
+  readonly billingFocus = inject(BillingFocusService);
   readonly navigating = signal(false);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

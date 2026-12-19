@@ -417,6 +417,138 @@ td strong {
   color: var(--erp-text-primary);
 }
 
+.appearance-settings {
+  display: grid;
+  gap: 24px;
+}
+
+.theme-section-group {
+  display: grid;
+  gap: 12px;
+}
+
+.theme-section-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--erp-text-primary);
+}
+
+.theme-section-head p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--erp-text-secondary);
+}
+
+.theme-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 12px;
+}
+
+.theme-div-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.theme-div-card:hover {
+  border-color: var(--erp-primary-border);
+  box-shadow: var(--erp-shadow-sm);
+  transform: translateY(-1px);
+}
+
+.theme-div-card:focus-visible {
+  outline: 2px solid var(--erp-primary);
+  outline-offset: 2px;
+}
+
+.theme-div-card.active {
+  border-color: var(--erp-primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+}
+
+.theme-div-swatch {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  height: 62px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--erp-border);
+}
+
+.theme-swatch-card-preview {
+  width: 58%;
+  height: 30px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.theme-div-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+
+.theme-div-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.theme-div-title-row strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--erp-text-primary);
+}
+
+.theme-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--erp-primary-soft);
+  border: 1px solid var(--erp-primary-border);
+  color: var(--erp-primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.theme-div-meta small {
+  font-size: 11.5px;
+  color: var(--erp-text-secondary);
+  line-height: 1.35;
+}
+
+.theme-div-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.theme-hex {
+  font-family: var(--erp-font-mono);
+  font-size: 11px;
+  color: var(--erp-text-secondary);
+}
+
+.theme-active-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--erp-primary);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
 .module-head small {
   color: var(--erp-text-secondary);
   font-weight: 600;

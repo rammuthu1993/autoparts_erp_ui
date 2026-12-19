@@ -82,6 +82,9 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
       ? null
       : this.options.find(option => this.valueFn(option) === value) ?? null;
     this.searchText = this.selectedOption ? this.displayFn(this.selectedOption) : '';
+    this.open = false;
+    this.activeIndex = -1;
+    this.cdr.markForCheck();
   }
 
   registerOnChange(fn: (value: any) => void): void { this.onChange = fn; }
@@ -136,8 +139,11 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
 
   onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
-      this.open = false;
-      event.preventDefault();
+      if (this.open) {
+        this.open = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
       return;
     }
     if (event.key === 'ArrowDown') {
@@ -155,6 +161,14 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
       this.selectOption(this.filteredOptions[this.activeIndex]);
       event.preventDefault();
     }
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  onDocumentEscape(event: Event): void {
+    if (!this.open) return;
+    this.open = false;
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   @HostListener('window:resize')

@@ -1,8 +1,11 @@
 @use '../abstracts/variables' as *;
 
 :root {
+  color-scheme: light;
   --erp-bg: #{$background};
   --erp-surface: #{$surface};
+  --erp-sidebar-bg: #{$sidebar-background};
+  --erp-input-bg: #{$input-background};
   --erp-surface-subtle: #{$surface-subtle};
   --erp-surface-hover: #{$surface-hover};
 
@@ -19,21 +22,21 @@
   --erp-border: #{$border};
   --erp-border-strong: #{$border-strong};
 
-  --erp-success: #15803d;
-  --erp-success-soft: #ecfdf5;
-  --erp-success-border: #a7f3d0;
+  --erp-success: #{$success};
+  --erp-success-soft: #f0fdf4;
+  --erp-success-border: #bbf7d0;
 
-  --erp-warning: #b45309;
+  --erp-warning: #{$warning};
   --erp-warning-soft: #fffbeb;
   --erp-warning-border: #fde68a;
 
-  --erp-danger: #dc2626;
+  --erp-danger: #{$danger};
   --erp-danger-hover: #b91c1c;
   --erp-danger-soft: #fef2f2;
   --erp-danger-border: #fecaca;
 
-  --erp-info: #1677c8;
-  --erp-info-soft: #ebf4fc;
+  --erp-info: #2563eb;
+  --erp-info-soft: #eff6ff;
   --erp-info-border: #bfdbfe;
 
   --erp-radius-sm: #{$radius-sm};
@@ -65,10 +68,92 @@
   --erp-font-mono: #{$font-mono};
 }
 
+select option {
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
+}
+
+/* Light theme (classic crisp neutral) */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --erp-bg: #f8fafc;
+  --erp-surface: #ffffff;
+  --erp-sidebar-bg: #ffffff;
+  --erp-input-bg: #f8fafc;
+  --erp-surface-subtle: #f8fafc;
+  --erp-surface-hover: #f1f5f9;
+
+  --erp-primary: #2563eb;
+  --erp-primary-hover: #1d4ed8;
+  --erp-primary-soft: #eff6ff;
+  --erp-primary-border: #bfdbfe;
+
+  --erp-text-primary: #0f172a;
+  --erp-text-body: #334155;
+  --erp-text-secondary: #64748b;
+  --erp-text-muted: #94a3b8;
+
+  --erp-border: #e2e8f0;
+  --erp-border-strong: #cbd5e1;
+
+  --erp-success: #16a34a;
+  --erp-success-soft: #f0fdf4;
+  --erp-success-border: #bbf7d0;
+
+  --erp-warning: #d97706;
+  --erp-warning-soft: #fffbeb;
+  --erp-warning-border: #fde68a;
+
+  --erp-danger: #dc2626;
+  --erp-danger-hover: #b91c1c;
+  --erp-danger-soft: #fef2f2;
+  --erp-danger-border: #fecaca;
+}
+
+/* Recommended Soft Blue Grey theme (default in :root) */
+:root[data-theme='soft-blue'] {
+  color-scheme: light;
+  --erp-bg: #f1f5f9;
+  --erp-surface: #ffffff;
+  --erp-sidebar-bg: #ffffff;
+  --erp-input-bg: #f8fafc;
+  --erp-surface-subtle: #f8fafc;
+  --erp-surface-hover: #e2e8f0;
+
+  --erp-primary: #2563eb;
+  --erp-primary-hover: #1d4ed8;
+  --erp-primary-soft: #eff6ff;
+  --erp-primary-border: #bfdbfe;
+
+  --erp-text-primary: #1e293b;
+  --erp-text-body: #334155;
+  --erp-text-secondary: #64748b;
+  --erp-text-muted: #94a3b8;
+
+  --erp-border: #e2e8f0;
+  --erp-border-strong: #cbd5e1;
+
+  --erp-success: #16a34a;
+  --erp-success-soft: #f0fdf4;
+  --erp-success-border: #bbf7d0;
+
+  --erp-warning: #d97706;
+  --erp-warning-soft: #fffbeb;
+  --erp-warning-border: #fde68a;
+
+  --erp-danger: #dc2626;
+  --erp-danger-hover: #b91c1c;
+  --erp-danger-soft: #fef2f2;
+  --erp-danger-border: #fecaca;
+}
+
+/* Eye-safety Gray theme */
 :root[data-theme='eye-care'] {
   color-scheme: light;
   --erp-bg: #d8dce2;
   --erp-surface: #e6e9ee;
+  --erp-sidebar-bg: #e6e9ee;
+  --erp-input-bg: #dce0e6;
   --erp-surface-subtle: #dce0e6;
   --erp-surface-hover: #cfd5dd;
 
@@ -91,54 +176,17 @@
   --erp-info-soft: #d2e2f2;
 }
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --erp-bg: #0b1120;
-  --erp-surface: #111827;
-  --erp-surface-subtle: #182234;
-  --erp-surface-hover: #1f2937;
-
-  --erp-primary: #2563eb;
-  --erp-primary-hover: #3b82f6;
-  --erp-primary-soft: #172554;
-  --erp-primary-border: #1d4ed8;
-
-  --erp-text-primary: #f1f5f9;
-  --erp-text-body: #cbd5e1;
-  --erp-text-secondary: #94a3b8;
-  --erp-text-muted: #64748b;
-
-  --erp-border: #263244;
-  --erp-border-strong: #374151;
-
-  --erp-success: #4ade80;
-  --erp-success-soft: #0f291e;
-  --erp-success-border: #166534;
-
-  --erp-warning: #fbbf24;
-  --erp-warning-soft: #2b210e;
-  --erp-warning-border: #92400e;
-
-  --erp-danger: #f87171;
-  --erp-danger-hover: #ef4444;
-  --erp-danger-soft: #2f1417;
-  --erp-danger-border: #991b1b;
-
-  --erp-info: #60a5fa;
-  --erp-info-soft: #172554;
-  --erp-info-border: #1e40af;
-
-  --erp-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --erp-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.5);
-  --erp-shadow-dropdown: 0 12px 28px rgba(0, 0, 0, 0.6);
-  --erp-shadow-modal: 0 20px 44px rgba(0, 0, 0, 0.72);
-}
-
-:root[data-theme='dark'] select option,
-:root[data-theme='eye-care'] select option {
-  background: var(--erp-surface);
-  color: var(--erp-text-primary);
-}
+/* Professional Background Color Options (common text, card, border & semantic tokens from :root) */
+:root[data-theme='warm-mist'] { --erp-bg: #f5f4ef; }
+:root[data-theme='sage-mist'] { --erp-bg: #eef3ee; }
+:root[data-theme='soft-lavender'] { --erp-bg: #f2f0f8; }
+:root[data-theme='warm-beige'] { --erp-bg: #f5f0e8; }
+:root[data-theme='silver-grey'] { --erp-bg: #f1f2f4; }
+:root[data-theme='mint-mist'] { --erp-bg: #edf5f1; }
+:root[data-theme='sand-white'] { --erp-bg: #f6f3ec; }
+:root[data-theme='rose-mist'] { --erp-bg: #f6f0f0; }
+:root[data-theme='cloud-white'] { --erp-bg: #f7f7f5; }
+:root[data-theme='soft-olive-grey'] { --erp-bg: #f0f2ea; }
 
 body {
   font-family: var(--erp-font);

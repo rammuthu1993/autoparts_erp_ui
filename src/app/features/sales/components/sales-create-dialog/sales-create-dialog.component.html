@@ -79,7 +79,7 @@
             </tr>
           </thead>
           <tbody>
-            @for(line of vm.productLines.controls; track $index; let i = $index) {
+            @for(line of vm.productLines.controls; track line; let i = $index) {
             @let selectedProduct = vm.selectedProductForLine(i);
             <tr [formGroupName]="i" [class.is-active-row]="!!line.get('productUuid')?.value">
               <td class="col-index">{{ i + 1 }}</td>
@@ -104,6 +104,22 @@
                   <span>Stock: {{ vm.availableQuantity(selectedProduct.uuid) ?? 0 }} {{ selectedProduct.unit || 'units' }}</span>
                   }
                 </div>
+                @let mrpOptions = vm.recentMrpsForProduct(selectedProduct.uuid);
+                @if (mrpOptions.length > 1) {
+                <div class="mrp-picker-chips" role="group" aria-label="Previously purchased MRPs">
+                  @for (opt of mrpOptions; track opt.mrp; let isFirst = $first) {
+                    <button
+                      type="button"
+                      class="mrp-chip"
+                      [class.active]="vm.isLineMrpSelected(i, opt.mrp)"
+                      (click)="vm.selectLineMrp(i, opt.mrp)"
+                      [attr.title]="(opt.lastSupplierName ? opt.lastSupplierName + ' · ' : '') + (opt.lastPurchaseDate || '')"
+                    >
+                      ₹{{ opt.mrp | number:'1.2-2' }}@if (isFirst) { <span class="mrp-latest-tag">Latest</span> }
+                    </button>
+                  }
+                </div>
+                }
                 }
               </td>
               <!-- <td class="col-product-code identifier-cell">
@@ -169,6 +185,9 @@
                 <strong class="line-total-value">₹{{ vm.lineTotalAmount(i) | number:'1.2-2' }}</strong>
                 @if (selectedProduct) {
                 <small class="line-sub-amount">Taxable ₹{{ vm.lineTaxableAmount(i) | number:'1.2-2' }}</small>
+                @if (vm.lineQuantity(i) > 1) {
+                <small class="line-sub-amount">Total MRP ₹{{ vm.lineGrossMrpAmount(i) | number:'1.2-2' }}</small>
+                }
                 }
               </td>
               <td class="col-action">
@@ -228,8 +247,8 @@
         <div class="preview-grand-total"><span>Grand total (including GST)</span><strong>{{ vm.money(vm.taxPreview().grandTotal) }}</strong></div>
       </section>
       <p class="tax-note">GST percentages are loaded with the product list. The backend recalculates and validates the same line-wise rounded tax amounts when the invoice is saved. Stock is deducted only when you complete the invoice.</p>
-      @if (!vm.editingDraftUuid()) {
-      <section class="payment-entry">
+      @if (!vm.editingCompletedPartial()) {
+      <section class="payment-entry" id="sales-payment-section">
         <div class="payment-entry-heading">
           <strong>Payment collection</strong>
           <span>Record any advance received now. You can save the invoice as a draft with a partial payment.</span>
@@ -284,6 +303,15 @@
         <p class="payment-entry-note">Existing draft payment allocations are preserved while editing. Additional payments can be recorded after the invoice is completed.</p>
       }
       <footer class="modal-footer">
+        @if (vm.isBillingPage()) {
+          <div class="billing-shortcuts-hint" aria-label="Billing keyboard shortcuts">
+            <span><kbd>F2</kbd> Product</span>
+            <span><kbd>F4</kbd> Qty</span>
+            <span><kbd>F8</kbd> Payment</span>
+            <span><kbd>Esc</kbd> Close / Exit</span>
+            <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> Submit</span>
+          </div>
+        }
         <div class="footer-actions">
           <button class="secondary-button" type="button" (click)="vm.closeCreate()" [disabled]="vm.saving() || vm.taxPreview().missingTaxProducts.length > 0">Cancel</button>
           <button class="secondary-button" type="button" (click)="vm.createSale(false)" [disabled]="vm.saving() || (vm.cashRegisterLoaded() && !vm.hasActiveCashRegister()) || vm.taxPreview().missingTaxProducts.length > 0">

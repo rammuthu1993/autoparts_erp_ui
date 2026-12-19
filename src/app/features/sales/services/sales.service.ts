@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api/api-config';
 import {
-  CustomerLookup, PageResponse, ProductLookup, SaleCreateRequest, SalePaymentRequest, SaleResponse,
+  CustomerLookup, PageResponse, ProductLookup, ProductRecentMrp, SaleCreateRequest, SalePaymentRequest, SaleResponse,
   SalesCancelRequest, SalesCancellationPreviewResponse, SalesCancellationRefundConfirmRequest,
   SalesCancellationResponse, SalesStatusOption, SalesSummary
 } from '../models/sales.model';
@@ -119,6 +119,10 @@ export class SalesService {
   productByBarcode(code: string): Observable<ProductLookup> {
     const params = new HttpParams().set('code', code.trim());
     return this.http.get<ProductLookup>(`${this.base}/products/barcode/lookup`, { params });
+  }
+
+  recentMrps(productUuid: string): Observable<ProductRecentMrp[]> {
+    return this.http.get<ProductRecentMrp[]>(`${this.base}/products/${productUuid}/recent-mrps`);
   }
 
   products(search = ''): Observable<PageResponse<ProductLookup>> {

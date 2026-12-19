@@ -6,8 +6,8 @@ import { PermissionService } from '../../core/auth/services/permission.service';
 import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../shared/directives/app-tooltip.directive';
 import { PrintOverrideDialogComponent } from '../../core/printing/components/print-override-dialog.component';
-
-export type ErpTheme = 'light' | 'eye-care' | 'dark';
+import { BillingFocusService } from '../../core/billing/billing-focus.service';
+import { ThemeService } from '../../core/theme/theme.service';
 
 interface NavigationItem {
   label: string;
@@ -42,13 +42,19 @@ export class MainLayoutComponent {
   private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
+  private readonly billingFocus = inject(BillingFocusService);
+  private readonly themeService = inject(ThemeService);
 
   private readonly SIDEBAR_PINNED_KEY = 'autoparts_erp_sidebar_pinned';
-  private readonly THEME_KEY = 'autoparts_erp_theme';
+
+  readonly billingFocusActive = this.billingFocus.isActive;
+  readonly billingFocusDirty = this.billingFocus.hasUnsavedChanges;
+  readonly billingFocusSaving = this.billingFocus.isSaving;
+  readonly billingFocusLeaveOpen = this.billingFocus.leaveConfirmOpen;
 
   readonly mobileExpanded = signal(false);
   readonly sidebarPinned = signal(this.readPinnedState());
-  readonly theme = signal<ErpTheme>(this.readAndApplyTheme());
+  readonly theme = this.themeService.theme;
   readonly userMenuOpen = signal(false);
   readonly isLoggingOut = signal(false);
   readonly isRefreshing = signal(false);
@@ -245,6 +251,7 @@ export class MainLayoutComponent {
   }
 
   toggleSidebar(): void {
+    if (this.billingFocus.isActive()) return;
     if (typeof window !== 'undefined' && window.innerWidth <= 640) {
       this.mobileExpanded.update(value => !value);
       return;
@@ -260,6 +267,42 @@ export class MainLayoutComponent {
       }
       return next;
     });
+  }
+
+  onSidebarInteraction(event: Event): void {
+    if (!this.billingFocus.isActive()) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  exitBillingFocus(): void {
+    if (this.billingFocus.isSaving()) return;
+    const isPurchase = this.currentUrl().startsWith('/operations/purchases');
+    this.router.navigate([isPurchase ? '/operations/purchases' : '/operations/sales']);
+  }
+
+  get focusExitLabel(): string {
+    return this.currentUrl().startsWith('/operations/purchases') ? 'Exit Purchase' : 'Exit Billing';
+  }
+
+  get focusLeaveTitle(): string {
+    return this.currentUrl().startsWith('/operations/purchases') ? 'Leave Purchase Entry?' : 'Leave Sales Billing?';
+  }
+
+  get focusLeaveStayLabel(): string {
+    return this.currentUrl().startsWith('/operations/purchases') ? 'Stay on Purchase' : 'Stay on Billing';
+  }
+
+  get focusLeaveConfirmLabel(): string {
+    return this.currentUrl().startsWith('/operations/purchases') ? 'Leave Purchase' : 'Leave Billing';
+  }
+
+  stayOnBilling(): void {
+    this.billingFocus.cancelLeave();
+  }
+
+  confirmLeaveBilling(): void {
+    this.billingFocus.confirmLeave();
   }
 
   closeMobileSidebar(): void {
@@ -283,8 +326,14 @@ export class MainLayoutComponent {
     }
   }
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscapeKey(event?: Event): void {
+    if (this.billingFocus.leaveConfirmOpen()) {
+      event?.preventDefault();
+      event?.stopPropagation();
+      this.billingFocus.cancelLeave();
+      return;
+    }
     if (this.userMenuOpen()) {
       this.userMenuOpen.set(false);
     }
@@ -321,39 +370,6 @@ export class MainLayoutComponent {
       window.location.reload();
     } else {
       this.isRefreshing.set(false);
-    }
-  }
-
-  setTheme(next: ErpTheme): void {
-    this.theme.set(next);
-    this.applyTheme(next);
-    try {
-      localStorage.setItem(this.THEME_KEY, next);
-    } catch {
-      // Ignore storage failures in restricted contexts.
-    }
-  }
-
-  private readAndApplyTheme(): ErpTheme {
-    let saved: ErpTheme = 'light';
-    try {
-      const raw = localStorage.getItem(this.THEME_KEY);
-      if (raw === 'light' || raw === 'eye-care' || raw === 'dark') {
-        saved = raw;
-      }
-    } catch {
-      // Ignore storage failures in restricted contexts.
-    }
-    this.applyTheme(saved);
-    return saved;
-  }
-
-  private applyTheme(theme: ErpTheme): void {
-    if (typeof document === 'undefined') return;
-    if (theme === 'light') {
-      document.documentElement.removeAttribute('data-theme');
-    } else {
-      document.documentElement.setAttribute('data-theme', theme);
     }
   }
 

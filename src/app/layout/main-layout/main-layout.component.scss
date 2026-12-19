@@ -21,9 +21,9 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   color: var(--erp-text-body);
-  background: var(--erp-surface);
+  background: var(--erp-sidebar-bg);
   border-right: 1px solid var(--erp-border);
-  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.05);
+  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.04);
   transition: width 180ms ease, box-shadow 180ms ease;
 }
 
@@ -44,29 +44,34 @@
   justify-content: center;
   width: 100%;
   height: 68px;
-  padding: 0;
-  background: var(--erp-surface);
+  padding: 6px 8px;
+  box-sizing: border-box;
+  background: var(--erp-sidebar-bg);
   border-bottom: 1px solid var(--erp-border);
   overflow: hidden;
 }
 
 .brand-logo-icon {
   display: block;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   object-fit: contain;
-  background: var(--erp-surface);
+  object-position: center;
+  background: transparent;
+  mix-blend-mode: multiply;
 }
 
 .brand-logo-full {
   display: none;
   width: 100%;
   height: 100%;
-  padding: 4px 8px;
+  max-height: 54px;
+  padding: 2px 4px;
   box-sizing: border-box;
   object-fit: contain;
   object-position: center;
-  background: var(--erp-surface);
+  background: transparent;
+  mix-blend-mode: multiply;
 }
 
 .sidebar.pinned .brand-logo-icon,
@@ -110,14 +115,14 @@
 }
 
 .brand-copy strong {
-  color: #0f172a;
+  color: var(--erp-text-primary);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .brand-copy span {
-  color: #64748b;
+  color: var(--erp-text-secondary);
   font-size: 11px;
 }
 
@@ -125,15 +130,15 @@
   display: none;
   margin-left: auto;
   padding: 6px;
-  color: #64748b;
+  color: var(--erp-text-secondary);
   border: 0;
   border-radius: var(--erp-radius-sm);
   background: transparent;
 }
 
 .mobile-close:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--erp-border);
+  color: var(--erp-text-primary);
 }
 
 .sidebar-navigation {
@@ -324,12 +329,12 @@
 }
 
 .nav-item:hover .nav-icon {
-  color: #0369a1;
-  background: rgba(2, 132, 199, 0.08);
+  color: var(--erp-primary);
+  background: rgba(37, 99, 235, 0.08);
 }
 
 .nav-item.active .nav-icon {
-  color: #1d4ed8;
+  color: var(--erp-primary-hover);
   background: #dbeafe;
 }
 
@@ -371,7 +376,7 @@
   min-width: 248px;
   padding: 8px;
   border-top: 1px solid var(--erp-border);
-  background: var(--erp-surface);
+  background: var(--erp-sidebar-bg);
 }
 
 .logout-item {
@@ -427,7 +432,7 @@
   padding: 3px;
   border: 1px solid var(--erp-border);
   border-radius: 9px;
-  background: var(--erp-surface-subtle);
+  background: var(--erp-input-bg);
 }
 
 .theme-option {
@@ -469,12 +474,13 @@
   background: #ffffff;
 }
 
-.swatch-eye-care {
-  background: #cbd5e1;
+.swatch-soft-blue {
+  background: #f1f5f9;
+  border-color: #2563eb;
 }
 
-.swatch-dark {
-  background: #0f172a;
+.swatch-eye-care {
+  background: #cbd5e1;
 }
 
 .topbar-left {
@@ -849,4 +855,136 @@
 .sidebar .nav-item:focus-visible {
   outline: 2px solid var(--erp-primary);
   outline-offset: -2px;
+}
+
+/* Billing Focus Mode: hide sidebar, maximize workspace, protect navigation */
+.erp-shell.billing-focus-active .sidebar {
+  width: 0;
+  border-right: 0;
+  box-shadow: none;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.erp-shell.billing-focus-active .main-area {
+  margin-left: 0;
+}
+
+.focus-mode-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  margin-left: 4px;
+  border: 1px solid var(--erp-primary-border);
+  border-radius: 999px;
+  background: var(--erp-primary-soft);
+  color: var(--erp-primary-hover);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.focus-mode-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--erp-primary);
+  flex-shrink: 0;
+}
+
+.focus-mode-dirty {
+  color: var(--erp-warning);
+  font-weight: 700;
+}
+
+.exit-focus-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--erp-border-strong);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface);
+  color: var(--erp-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.exit-focus-btn:hover:not(:disabled) {
+  border-color: var(--erp-danger-border);
+  background: var(--erp-danger-soft);
+  color: var(--erp-danger);
+}
+
+.exit-focus-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.focus-leave-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.focus-leave-dialog {
+  width: min(440px, 100%);
+  padding: 22px 24px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-lg);
+  background: var(--erp-surface);
+  box-shadow: var(--erp-shadow-modal);
+}
+
+.focus-leave-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.focus-leave-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border: 1px solid var(--erp-warning-border);
+  border-radius: 999px;
+  background: var(--erp-warning-soft);
+  color: var(--erp-warning);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.focus-leave-dialog h3 {
+  margin: 0;
+  color: var(--erp-text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.focus-leave-dialog p {
+  margin: 0 0 20px;
+  color: var(--erp-text-secondary);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.focus-leave-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
 }

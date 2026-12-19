@@ -4,6 +4,7 @@ import { MainLayoutComponent } from './layout/main-layout/main-layout.component'
 import { authGuard } from './core/auth/guards/auth.guard';
 import { guestGuard } from './core/auth/guards/guest.guard';
 import { permissionGuard } from './core/auth/guards/permission.guard';
+import { billingFocusLeaveGuard } from './core/billing/billing-focus-leave.guard';
 
 export const routes: Routes = [
   {
@@ -34,9 +35,9 @@ export const routes: Routes = [
 
       { path: 'operations/sales', canActivate: [permissionGuard], data: { permissions: ['SALES.VIEW'] },
         loadComponent: () => import('./features/sales/pages/sales-page/sales-page.component').then(m => m.SalesPageComponent) },
-      { path: 'operations/sales/billing', canActivate: [permissionGuard], data: { permissions: ['SALES.VIEW', 'SALES.CREATE'] },
+      { path: 'operations/sales/billing', canActivate: [permissionGuard], canDeactivate: [billingFocusLeaveGuard], data: { permissions: ['SALES.VIEW', 'SALES.CREATE'] },
         loadComponent: () => import('./features/sales/pages/sales-page/sales-page.component').then(m => m.SalesPageComponent) },
-      { path: 'operations/purchases/new', canActivate: [permissionGuard], data: { operationType: 'purchases', purchaseEntry: true, permissions: ['PURCHASES.CREATE', 'PURCHASES.UPDATE'] },
+      { path: 'operations/purchases/new', canActivate: [permissionGuard], canDeactivate: [billingFocusLeaveGuard], data: { operationType: 'purchases', purchaseEntry: true, permissions: ['PURCHASES.CREATE', 'PURCHASES.UPDATE'] },
         loadComponent: () => import('./features/operations/pages/operations-page/operations-page.component').then(m => m.OperationsPageComponent) },
       { path: 'operations/purchases/intelligence', canActivate: [permissionGuard], data: { permissions: ['PURCHASES.VIEW'] },
         loadComponent: () => import('./features/operations/pages/purchase-intelligence/purchase-intelligence.component').then(m => m.PurchaseIntelligenceComponent) },

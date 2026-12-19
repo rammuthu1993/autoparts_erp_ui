@@ -353,6 +353,10 @@
           <strong>Printing configuration</strong>
           <small>Printers, profiles, mappings &amp; history</small>
         </button>
+        <button type="button" class="role-option" [class.selected]="settingsSection() === 'appearance'" (click)="selectSettingsSection('appearance')">
+          <strong>Appearance &amp; theme</strong>
+          <small>Workspace background &amp; color options</small>
+        </button>
         <button type="button" class="role-option" [class.selected]="settingsSection() === 'financial-year'" (click)="selectSettingsSection('financial-year')">
           <strong>Financial year</strong>
           <small>FY dates &amp; period lock controls</small>
@@ -384,6 +388,7 @@
                   @case ('business-profile') { Business profile }
                   @case ('invoice') { Invoice &amp; document settings }
                   @case ('printing') { Printing configuration }
+                  @case ('appearance') { Appearance &amp; theme }
                   @case ('financial-year') { Financial year &amp; period lock }
                   @case ('audit-retention') { Audit retention policy }
                   @case ('security-policy') { Security policy <span class="readonly">Read only</span> }
@@ -394,7 +399,7 @@
                 }
               </h2>
             </div>
-            @if (settingsSection() !== 'security-policy' && settingsSection() !== 'runtime-status' && settingsSection() !== 'printing' && canSettingsUpdate(settingsSection())) {
+            @if (settingsSection() !== 'security-policy' && settingsSection() !== 'runtime-status' && settingsSection() !== 'printing' && settingsSection() !== 'appearance' && canSettingsUpdate(settingsSection())) {
               <div class="actions">
                 @if (!settingsEditMode()) {
                   <button class="primary" type="button" (click)="startSettingsEdit()">Edit settings</button>
@@ -574,6 +579,87 @@
 
           @if (settingsSection() === 'printing') {
             <app-printing-settings />
+          }
+
+          @if (settingsSection() === 'appearance') {
+            <div class="appearance-settings">
+              <div class="theme-section-group">
+                <div class="theme-section-head">
+                  <h3>Standard workspace themes</h3>
+                  <p>Built-in enterprise themes optimized for clarity and extended screen time.</p>
+                </div>
+                <div class="theme-cards-grid" role="radiogroup" aria-label="Standard workspace themes">
+                  @for (option of themeService.coreThemes; track option.id) {
+                    <div
+                      class="theme-div-card"
+                      role="radio"
+                      tabindex="0"
+                      [class.active]="themeService.theme() === option.id"
+                      [attr.aria-checked]="themeService.theme() === option.id"
+                      (click)="selectTheme(option.id)"
+                      (keydown.enter)="selectTheme(option.id)"
+                      (keydown.space)="$event.preventDefault(); selectTheme(option.id)"
+                    >
+                      <div class="theme-div-swatch" [style.background]="option.hex">
+                        <span class="theme-swatch-card-preview"></span>
+                      </div>
+                      <div class="theme-div-meta">
+                        <div class="theme-div-title-row">
+                          <strong>{{ option.name }}</strong>
+                          @if (option.badge) {
+                            <span class="theme-badge">{{ option.badge }}</span>
+                          }
+                        </div>
+                        <small>{{ option.description }}</small>
+                        <div class="theme-div-footer">
+                          <code class="theme-hex">{{ option.hex }}</code>
+                          @if (themeService.theme() === option.id) {
+                            <span class="theme-active-pill">Active</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <div class="theme-section-group">
+                <div class="theme-section-head">
+                  <h3>Professional background color options</h3>
+                  <p>Soft, low-glare background tints with unified primary text, white cards, and semantic colors.</p>
+                </div>
+                <div class="theme-cards-grid" role="radiogroup" aria-label="Professional background color options">
+                  @for (option of themeService.backgroundOptions; track option.id) {
+                    <div
+                      class="theme-div-card"
+                      role="radio"
+                      tabindex="0"
+                      [class.active]="themeService.theme() === option.id"
+                      [attr.aria-checked]="themeService.theme() === option.id"
+                      (click)="selectTheme(option.id)"
+                      (keydown.enter)="selectTheme(option.id)"
+                      (keydown.space)="$event.preventDefault(); selectTheme(option.id)"
+                    >
+                      <div class="theme-div-swatch" [style.background]="option.hex">
+                        <span class="theme-swatch-card-preview"></span>
+                      </div>
+                      <div class="theme-div-meta">
+                        <div class="theme-div-title-row">
+                          <strong>{{ option.name }}</strong>
+                        </div>
+                        <small>{{ option.description }}</small>
+                        <div class="theme-div-footer">
+                          <code class="theme-hex">{{ option.hex }}</code>
+                          @if (themeService.theme() === option.id) {
+                            <span class="theme-active-pill">Active</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
           }
         }
       </article>
