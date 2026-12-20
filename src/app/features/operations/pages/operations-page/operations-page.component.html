@@ -38,7 +38,8 @@
 
   @if (type() === 'inventory') {
     <div class="tabs" role="tablist" aria-label="Inventory sections">
-      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'stock'" [class.active]="inventoryTab() === 'stock'" (click)="inventoryTab.set('stock'); loadStock()">Stock register</button>
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'stock'" [class.active]="inventoryTab() === 'stock'" (click)="inventoryTab.set('stock'); loadStock()">Stock Overview</button>
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'needed-products'" [class.active]="inventoryTab() === 'needed-products'" (click)="inventoryTab.set('needed-products')">Purchase Requirements</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'movements'" [class.active]="inventoryTab() === 'movements'" (click)="inventoryTab.set('movements'); loadMovements()">Movements</button>
       @if (canViewProducts) {
         <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'products'" [class.active]="inventoryTab() === 'products'" (click)="inventoryTab.set('products')">Products</button>
@@ -57,6 +58,11 @@
             <option value="LOW_STOCK">Low stock</option>
             <option value="OUT_OF_STOCK">Out of stock</option>
           </select>
+          <button type="button" class="secondary" (click)="selectLowStockVisible()">Select Low Stock</button>
+          @if (selectedStockCount() > 0) {
+            <button type="button" class="secondary" (click)="deselectAllStock()">Deselect All</button>
+            <button type="button" class="primary" (click)="addSelectedStockToNeededProducts()">Add to Purchase Requirements ({{ selectedStockCount() }})</button>
+          }
           <button type="button" class="secondary" (click)="exportInventoryStockExcel()" [disabled]="exportingStock() || loading()">
             {{ exportingStock() ? 'Exporting…' : 'Export Excel' }}
           </button>
@@ -152,10 +158,12 @@
       </div>
     }
     <div class="table-card"><div class="table-scroll"><table>
-      <thead><tr><th>SKU / Code</th><th>Part No.</th><th>Product Name</th><th class="right">Available Qty</th><th class="right">Reorder Level</th><th>Stock Status</th><th>Actions</th></tr></thead>
+      <thead><tr><th style="width:36px;"><input type="checkbox" (change)="toggleSelectAllVisibleStock($any($event.target).checked)" aria-label="Select all visible products"></th><th>SKU / Code</th><th>Part No.</th><th>Product Name</th><th class="right">Available Qty</th><th class="right">Reorder Level</th><th>Stock Status</th><th>Actions</th></tr></thead>
       <tbody>
         @for (s of rows(); track s.productUuid) {
-          <tr><td class="strong">{{ s.productCode }}</td><td>{{ s.partNo }}</td><td>{{ s.productName }}</td><td class="right strong">{{ s.quantity }} {{ s.unit }}</td><td class="right">{{ s.minimumStock }}</td>
+          <tr>
+            <td><input type="checkbox" [checked]="!!selectedStockUuids()[s.productUuid]" (change)="toggleStockSelection(s)" [attr.aria-label]="'Select ' + s.productName"></td>
+            <td class="strong">{{ s.productCode }}</td><td>{{ s.partNo }}</td><td>{{ s.productName }}</td><td class="right strong">{{ s.quantity }} {{ s.unit }}</td><td class="right">{{ s.minimumStock }}</td>
             <td><span class="pill" [class.danger]="s.quantity <= 0 || s.lowStock">{{ s.quantity <= 0 ? 'OUT OF STOCK' : (s.lowStock ? 'LOW STOCK' : 'IN STOCK') }}</span></td>
             <td class="actions">
               <div class="erp-action-group">
@@ -172,9 +180,15 @@
               </div>
             </td>
           </tr>
-        } @empty { <tr><td colspan="7" class="empty">No inventory records found.</td></tr> }
+        } @empty { <tr><td colspan="8" class="empty">No inventory records found.</td></tr> }
       </tbody>
     </table></div><footer class="table-footer"><span>Page {{ page()+1 }} of {{ totalPages() || 1 }}</span><div><button class="secondary" [disabled]="page()===0" (click)="changePage(-1)">Previous</button><button class="secondary" [disabled]="page()+1>=totalPages()" (click)="changePage(1)">Next</button></div></footer></div>
+  }
+
+  @if (type() === 'inventory' && inventoryTab() === 'needed-products') {
+    <app-needed-products-tab
+      [preloadItems]="pendingNeededItems()"
+      (preloadConsumed)="pendingNeededItems.set([])" />
   }
 
   @if (!loading() && type() === 'inventory' && inventoryTab() === 'movements') {

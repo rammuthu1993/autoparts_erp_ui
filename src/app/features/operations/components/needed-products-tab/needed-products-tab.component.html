@@ -1,0 +1,161 @@
+<div class="needed-wrap">
+  <section class="card">
+    <header class="card-head">
+      <div>
+        <h3>{{ editingUuid() ? 'Edit Requirement List (' + activeRefNumber() + ')' : 'Create Purchase Requirement List' }}</h3>
+        <p class="muted">Type in Product Name to search &amp; select products or enter manually. A new row is added automatically as you type.</p>
+      </div>
+      <div class="head-btns">
+        <button type="button" class="secondary" appTooltip="Start a new blank requirement list" (click)="newRequirementList()">+ New List</button>
+        <button type="button" class="secondary" appTooltip="View PDF without saving or downloading" [disabled]="busy()" (click)="viewPdfForCurrent()">
+          <app-icon name="eye" [size]="15" /> View PDF
+        </button>
+        <button type="button" class="secondary" appTooltip="Download PDF" [disabled]="busy()" (click)="generatePdfForCurrent()">
+          <app-icon name="download" [size]="15" /> Download PDF
+        </button>
+        <button type="button" class="secondary" appTooltip="Share PDF using device share sheet" [disabled]="busy()" (click)="shareCurrent()">
+          <app-icon name="arrow-up-right" [size]="15" /> Share
+        </button>
+        <button type="button" class="primary" appTooltip="Save requirement list" [disabled]="busy()" (click)="saveList()">{{ busy() ? 'Saving…' : 'Save List' }}</button>
+      </div>
+    </header>
+
+    <div class="meta-grid">
+      <label>List Title *
+        <input [ngModel]="listTitle()" (ngModelChange)="listTitle.set($event)" placeholder="e.g. Weekly Purchase Requirement">
+      </label>
+      <label>Notes
+        <input [ngModel]="listNotes()" (ngModelChange)="listNotes.set($event)" placeholder="Optional notes">
+      </label>
+      <div style="display:flex; align-items:flex-end; justify-content:flex-end;">
+        <button type="button" class="secondary" appTooltip="Add an extra blank row" (click)="addManualRow()">+ Add Row</button>
+      </div>
+    </div>
+
+    <div class="table-scroll" style="overflow: visible;">
+      <table>
+        <thead>
+          <tr>
+            <th>Product Name *</th>
+            <th>Part Number</th>
+            <th class="right">Required Qty *</th>
+            <th>Remarks</th>
+            <th style="width:56px;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of draftItems(); track trackDraftItem($index, item); let idx = $index) {
+            <tr>
+              <td style="position:relative;">
+                <input
+                  [ngModel]="item.displayName"
+                  (ngModelChange)="onRowNameChange(idx, $event)"
+                  (blur)="closeRowSearchDelayed(idx)"
+                  placeholder="Type product name or search…">
+                @if (item.originalProductName && item.displayName !== item.originalProductName) {
+                  <small class="muted">Master: {{ item.originalProductName }}</small>
+                }
+                @if (activeSearchRowIndex() === idx && productResults().length > 0) {
+                  <div class="search-results">
+                    @for (p of productResults(); track p.uuid) {
+                      <button type="button" class="search-item" (mousedown)="selectProductForRow(idx, p)">
+                        <span><strong>{{ p.name }}</strong> · {{ p.productCode }} · Part: {{ p.partNo }}</span>
+                        <span><strong>Select</strong></span>
+                      </button>
+                    }
+                  </div>
+                }
+              </td>
+              <td>
+                <input [(ngModel)]="item.partNo" placeholder="Part number">
+              </td>
+              <td class="right"><input type="number" min="1" [(ngModel)]="item.requiredQty" class="qty-input"></td>
+              <td><input [(ngModel)]="item.remarks" placeholder="Remarks"></td>
+              <td>
+                <button type="button" class="erp-icon-btn danger" appTooltip="Remove row" aria-label="Remove product" (click)="removeDraftItem(item)">
+                  <app-icon name="x-circle" [size]="16" />
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="card-head">
+      <h3>Previous Saved Lists</h3>
+      <div class="filter-row">
+        <input [ngModel]="savedSearch()" (ngModelChange)="savedSearch.set($event); savedPage.set(0); loadSavedLists()" placeholder="Search saved lists…">
+      </div>
+    </header>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Ref #</th>
+            <th>Title</th>
+            <th class="right">Products</th>
+            <th>Created</th>
+            <th>Last Updated</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (list of savedLists(); track list.uuid) {
+            <tr>
+              <td class="strong">{{ list.referenceNumber }}</td>
+              <td>{{ list.title }}</td>
+              <td class="right">{{ list.items.length }}</td>
+              <td>{{ list.createdAt | date:'dd MMM yyyy, h:mm a' }}</td>
+              <td>{{ list.updatedAt | date:'dd MMM yyyy, h:mm a' }}</td>
+              <td>
+                <div class="erp-action-group">
+                  <button type="button" class="erp-icon-btn" appTooltip="Edit requirement list" aria-label="Edit requirement list" (click)="editSavedList(list)">
+                    <app-icon name="edit" [size]="15" />
+                  </button>
+                  <button type="button" class="erp-icon-btn" appTooltip="View PDF" aria-label="View PDF" (click)="viewPdfByUuid(list.uuid)">
+                    <app-icon name="eye" [size]="15" />
+                  </button>
+                  <button type="button" class="erp-icon-btn" appTooltip="Download PDF" aria-label="Download PDF" (click)="downloadPdfByUuid(list.uuid, list.referenceNumber + '.pdf')">
+                    <app-icon name="download" [size]="15" />
+                  </button>
+                  <button type="button" class="erp-icon-btn" appTooltip="Share PDF" aria-label="Share PDF" (click)="sharePdfByUuid(list.uuid, list.referenceNumber + '.pdf', list.title)">
+                    <app-icon name="arrow-up-right" [size]="15" />
+                  </button>
+                  <button type="button" class="erp-icon-btn danger" appTooltip="Delete list" aria-label="Delete list" (click)="deleteConfirmList.set(list)">
+                    <app-icon name="x-circle" [size]="15" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="empty">No saved requirement lists yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <footer class="pager">
+      <span>Page {{ savedPage() + 1 }} of {{ savedTotalPages() || 1 }}</span>
+      <div>
+        <button type="button" class="secondary" [disabled]="savedPage() === 0" (click)="savedPage.set(savedPage() - 1); loadSavedLists()">Previous</button>
+        <button type="button" class="secondary" [disabled]="savedPage() + 1 >= savedTotalPages()" (click)="savedPage.set(savedPage() + 1); loadSavedLists()">Next</button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+@if (deleteConfirmList(); as target) {
+  <div class="modal-backdrop">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-label="Confirm delete requirement list">
+      <h3>Delete Requirement List?</h3>
+      <p>Are you sure you want to delete <strong>{{ target.referenceNumber }} — {{ target.title }}</strong>? This cannot be undone.</p>
+      <footer class="modal-actions">
+        <button type="button" class="secondary" (click)="deleteConfirmList.set(null)">Cancel</button>
+        <button type="button" class="danger-btn" [disabled]="busy()" (click)="confirmDeleteSavedList()">Delete</button>
+      </footer>
+    </section>
+  </div>
+}

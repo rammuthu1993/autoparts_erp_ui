@@ -7,6 +7,7 @@ import { PurchaseDetailsDialogComponent } from '../../components/purchase-detail
 import { StockAdjustmentDialogComponent } from '../../components/stock-adjustment-dialog/stock-adjustment-dialog.component';
 import { StockReconciliationDialogComponent } from '../../components/stock-reconciliation-dialog/stock-reconciliation-dialog.component';
 import { PurchaseDraftDialogComponent } from '../../components/purchase-draft-dialog/purchase-draft-dialog.component';
+import { NeededProductsTabComponent, RequirementItemDraft } from '../../components/needed-products-tab/needed-products-tab.component';
 import * as XLSX from 'xlsx';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -69,7 +70,7 @@ export interface PurchaseLineRateHint {
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -125,7 +126,9 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   // Inventory summary, movements & reconciliation
   readonly inventorySummary = signal<{ totalActiveProducts: number; inStockProducts: number; lowStockProducts: number; outOfStockProducts: number; totalPurchaseValue: number } | null>(null);
   readonly stockStatusFilter = signal('ALL');
-  readonly inventoryTab = signal<'stock' | 'movements' | 'products' | 'add-product'>('stock');
+  readonly inventoryTab = signal<'stock' | 'needed-products' | 'movements' | 'products' | 'add-product'>('stock');
+  readonly selectedStockUuids = signal<Record<string, boolean>>({});
+  readonly pendingNeededItems = signal<RequirementItemDraft[]>([]);
   readonly movements = signal<any[]>([]);
   readonly movementTypeFilter = signal('');
   readonly movementFromDate = signal('');
@@ -289,6 +292,8 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
       if (requestedTab === 'movements') {
         this.inventoryTab.set('movements');
         this.loadMovements();
+      } else if (requestedTab === 'needed-products') {
+        this.inventoryTab.set('needed-products');
       } else if (requestedTab === 'products' && this.canViewProducts) {
         this.inventoryTab.set('products');
       } else if (requestedTab === 'add-product' && this.canCreateProducts) {
@@ -1739,6 +1744,62 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
     if (this.type() === 'purchases') this.loadPurchases();
     if (this.type() === 'inventory') { this.loadStock(); this.loadStockOptions(); }
     if (this.type() === 'daily-closing') this.loadClosings();
+  }
+  selectedStockCount(): number {
+    return Object.values(this.selectedStockUuids()).filter(Boolean).length;
+  }
+  toggleStockSelection(row: Stock): void {
+    const next = { ...this.selectedStockUuids() };
+    if (next[row.productUuid]) delete next[row.productUuid];
+    else next[row.productUuid] = true;
+    this.selectedStockUuids.set(next);
+  }
+  toggleSelectAllVisibleStock(checked: boolean): void {
+    const next = { ...this.selectedStockUuids() };
+    for (const s of (this.rows() as Stock[])) {
+      if (checked) next[s.productUuid] = true;
+      else delete next[s.productUuid];
+    }
+    this.selectedStockUuids.set(next);
+  }
+  selectLowStockVisible(): void {
+    const next = { ...this.selectedStockUuids() };
+    let count = 0;
+    for (const s of (this.rows() as Stock[])) {
+      if (s.quantity <= 0 || s.lowStock) {
+        next[s.productUuid] = true;
+        count++;
+      }
+    }
+    this.selectedStockUuids.set(next);
+    if (count === 0) this.toast.info('No low-stock products on this page.');
+  }
+  deselectAllStock(): void {
+    this.selectedStockUuids.set({});
+  }
+  addSelectedStockToNeededProducts(): void {
+    const sel = this.selectedStockUuids();
+    const chosen = (this.rows() as Stock[]).filter(s => sel[s.productUuid]);
+    if (!chosen.length) {
+      this.toast.info('Select one or more products first.');
+      return;
+    }
+    this.pendingNeededItems.set(
+      chosen.map(s => ({
+        productUuid: s.productUuid,
+        displayName: s.productName,
+        originalProductName: s.productName,
+        productCode: s.productCode || '',
+        partNo: s.partNo || '',
+        brandName: '',
+        currentStock: Number(s.quantity ?? 0),
+        requiredQty: Math.max(1, Number(s.minimumStock ?? 0) > Number(s.quantity ?? 0) ? Number(s.minimumStock) - Number(s.quantity) : 1),
+        unitName: s.unit || 'PCS',
+        remarks: '',
+      }))
+    );
+    this.selectedStockUuids.set({});
+    this.inventoryTab.set('needed-products');
   }
   onSearch(value: string): void { this.search.set(value); this.page.set(0); if (this.type() === 'purchases') this.loadPurchases(); if (this.type() === 'inventory') this.loadStock(); }
   title(): string { return ({ purchases: 'Purchases', inventory: 'Inventory', 'cash-register': 'Cash Register', 'daily-closing': 'Daily Closing' } as const)[this.type()]; }

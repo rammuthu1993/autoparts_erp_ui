@@ -1,0 +1,578 @@
+<section class="replenishment-page">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">INVENTORY / PROCUREMENT</div>
+      <h1>Inventory Replenishment &amp; Supplier Procurement</h1>
+      <p>Manage low-stock &amp; manual replenishment, supplier-wise enquiry PDFs, native sharing, availability tracking, and goods receiving.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="secondary" (click)="addLowStockAll()" [disabled]="busy()">+ Auto-Load Low Stock</button>
+      <button type="button" class="primary" (click)="switchTab('workspace')">Open Workspace</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Replenishment sections">
+    <button type="button" [class.active]="activeTab() === 'dashboard'" (click)="switchTab('dashboard')">Dashboard</button>
+    <button type="button" [class.active]="activeTab() === 'workspace'" (click)="switchTab('workspace')">Replenishment Workspace</button>
+    <button type="button" [class.active]="activeTab() === 'enquiries'" (click)="switchTab('enquiries')">Supplier Enquiries</button>
+    <button type="button" [class.active]="activeTab() === 'unavailable'" (click)="switchTab('unavailable')">Unavailable Products</button>
+    @if (canReceivePurchases()) {
+      <button type="button" [class.active]="activeTab() === 'receiving'" (click)="switchTab('receiving')">Add Stock / Receiving</button>
+    }
+  </nav>
+
+  @if (activeTab() === 'dashboard') {
+    @if (dashboard(); as d) {
+      <div class="kpi-grid">
+        <button type="button" class="kpi-card" (click)="switchTab('workspace')">
+          <span>Low-Stock Products</span>
+          <strong class="warning">{{ d.lowStockProducts }}</strong>
+          <small>Below minimum stock</small>
+        </button>
+        <button type="button" class="kpi-card" (click)="itemSourceFilter.set('MANUAL_SEARCH'); switchTab('workspace')">
+          <span>Manual Replenishment</span>
+          <strong>{{ d.manualReplenishmentItems }}</strong>
+          <small>Total in list: {{ d.totalReplenishmentItems }}</small>
+        </button>
+        <button type="button" class="kpi-card" (click)="enquiryStatusFilter.set('GENERATED'); switchTab('enquiries')">
+          <span>Draft / Generated Enquiries</span>
+          <strong>{{ d.draftEnquiries }}</strong>
+          <small>Ready to share</small>
+        </button>
+        <button type="button" class="kpi-card" (click)="enquiryStatusFilter.set('SHARED'); switchTab('enquiries')">
+          <span>Pending Supplier Responses</span>
+          <strong>{{ d.pendingSupplierResponses }}</strong>
+          <small>Shared / awaiting reply</small>
+        </button>
+        <button type="button" class="kpi-card" (click)="switchTab('unavailable')">
+          <span>Supplier Unavailable</span>
+          <strong class="danger">{{ d.unavailableProducts }}</strong>
+          <small>Tracked per supplier</small>
+        </button>
+        <button type="button" class="kpi-card" (click)="switchTab('receiving')">
+          <span>Expected Incoming Qty</span>
+          <strong>{{ d.expectedIncomingQty }}</strong>
+          <small>Open PO balance</small>
+        </button>
+        <button type="button" class="kpi-card" (click)="switchTab('enquiries')">
+          <span>Overdue Follow-Ups</span>
+          <strong class="danger">{{ d.overdueFollowUps }}</strong>
+          <small>Past follow-up date</small>
+        </button>
+        <button type="button" class="kpi-card" (click)="switchTab('receiving')">
+          <span>Recently Received (7d)</span>
+          <strong class="success">{{ d.recentlyReceivedReceipts }}</strong>
+          <small>Goods receipts posted</small>
+        </button>
+      </div>
+    }
+  }
+
+  @if (activeTab() === 'workspace') {
+    <div class="panel">
+      <div class="search-add-box">
+        <div class="search-input-wrap">
+          <input
+            type="search"
+            [ngModel]="productQuery()"
+            (ngModelChange)="onProductSearchInput($event)"
+            placeholder="Search any active product by name, code, part no., brand, or barcode to add manually…"
+            aria-label="Search any active product">
+          @if (searchingProducts()) { <span class="muted">Searching…</span> }
+        </div>
+        @if (productResults().length > 0) {
+          <div class="search-dropdown">
+            @for (p of productResults(); track p.uuid) {
+              <button type="button" class="search-option" (click)="addProductToWorkspace(p)">
+                <div>
+                  <strong>{{ p.name }}</strong>
+                  <span class="muted"> · {{ p.productCode }} · Part: {{ p.partNo }}</span>
+                  @if (p.brandName) { <span class="muted"> · {{ p.brandName }}</span> }
+                </div>
+                <span>Stock: {{ p.qty ?? 0 }} {{ p.unit || 'PCS' }} · <strong>+ Add</strong></span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="toolbar">
+        <input [ngModel]="itemSearch()" (ngModelChange)="itemSearch.set($event); itemPage.set(0); loadItems()" placeholder="Filter replenishment list…">
+        <select [ngModel]="itemSourceFilter()" (ngModelChange)="itemSourceFilter.set($event); itemPage.set(0); loadItems()">
+          <option value="">All sources</option>
+          <option value="LOW_STOCK">Low stock</option>
+          <option value="MANUAL_SEARCH">Manual search</option>
+          <option value="UNAVAILABLE_RESTORE">Restored</option>
+        </select>
+        <select [ngModel]="itemSupplierFilter()" (ngModelChange)="itemSupplierFilter.set($event); itemPage.set(0); loadItems()">
+          <option [ngValue]="null">All suppliers</option>
+          <option [ngValue]="0">Unassigned supplier</option>
+          @for (s of suppliers(); track s.id) {
+            <option [ngValue]="s.id">{{ s.supplierName }}</option>
+          }
+        </select>
+        <button type="button" class="secondary" (click)="groupBySupplier.set(!groupBySupplier())">
+          {{ groupBySupplier() ? 'Flat Table View' : 'Group by Supplier' }}
+        </button>
+        @if (selectedCount() > 0) {
+          <button type="button" class="danger-btn" (click)="bulkRemoveSelected()">Remove Selected ({{ selectedCount() }})</button>
+        }
+      </div>
+
+      <div class="enquiry-bar">
+        <input type="date" [ngModel]="enquiryFollowUpDate()" (ngModelChange)="enquiryFollowUpDate.set($event)" aria-label="Follow-up date" title="Follow-up date">
+        <input [ngModel]="enquiryRemarks()" (ngModelChange)="enquiryRemarks.set($event)" placeholder="Optional enquiry notes for supplier PDFs…">
+        <button type="button" class="primary" [disabled]="busy() || totalItems() === 0" (click)="generateEnquiries()">
+          {{ selectedCount() > 0 ? 'Generate Enquiries for Selected (' + selectedCount() + ')' : 'Generate Supplier Enquiries & PDF' }}
+        </button>
+      </div>
+
+      @if (!groupBySupplier()) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><input type="checkbox" [checked]="selectedCount() > 0 && selectedCount() === items().length" (change)="toggleSelectAll($any($event.target).checked)" aria-label="Select all"></th>
+                <th>Product</th>
+                <th>Code / Part No.</th>
+                <th>Brand</th>
+                <th class="right">Stock / Min</th>
+                <th>Supplier</th>
+                <th class="right">Suggested</th>
+                <th class="right">Requested Qty</th>
+                <th>Remarks</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of items(); track item.uuid) {
+                <tr>
+                  <td><input type="checkbox" [checked]="!!selectedItemUuids()[item.uuid]" (change)="toggleSelectItem(item.uuid)" [attr.aria-label]="'Select ' + item.productName"></td>
+                  <td>
+                    <div class="strong">{{ item.productName }}</div>
+                    <span class="pill">{{ item.sourceType }}</span>
+                  </td>
+                  <td>{{ item.productCode }} / {{ item.partNo }}</td>
+                  <td>{{ item.brandName || '—' }}</td>
+                  <td class="right">{{ item.currentStock }} / {{ item.minimumStock }} {{ item.unitName || 'PCS' }}</td>
+                  <td>
+                    <select [ngModel]="item.preferredSupplierId ?? ''" (ngModelChange)="updateItemSupplier(item, $event)" aria-label="Assign supplier">
+                      <option value="">Unassigned Supplier</option>
+                      @for (s of suppliers(); track s.id) {
+                        <option [value]="s.id">{{ s.supplierName }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td class="right">{{ item.suggestedQty }}</td>
+                  <td class="right">
+                    <input type="number" min="1" [ngModel]="item.requestedQty" (change)="updateItemQty(item, $any($event.target).value)" class="qty-input">
+                  </td>
+                  <td>
+                    <input [ngModel]="item.remarks || ''" (change)="updateItemRemarks(item, $any($event.target).value)" placeholder="Remarks">
+                  </td>
+                  <td>
+                    <button type="button" class="erp-icon-btn danger" (click)="removeItem(item)" aria-label="Remove item">
+                      <app-icon name="trash" [size]="14" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="10" class="empty">No items in replenishment list. Click "+ Auto-Load Low Stock" or search any product above.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <footer class="pager">
+          <span>Page {{ itemPage() + 1 }} of {{ itemTotalPages() || 1 }} ({{ totalItems() }} items)</span>
+          <div>
+            <button type="button" class="secondary" [disabled]="itemPage() === 0" (click)="itemPage.set(itemPage() - 1); loadItems()">Previous</button>
+            <button type="button" class="secondary" [disabled]="itemPage() + 1 >= itemTotalPages()" (click)="itemPage.set(itemPage() + 1); loadItems()">Next</button>
+          </div>
+        </footer>
+      } @else {
+        <div class="group-list">
+          @for (grp of groupedItems(); track grp.supplierName) {
+            <article class="group-card">
+              <header>
+                <strong>{{ grp.supplierName }}</strong>
+                <span class="pill">{{ grp.items.length }} item(s)</span>
+              </header>
+              <ul>
+                @for (item of grp.items; track item.uuid) {
+                  <li>{{ item.productName }} ({{ item.partNo }}) — Req: <strong>{{ item.requestedQty }} {{ item.unitName || 'PCS' }}</strong></li>
+                }
+              </ul>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (activeTab() === 'enquiries') {
+    <div class="panel">
+      <div class="toolbar">
+        <input [ngModel]="enquirySearch()" (ngModelChange)="enquirySearch.set($event); enquiryPage.set(0); loadEnquiries()" placeholder="Search enquiry ref or supplier…">
+        <select [ngModel]="enquiryStatusFilter()" (ngModelChange)="enquiryStatusFilter.set($event); enquiryPage.set(0); loadEnquiries()">
+          <option value="">All statuses</option>
+          <option value="DRAFT">Draft</option>
+          <option value="GENERATED">Generated</option>
+          <option value="SHARED">Shared</option>
+          <option value="AWAITING_RESPONSE">Awaiting Response</option>
+          <option value="PARTIALLY_AVAILABLE">Partially Available</option>
+          <option value="CONFIRMED">Confirmed</option>
+          <option value="CLOSED">Closed</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+        <button type="button" class="secondary" (click)="loadEnquiries()">Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Enquiry Ref</th>
+              <th>Supplier</th>
+              <th>Date</th>
+              <th class="right">Items</th>
+              <th>Status</th>
+              <th>Follow-Up</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of enquiries(); track e.uuid) {
+              <tr>
+                <td class="strong">{{ e.enquiryNumber }}</td>
+                <td>{{ e.supplierName || 'Unassigned Supplier' }}</td>
+                <td>{{ e.enquiryDate | date:'dd MMM yyyy' }}</td>
+                <td class="right">{{ e.items.length }}</td>
+                <td><span class="pill">{{ e.status }}</span></td>
+                <td>{{ e.followUpDate ? (e.followUpDate | date:'dd MMM yyyy') : '—' }}</td>
+                <td>
+                  <div class="action-row">
+                    <button type="button" class="secondary" (click)="downloadPdf(e)">Download PDF</button>
+                    <button type="button" class="primary" (click)="shareEnquiryPdf(e)">Share PDF</button>
+                    <button type="button" class="secondary" (click)="selectedEnquiry.set(e)">Details &amp; Availability</button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="empty">No supplier enquiries generated yet.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    @if (selectedEnquiry(); as enq) {
+      <div class="panel detail-panel">
+        <header class="detail-head">
+          <div>
+            <h3>{{ enq.enquiryNumber }} — {{ enq.supplierName || 'Unassigned Supplier' }}</h3>
+            <p class="muted">Update enquiry status or record supplier-specific availability per product.</p>
+          </div>
+          <div class="action-row">
+            <select [ngModel]="enq.status" (ngModelChange)="updateEnquiryStatus(enq, $event)" aria-label="Enquiry status">
+              <option value="DRAFT">Draft</option>
+              <option value="GENERATED">Generated</option>
+              <option value="SHARED">Shared</option>
+              <option value="AWAITING_RESPONSE">Awaiting Response</option>
+              <option value="PARTIALLY_AVAILABLE">Partially Available</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="CLOSED">Closed</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+            <button type="button" class="secondary" (click)="selectedEnquiry.set(null)">Close</button>
+          </div>
+        </header>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Product</th><th>Part No.</th><th class="right">Req Qty</th><th>Availability Status</th><th>Remarks</th><th>Action</th></tr></thead>
+            <tbody>
+              @for (item of enq.items; track item.uuid) {
+                <tr>
+                  <td class="strong">{{ item.productName }}</td>
+                  <td>{{ item.partNo }}</td>
+                  <td class="right">{{ item.requestedQty }} {{ item.unitName || 'PCS' }}</td>
+                  <td><span class="pill">{{ item.availabilityStatus }}</span></td>
+                  <td>{{ item.remarks || '—' }}</td>
+                  <td><button type="button" class="secondary" (click)="openAvailabilityEditor(item)">Update Availability</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  }
+
+  @if (activeTab() === 'unavailable') {
+    <div class="panel">
+      <div class="toolbar">
+        <input [ngModel]="unavailableSearch()" (ngModelChange)="unavailableSearch.set($event); unavailablePage.set(0); loadUnavailable()" placeholder="Search unavailable products or suppliers…">
+        <select [ngModel]="unavailableStatusFilter()" (ngModelChange)="unavailableStatusFilter.set($event); unavailablePage.set(0); loadUnavailable()">
+          <option value="">All availability statuses</option>
+          <option value="TEMPORARILY_UNAVAILABLE">Temporarily Unavailable</option>
+          <option value="DISCONTINUED">Discontinued</option>
+          <option value="AWAITING_SUPPLIER_RESPONSE">Awaiting Supplier Response</option>
+          <option value="EXPECTED_RESTOCK">Expected Restock</option>
+          <option value="ALTERNATIVE_AVAILABLE">Alternative Available</option>
+        </select>
+        <button type="button" class="primary" (click)="openAddUnavailableModal()">+ Mark Unavailable Product</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Supplier</th>
+              <th>Status</th>
+              <th>Reason</th>
+              <th>Expected / Follow-Up</th>
+              <th>Alternative Supplier</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of unavailable(); track u.uuid) {
+              <tr>
+                <td>
+                  <div class="strong">{{ u.productName }}</div>
+                  <small class="muted">{{ u.productCode }} · {{ u.partNo }}</small>
+                </td>
+                <td>{{ u.supplierName || 'General / Unassigned' }}</td>
+                <td><span class="pill danger">{{ u.availabilityStatus }}</span></td>
+                <td>{{ u.unavailabilityReason || '—' }}</td>
+                <td>
+                  <div>Exp: {{ u.expectedAvailabilityDate ? (u.expectedAvailabilityDate | date:'dd MMM yyyy') : '—' }}</div>
+                  <small class="muted">Follow-up: {{ u.nextFollowUpDate ? (u.nextFollowUpDate | date:'dd MMM yyyy') : '—' }}</small>
+                </td>
+                <td>{{ u.alternativeSupplierName || '—' }}</td>
+                <td>
+                  <div class="action-row">
+                    <button type="button" class="secondary" (click)="openEditUnavailableModal(u)">Update</button>
+                    <button type="button" class="primary" (click)="restoreUnavailable(u)">Restore</button>
+                    <button type="button" class="secondary" (click)="viewUnavailableHistory(u)">History</button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="empty">No unavailable products recorded.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  @if (activeTab() === 'receiving') {
+    <div class="panel">
+      <div class="toolbar">
+        <select [ngModel]="receivingSupplierId()" (ngModelChange)="receivingSupplierId.set($event); loadOpenPurchases()" aria-label="Filter by supplier">
+          <option [ngValue]="null">All suppliers</option>
+          @for (s of suppliers(); track s.id) {
+            <option [ngValue]="s.id">{{ s.supplierName }}</option>
+          }
+        </select>
+        <select [ngModel]="selectedPurchaseUuid()" (ngModelChange)="selectPurchaseOrder($event)" aria-label="Select purchase order">
+          <option value="">Select open Purchase Order…</option>
+          @for (po of openPurchases(); track po.purchaseUuid) {
+            <option [value]="po.purchaseUuid">{{ po.purchaseNumber }} — {{ po.supplierName }} ({{ po.purchaseDate }})</option>
+          }
+        </select>
+        <button type="button" class="secondary" (click)="goToDirectAdjustment()">Direct Stock Adjustment</button>
+      </div>
+
+      @if (receivingLines().length > 0) {
+        <div class="form-row">
+          <label>Supplier Invoice No. * <input [ngModel]="receivingInvoiceNo()" (ngModelChange)="receivingInvoiceNo.set($event)"></label>
+          <label>Received Date * <input type="date" [ngModel]="receivingDate()" (ngModelChange)="receivingDate.set($event)"></label>
+          <label>Notes <input [ngModel]="receivingNotes()" (ngModelChange)="receivingNotes.set($event)" placeholder="Optional receipt notes"></label>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th class="right">Ordered</th>
+                <th class="right">Already Recv</th>
+                <th class="right">Remaining</th>
+                <th class="right">Receive Qty</th>
+                <th class="right">Damaged</th>
+                <th class="right">Rejected</th>
+                <th class="right">Rate (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of receivingLines(); track line.purchaseProductId) {
+                <tr>
+                  <td>
+                    <div class="strong">{{ line.productName }}</div>
+                    <small class="muted">{{ line.productCode }} / {{ line.partNo }}</small>
+                  </td>
+                  <td class="right">{{ line.orderedQty }}</td>
+                  <td class="right">{{ line.alreadyReceivedQty }}</td>
+                  <td class="right strong">{{ line.remainingQty }}</td>
+                  <td class="right"><input type="number" min="0" [max]="line.remainingQty" [(ngModel)]="line.receivedQty" class="qty-input"></td>
+                  <td class="right"><input type="number" min="0" [(ngModel)]="line.damagedQty" class="qty-input"></td>
+                  <td class="right"><input type="number" min="0" [(ngModel)]="line.rejectedQty" class="qty-input"></td>
+                  <td class="right"><input type="number" min="0" step="0.01" [(ngModel)]="line.purchaseRate" class="qty-input"></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="confirm-bar">
+          <button type="button" class="primary" [disabled]="busy()" (click)="confirmGoodsReceipt()">
+            {{ busy() ? 'Posting Receipt…' : 'Confirm Goods Receipt & Update Stock' }}
+          </button>
+        </div>
+      }
+
+      <h3>Recent Goods Receipts</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>GRN #</th><th>PO #</th><th>Supplier</th><th>Invoice #</th><th>Date</th><th>Received By</th></tr></thead>
+          <tbody>
+            @for (r of recentReceipts(); track r.uuid) {
+              <tr>
+                <td class="strong">{{ r.receiptNumber }}</td>
+                <td>{{ r.purchaseNumber }}</td>
+                <td>{{ r.supplierName }}</td>
+                <td>{{ r.supplierInvoiceNo }}</td>
+                <td>{{ r.receivedDate | date:'dd MMM yyyy' }}</td>
+                <td>{{ r.receivedBy || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="empty">No goods receipts posted yet.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  @if (editingEnquiryItem(); as item) {
+    <div class="modal-backdrop">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-label="Update supplier availability">
+        <h3>Update Supplier Availability — {{ item.productName }}</h3>
+        <div class="modal-grid">
+          <label>Status
+            <select [ngModel]="availStatus()" (ngModelChange)="availStatus.set($event)">
+              <option value="AVAILABLE">Available</option>
+              <option value="TEMPORARILY_UNAVAILABLE">Temporarily Unavailable</option>
+              <option value="DISCONTINUED">Discontinued</option>
+              <option value="AWAITING_SUPPLIER_RESPONSE">Awaiting Supplier Response</option>
+              <option value="EXPECTED_RESTOCK">Expected Restock</option>
+              <option value="ALTERNATIVE_AVAILABLE">Alternative Available</option>
+            </select>
+          </label>
+          <label>Available Qty <input type="number" [ngModel]="availQty()" (ngModelChange)="availQty.set($event)"></label>
+          <label>Expected Restock Date <input type="date" [ngModel]="availExpectedDate()" (ngModelChange)="availExpectedDate.set($event)"></label>
+          <label>Next Follow-Up Date <input type="date" [ngModel]="availFollowUpDate()" (ngModelChange)="availFollowUpDate.set($event)"></label>
+          <label>Alternative Supplier
+            <select [ngModel]="availAltSupplierId()" (ngModelChange)="availAltSupplierId.set($event)">
+              <option [ngValue]="null">None</option>
+              @for (s of suppliers(); track s.id) {
+                <option [ngValue]="s.id">{{ s.supplierName }}</option>
+              }
+            </select>
+          </label>
+          <label>Reason <input [ngModel]="availReason()" (ngModelChange)="availReason.set($event)"></label>
+          <label class="wide">Remarks <input [ngModel]="availRemarks()" (ngModelChange)="availRemarks.set($event)"></label>
+        </div>
+        <footer class="modal-actions">
+          <button type="button" class="secondary" (click)="editingEnquiryItem.set(null)">Cancel</button>
+          <button type="button" class="primary" [disabled]="busy()" (click)="saveItemAvailability()">Save Availability</button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  @if (showUnavailableModal()) {
+    <div class="modal-backdrop">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-label="Unavailable product details">
+        <h3>{{ editingUnavailable() ? 'Update Unavailable Product' : 'Mark Product Unavailable' }}</h3>
+        @if (!editingUnavailable()) {
+          <div class="search-add-box" style="margin-bottom:0.75rem;">
+            <input type="search" [ngModel]="productQuery()" (ngModelChange)="onProductSearchInput($event)" placeholder="Search product to mark unavailable…">
+            @if (productResults().length > 0) {
+              <div class="search-dropdown">
+                @for (p of productResults(); track p.uuid) {
+                  <button type="button" class="search-option" (click)="unavailProductUuid.set(p.uuid); productQuery.set(p.name); productResults.set([])">
+                    <strong>{{ p.name }}</strong> ({{ p.partNo }})
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+        <div class="modal-grid">
+          @if (!editingUnavailable()) {
+            <label>Supplier
+              <select [ngModel]="unavailSupplierId()" (ngModelChange)="unavailSupplierId.set($event)">
+                <option [ngValue]="null">General / All</option>
+                @for (s of suppliers(); track s.id) {
+                  <option [ngValue]="s.id">{{ s.supplierName }}</option>
+                }
+              </select>
+            </label>
+          }
+          <label>Status
+            <select [ngModel]="unavailStatus()" (ngModelChange)="unavailStatus.set($event)">
+              <option value="TEMPORARILY_UNAVAILABLE">Temporarily Unavailable</option>
+              <option value="DISCONTINUED">Discontinued</option>
+              <option value="AWAITING_SUPPLIER_RESPONSE">Awaiting Supplier Response</option>
+              <option value="EXPECTED_RESTOCK">Expected Restock</option>
+              <option value="ALTERNATIVE_AVAILABLE">Alternative Available</option>
+            </select>
+          </label>
+          <label>Expected Availability <input type="date" [ngModel]="unavailExpectedDate()" (ngModelChange)="unavailExpectedDate.set($event)"></label>
+          <label>Next Follow-Up <input type="date" [ngModel]="unavailFollowUpDate()" (ngModelChange)="unavailFollowUpDate.set($event)"></label>
+          <label>Alternative Supplier
+            <select [ngModel]="unavailAltSupplierId()" (ngModelChange)="unavailAltSupplierId.set($event)">
+              <option [ngValue]="null">None</option>
+              @for (s of suppliers(); track s.id) {
+                <option [ngValue]="s.id">{{ s.supplierName }}</option>
+              }
+            </select>
+          </label>
+          <label>Reason <input [ngModel]="unavailReason()" (ngModelChange)="unavailReason.set($event)"></label>
+          <label class="wide">Remarks <input [ngModel]="unavailRemarks()" (ngModelChange)="unavailRemarks.set($event)"></label>
+        </div>
+        <footer class="modal-actions">
+          <button type="button" class="secondary" (click)="showUnavailableModal.set(false)">Cancel</button>
+          <button type="button" class="primary" [disabled]="busy()" (click)="saveUnavailableModal()">Save</button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  @if (showHistoryModal()) {
+    <div class="modal-backdrop">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-label="Availability history">
+        <h3>Availability History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Notes</th><th>Changed By</th><th>Date</th></tr></thead>
+            <tbody>
+              @for (h of historyItems(); track h.uuid) {
+                <tr><td><span class="pill">{{ h.availabilityStatus }}</span></td><td>{{ h.notes || '—' }}</td><td>{{ h.changedBy || '—' }}</td><td>{{ h.changedAt | date:'dd MMM yyyy, h:mm a' }}</td></tr>
+              } @empty {
+                <tr><td colspan="4" class="empty">No history entries.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <footer class="modal-actions">
+          <button type="button" class="primary" (click)="showHistoryModal.set(false)">Close</button>
+        </footer>
+      </section>
+    </div>
+  }
+</section>
