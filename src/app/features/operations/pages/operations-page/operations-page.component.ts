@@ -8,6 +8,7 @@ import { StockAdjustmentDialogComponent } from '../../components/stock-adjustmen
 import { StockReconciliationDialogComponent } from '../../components/stock-reconciliation-dialog/stock-reconciliation-dialog.component';
 import { PurchaseDraftDialogComponent } from '../../components/purchase-draft-dialog/purchase-draft-dialog.component';
 import { NeededProductsTabComponent, RequirementItemDraft } from '../../components/needed-products-tab/needed-products-tab.component';
+import { NewProductEnquiriesTabComponent } from '../../components/new-product-enquiries-tab/new-product-enquiries-tab.component';
 import * as XLSX from 'xlsx';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -70,7 +71,7 @@ export interface PurchaseLineRateHint {
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, NewProductEnquiriesTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -126,7 +127,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   // Inventory summary, movements & reconciliation
   readonly inventorySummary = signal<{ totalActiveProducts: number; inStockProducts: number; lowStockProducts: number; outOfStockProducts: number; totalPurchaseValue: number } | null>(null);
   readonly stockStatusFilter = signal('ALL');
-  readonly inventoryTab = signal<'stock' | 'needed-products' | 'movements' | 'products' | 'add-product'>('stock');
+  readonly inventoryTab = signal<'stock' | 'needed-products' | 'new-product-enquiries' | 'movements' | 'products' | 'add-product'>('stock');
   readonly selectedStockUuids = signal<Record<string, boolean>>({});
   readonly pendingNeededItems = signal<RequirementItemDraft[]>([]);
   readonly movements = signal<any[]>([]);
@@ -294,6 +295,8 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
         this.loadMovements();
       } else if (requestedTab === 'needed-products') {
         this.inventoryTab.set('needed-products');
+      } else if (requestedTab === 'new-product-enquiries') {
+        this.inventoryTab.set('new-product-enquiries');
       } else if (requestedTab === 'products' && this.canViewProducts) {
         this.inventoryTab.set('products');
       } else if (requestedTab === 'add-product' && this.canCreateProducts) {

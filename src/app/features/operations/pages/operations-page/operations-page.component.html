@@ -40,6 +40,7 @@
     <div class="tabs" role="tablist" aria-label="Inventory sections">
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'stock'" [class.active]="inventoryTab() === 'stock'" (click)="inventoryTab.set('stock'); loadStock()">Stock Overview</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'needed-products'" [class.active]="inventoryTab() === 'needed-products'" (click)="inventoryTab.set('needed-products')">Purchase Requirements</button>
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'new-product-enquiries'" [class.active]="inventoryTab() === 'new-product-enquiries'" (click)="inventoryTab.set('new-product-enquiries')">New Product Enquiries</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'movements'" [class.active]="inventoryTab() === 'movements'" (click)="inventoryTab.set('movements'); loadMovements()">Movements</button>
       @if (canViewProducts) {
         <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'products'" [class.active]="inventoryTab() === 'products'" (click)="inventoryTab.set('products')">Products</button>
@@ -189,6 +190,10 @@
     <app-needed-products-tab
       [preloadItems]="pendingNeededItems()"
       (preloadConsumed)="pendingNeededItems.set([])" />
+  }
+
+  @if (type() === 'inventory' && inventoryTab() === 'new-product-enquiries') {
+    <app-new-product-enquiries-tab />
   }
 
   @if (!loading() && type() === 'inventory' && inventoryTab() === 'movements') {

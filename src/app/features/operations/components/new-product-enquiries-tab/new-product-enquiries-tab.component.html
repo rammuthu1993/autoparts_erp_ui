@@ -1,0 +1,225 @@
+<div class="npe-wrap">
+  <section class="card">
+    <header class="card-head">
+      <div>
+        <h3>{{ editingUuid() ? 'Edit New Product Enquiry (' + activeRefNumber() + ')' : 'New Product Enquiry (Not in Store)' }}</h3>
+        <p class="muted">Enter new customer-requested products line by line. A new row is added automatically as you type.</p>
+      </div>
+      <div class="head-btns">
+        <button type="button" class="secondary" appTooltip="Start a new enquiry list" (click)="newEnquiry()">+ New Enquiry</button>
+        <button type="button" class="secondary" appTooltip="View PDF without saving or downloading" [disabled]="busy()" (click)="viewPdfForCurrent()">
+          <app-icon name="eye" [size]="15" /> View PDF
+        </button>
+        <button type="button" class="secondary" appTooltip="Download PDF" [disabled]="busy()" (click)="downloadPdfForCurrent()">
+          <app-icon name="download" [size]="15" /> Download PDF
+        </button>
+        <button type="button" class="secondary" appTooltip="Share PDF using device share sheet" [disabled]="busy()" (click)="shareCurrent()">
+          <app-icon name="arrow-up-right" [size]="15" /> Share
+        </button>
+        <button type="button" class="primary" appTooltip="Save new product enquiry" [disabled]="busy()" (click)="saveEnquiry()">
+          {{ busy() ? 'Saving…' : 'Save Enquiry' }}
+        </button>
+      </div>
+    </header>
+
+    <div class="meta-grid">
+      <label>Enquiry Title
+        <input [ngModel]="enquiryTitle()" (ngModelChange)="enquiryTitle.set($event)" placeholder="e.g. Customer Sourcing Request">
+      </label>
+      <label>General Notes
+        <input [ngModel]="enquiryNotes()" (ngModelChange)="enquiryNotes.set($event)" placeholder="Optional customer / enquiry notes">
+      </label>
+      <div class="add-row-cell">
+        <button type="button" class="secondary" appTooltip="Add an extra blank row" (click)="addManualRow()">+ Add Row</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Product Name *</th>
+            <th>Brand</th>
+            <th>Category Name</th>
+            <th>Notes</th>
+            <th style="width:120px;">Image</th>
+            <th style="width:56px;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of draftRows(); track trackRow($index, row); let idx = $index) {
+            <tr>
+              <td>
+                <input
+                  [ngModel]="row.productName"
+                  (ngModelChange)="onRowProductNameChange(idx, $event)"
+                  placeholder="Product name *">
+              </td>
+              <td>
+                <input [(ngModel)]="row.brandName" placeholder="Brand">
+              </td>
+              <td>
+                <input [(ngModel)]="row.categoryName" placeholder="Category">
+              </td>
+              <td>
+                <input [(ngModel)]="row.notes" placeholder="Notes / specs">
+              </td>
+              <td>
+                <div class="row-image-cell">
+                  @if (row.previewUrl) {
+                    <img
+                      class="row-thumb"
+                      [src]="row.previewUrl"
+                      [alt]="row.productName || 'Product image'"
+                      appTooltip="Click to view full image"
+                      (click)="openImagePopup(row.previewUrl, row.productName)">
+                    <button
+                      type="button"
+                      class="erp-icon-btn danger"
+                      appTooltip="Remove image"
+                      aria-label="Remove image"
+                      (click)="clearRowImage(row)">
+                      <app-icon name="x-circle" [size]="14" />
+                    </button>
+                  } @else {
+                    <label class="upload-pill" appTooltip="Upload image from device">
+                      <span>Upload</span>
+                      <input type="file" accept="image/*" hidden (change)="onRowImageSelected(row, $event)">
+                    </label>
+                    <button
+                      type="button"
+                      class="upload-pill"
+                      appTooltip="Take photo using laptop camera"
+                      (click)="openCameraForRow(row)">
+                      Camera
+                    </button>
+                  }
+                </div>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="erp-icon-btn danger"
+                  appTooltip="Remove row"
+                  aria-label="Remove row"
+                  (click)="removeRow(row)">
+                  <app-icon name="x-circle" [size]="16" />
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="card-head">
+      <h3>Saved New Product Enquiries</h3>
+      <input [ngModel]="search()" (ngModelChange)="search.set($event); page.set(0); loadEnquiries()" placeholder="Search product, brand, category, or ref #…">
+    </header>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Ref #</th>
+            <th>Title</th>
+            <th class="right">Products</th>
+            <th>Updated</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of enquiries(); track item.uuid) {
+            <tr>
+              <td class="strong">{{ item.referenceNumber }}</td>
+              <td>{{ item.title }}</td>
+              <td class="right">{{ item.items.length }}</td>
+              <td>{{ item.updatedAt | date:'dd MMM yyyy, h:mm a' }}</td>
+              <td>
+                <div class="erp-action-group">
+                  <button type="button" class="erp-icon-btn" appTooltip="Edit enquiry" aria-label="Edit enquiry" (click)="editEnquiry(item)">
+                    <app-icon name="edit" [size]="15" />
+                  </button>
+                  <button type="button" class="erp-icon-btn" appTooltip="View PDF" aria-label="View PDF" (click)="viewPdfByUuid(item.uuid)">
+                    <app-icon name="eye" [size]="15" />
+                  </button>
+                  <button type="button" class="erp-icon-btn" appTooltip="Download PDF" aria-label="Download PDF" (click)="downloadPdfByUuid(item.uuid, item.referenceNumber + '.pdf')">
+                    <app-icon name="download" [size]="15" />
+                  </button>
+                  <button type="button" class="erp-icon-btn" appTooltip="Share PDF" aria-label="Share PDF" (click)="shareByUuid(item.uuid, item.referenceNumber + '.pdf', item.title)">
+                    <app-icon name="arrow-up-right" [size]="15" />
+                  </button>
+                  <button type="button" class="erp-icon-btn danger" appTooltip="Delete enquiry" aria-label="Delete enquiry" (click)="deleteConfirm.set(item)">
+                    <app-icon name="x-circle" [size]="15" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="empty">No new product enquiries saved yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <footer class="pager">
+      <span>Page {{ page() + 1 }} of {{ totalPages() || 1 }}</span>
+      <div>
+        <button type="button" class="secondary" [disabled]="page() === 0" (click)="page.set(page() - 1); loadEnquiries()">Previous</button>
+        <button type="button" class="secondary" [disabled]="page() + 1 >= totalPages()" (click)="page.set(page() + 1); loadEnquiries()">Next</button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+@if (cameraTargetRow()) {
+  <div class="modal-backdrop">
+    <section class="modal-card modal-image-card" role="dialog" aria-modal="true" aria-label="Capture product photo">
+      <header class="card-head">
+        <h3>Take Product Photo</h3>
+        <button type="button" class="erp-icon-btn" appTooltip="Close camera" aria-label="Close camera" (click)="closeCameraModal()">
+          <app-icon name="x-circle" [size]="16" />
+        </button>
+      </header>
+      @if (cameraError(); as err) {
+        <p class="camera-error">{{ err }}</p>
+      } @else {
+        <video #cameraVideo autoplay playsinline muted class="camera-preview"></video>
+      }
+      <footer class="modal-actions">
+        <button type="button" class="secondary" (click)="closeCameraModal()">Cancel</button>
+        @if (!cameraError()) {
+          <button type="button" class="primary" [disabled]="!cameraReady()" (click)="captureCameraPhoto()">Capture Photo</button>
+        }
+      </footer>
+    </section>
+  </div>
+}
+
+@if (popupImageUrl(); as imgUrl) {
+  <div class="modal-backdrop" (click)="popupImageUrl.set(null)">
+    <section class="modal-card modal-image-card" role="dialog" aria-modal="true" [attr.aria-label]="popupImageTitle()" (click)="$event.stopPropagation()">
+      <header class="card-head">
+        <h3>{{ popupImageTitle() }}</h3>
+        <button type="button" class="erp-icon-btn" appTooltip="Close" aria-label="Close" (click)="popupImageUrl.set(null)">
+          <app-icon name="x-circle" [size]="16" />
+        </button>
+      </header>
+      <img class="popup-img" [src]="imgUrl" [alt]="popupImageTitle()">
+    </section>
+  </div>
+}
+
+@if (deleteConfirm(); as target) {
+  <div class="modal-backdrop">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-label="Confirm delete new product enquiry">
+      <h3>Delete New Product Enquiry?</h3>
+      <p>Are you sure you want to delete <strong>{{ target.referenceNumber }} — {{ target.title }}</strong>?</p>
+      <footer class="modal-actions">
+        <button type="button" class="secondary" (click)="deleteConfirm.set(null)">Cancel</button>
+        <button type="button" class="danger-btn" [disabled]="busy()" (click)="confirmDelete()">Delete</button>
+      </footer>
+    </section>
+  </div>
+}
