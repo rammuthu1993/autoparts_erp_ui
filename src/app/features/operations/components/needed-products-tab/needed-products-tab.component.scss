@@ -135,3 +135,32 @@ th, td {
   border-radius: 8px;
   cursor: pointer;
 }
+
+.pill {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--erp-text-secondary, #475569);
+  background: var(--erp-surface-hover, #f1f5f9);
+}
+
+.pill.shared,
+.status-select.shared {
+  color: var(--erp-success, #15803d);
+  background: var(--erp-success-soft, #dcfce7);
+  border-color: var(--erp-success-border, #bbf7d0);
+}
+
+.status-select {
+  height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--erp-border-strong, #cbd5e1);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--erp-text-secondary, #475569);
+  background: var(--erp-surface-hover, #f1f5f9);
+  cursor: pointer;
+}

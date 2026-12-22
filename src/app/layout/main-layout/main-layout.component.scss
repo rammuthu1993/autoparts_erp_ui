@@ -4,6 +4,8 @@
 }
 
 .erp-shell {
+  min-width: 100%;
+  width: max-content;
   min-height: 100vh;
   background: var(--erp-bg);
 }
@@ -400,10 +402,9 @@
 
 /* Main Content Shell & Compact Topbar */
 .main-area {
-  min-width: 0;
+  min-width: 960px;
   min-height: 100vh;
   margin-left: var(--erp-sidebar-collapsed-width, 64px);
-  overflow-x: clip;
   transition: margin-left 180ms ease;
 }
 
@@ -817,6 +818,7 @@
 
   .main-area,
   .erp-shell.sidebar-pinned .main-area {
+    min-width: 320px;
     margin-left: 0;
   }
 

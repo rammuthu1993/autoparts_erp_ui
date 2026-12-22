@@ -104,6 +104,7 @@
           <tr>
             <th>Ref #</th>
             <th>Title</th>
+            <th>Status</th>
             <th class="right">Products</th>
             <th>Created</th>
             <th>Last Updated</th>
@@ -115,6 +116,20 @@
             <tr>
               <td class="strong">{{ list.referenceNumber }}</td>
               <td>{{ list.title }}</td>
+              <td>
+                <select
+                  class="status-select"
+                  [class.shared]="list.status === 'SHARED'"
+                  [ngModel]="list.status"
+                  (ngModelChange)="updateSavedStatus(list, $event)"
+                  aria-label="Purchase order status">
+                  <option value="DRAFT">DRAFT</option>
+                  <option value="SHARED">SHARED</option>
+                  <option value="READY_TO_PURCHASE">READY_TO_PURCHASE</option>
+                  <option value="PURCHASED">PURCHASED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+              </td>
               <td class="right">{{ list.items.length }}</td>
               <td>{{ list.createdAt | date:'dd MMM yyyy, h:mm a' }}</td>
               <td>{{ list.updatedAt | date:'dd MMM yyyy, h:mm a' }}</td>
@@ -139,7 +154,7 @@
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="6" class="empty">No saved purchase orders yet.</td></tr>
+            <tr><td colspan="7" class="empty">No saved purchase orders yet.</td></tr>
           }
         </tbody>
       </table>

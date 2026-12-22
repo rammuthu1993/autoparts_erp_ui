@@ -290,7 +290,6 @@ select option {
 html,
 body {
   min-width: 360px;
-  overscroll-behavior-x: none;
   scrollbar-width: thin;
   scrollbar-color: var(--erp-border-strong) transparent;
 }

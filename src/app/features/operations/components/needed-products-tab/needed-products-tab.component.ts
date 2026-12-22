@@ -28,7 +28,7 @@ export interface SavedRequirementList {
   uuid: string;
   referenceNumber: string;
   title: string;
-  status: 'DRAFT' | 'READY_TO_PURCHASE' | 'PURCHASED' | 'CANCELLED';
+  status: 'DRAFT' | 'READY_TO_PURCHASE' | 'SHARED' | 'PURCHASED' | 'CANCELLED';
   notes?: string | null;
   createdBy?: string | null;
   createdAt: string;
@@ -68,7 +68,7 @@ export class NeededProductsTabComponent implements OnInit {
   readonly editingUuid = signal<string | null>(null);
   readonly activeRefNumber = signal<string>('');
   readonly listTitle = signal<string>('');
-  readonly listStatus = signal<'DRAFT' | 'READY_TO_PURCHASE' | 'PURCHASED' | 'CANCELLED'>('DRAFT');
+  readonly listStatus = signal<'DRAFT' | 'READY_TO_PURCHASE' | 'SHARED' | 'PURCHASED' | 'CANCELLED'>('DRAFT');
   readonly listNotes = signal<string>('');
   readonly draftItems = signal<RequirementItemDraft[]>([this.createBlankRow()]);
 
@@ -244,7 +244,7 @@ export class NeededProductsTabComponent implements OnInit {
 
   private buildCurrentPayload(): {
     title: string;
-    status: 'DRAFT' | 'READY_TO_PURCHASE' | 'PURCHASED' | 'CANCELLED';
+    status: 'DRAFT' | 'READY_TO_PURCHASE' | 'SHARED' | 'PURCHASED' | 'CANCELLED';
     notes?: string;
     items: Array<{
       productUuid: string | null;

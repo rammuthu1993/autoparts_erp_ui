@@ -25,6 +25,7 @@ export interface NewProductEnquiry {
   uuid: string;
   referenceNumber: string;
   title: string;
+  status?: 'DRAFT' | 'SHARED' | 'COMPLETED' | 'CANCELLED';
   notes?: string | null;
   createdBy?: string | null;
   createdAt: string;
@@ -474,6 +475,16 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
         },
         error: () => this.toast.error('Could not prepare PDF for sharing.'),
       });
+  }
+
+  updateEnquiryStatus(item: NewProductEnquiry, status: NonNullable<NewProductEnquiry['status']>): void {
+    this.http.patch<NewProductEnquiry>(`${this.base}/${item.uuid}/status`, { status }).subscribe({
+      next: updated => {
+        this.enquiries.set(this.enquiries().map(e => (e.uuid === item.uuid ? updated : e)));
+        this.toast.success(`Updated ${item.referenceNumber} status to ${updated.status}.`);
+      },
+      error: () => this.toast.error('Could not update enquiry status.'),
+    });
   }
 
   private async shareOrDownload(blob: Blob, filename: string, title: string): Promise<void> {

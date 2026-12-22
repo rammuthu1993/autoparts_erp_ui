@@ -125,6 +125,7 @@
           <tr>
             <th>Ref #</th>
             <th>Title</th>
+            <th>Status</th>
             <th class="right">Products</th>
             <th>Updated</th>
             <th>Actions</th>
@@ -135,6 +136,19 @@
             <tr>
               <td class="strong">{{ item.referenceNumber }}</td>
               <td>{{ item.title }}</td>
+              <td>
+                <select
+                  class="status-select"
+                  [class.shared]="item.status === 'SHARED'"
+                  [ngModel]="item.status || 'DRAFT'"
+                  (ngModelChange)="updateEnquiryStatus(item, $event)"
+                  aria-label="Enquiry status">
+                  <option value="DRAFT">DRAFT</option>
+                  <option value="SHARED">SHARED</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+              </td>
               <td class="right">{{ item.items.length }}</td>
               <td>{{ item.updatedAt | date:'dd MMM yyyy, h:mm a' }}</td>
               <td>
@@ -158,7 +172,7 @@
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="empty">No new product enquiries saved yet.</td></tr>
+            <tr><td colspan="6" class="empty">No new product enquiries saved yet.</td></tr>
           }
         </tbody>
       </table>
