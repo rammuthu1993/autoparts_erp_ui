@@ -116,7 +116,7 @@
                       class="mrp-chip"
                       [class.active]="vm.isLineMrpSelected(i, opt.mrp)"
                       (click)="vm.selectLineMrp(i, opt.mrp, opt.salesPercentage)"
-                      [attr.title]="(opt.salesPercentage != null ? 'Disc ' + opt.salesPercentage.toFixed(2) + '% · ' : '') + (opt.lastSupplierName ? opt.lastSupplierName + ' · ' : '') + (opt.lastPurchaseDate || '')"
+                      [appTooltip]="(opt.salesPercentage != null ? 'Disc ' + opt.salesPercentage.toFixed(2) + '% · ' : '') + (opt.lastSupplierName ? opt.lastSupplierName + ' · ' : '') + (opt.lastPurchaseDate || '')"
                     >
                       ₹{{ opt.mrp | number:'1.2-2' }}@if (isFirst) { <span class="mrp-latest-tag">Latest</span> }
                     </button>

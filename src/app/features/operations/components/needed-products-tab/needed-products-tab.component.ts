@@ -17,6 +17,7 @@ export interface RequirementItemDraft {
   productCode: string;
   partNo: string;
   brandName: string;
+  description: string;
   currentStock: number;
   requiredQty: number;
   unitName: string;
@@ -41,6 +42,7 @@ interface ProductSearchHit {
   partNo: string;
   name: string;
   brandName?: string;
+  description?: string;
   unit?: string;
   qty?: number;
   minimumStock?: number;
@@ -102,10 +104,10 @@ export class NeededProductsTabComponent implements OnInit {
         current.push(this.createBlankRow());
         this.draftItems.set(current);
         if (!this.listTitle().trim()) {
-          this.listTitle.set(`Purchase Requirement - ${new Date().toISOString().slice(0, 10)}`);
+          this.listTitle.set(`Purchase Order - ${new Date().toISOString().slice(0, 10)}`);
         }
         if (added > 0) {
-          this.toast.success(`Added ${added} selected product(s) to Purchase Requirements.`);
+          this.toast.success(`Added ${added} selected product(s) to Purchase Orders.`);
         }
         queueMicrotask(() => this.preloadConsumed.emit());
       });
@@ -141,7 +143,7 @@ export class NeededProductsTabComponent implements OnInit {
   selectProductForRow(index: number, p: ProductSearchHit): void {
     const list = [...this.draftItems()];
     if (list.some((i, idx) => idx !== index && i.productUuid === p.uuid)) {
-      this.toast.info(`${p.name} is already in this requirement list.`);
+      this.toast.info(`${p.name} is already in this purchase order.`);
       return;
     }
     const currentQty = Number(p.qty ?? 0);
@@ -157,6 +159,7 @@ export class NeededProductsTabComponent implements OnInit {
       productCode: p.productCode || '',
       partNo: p.partNo || '',
       brandName: p.brandName || '',
+      description: p.description || '',
       currentStock: currentQty,
       requiredQty: existing.requiredQty > 1 ? existing.requiredQty : suggested,
       unitName: p.unit || 'PCS',
@@ -196,6 +199,7 @@ export class NeededProductsTabComponent implements OnInit {
       productCode: '',
       partNo: '',
       brandName: '',
+      description: '',
       currentStock: 0,
       requiredQty: 1,
       unitName: 'PCS',
@@ -245,17 +249,19 @@ export class NeededProductsTabComponent implements OnInit {
     items: Array<{
       productUuid: string | null;
       displayName: string;
+      brandName?: string;
       partNo?: string;
+      description?: string;
       requiredQty: number;
       remarks?: string;
     }>;
   } | null {
     const title = this.listTitle().trim();
     const items = this.draftItems().filter(
-      i => i.displayName.trim() || i.partNo.trim() || i.remarks.trim()
+      i => i.displayName.trim() || i.brandName.trim() || i.partNo.trim() || i.description.trim() || i.remarks.trim()
     );
     if (!title) {
-      this.toast.error('Please enter a title for the requirement list.');
+      this.toast.error('Please enter a title for the purchase order.');
       return null;
     }
     if (!items.length) {
@@ -279,7 +285,9 @@ export class NeededProductsTabComponent implements OnInit {
       items: items.map(i => ({
         productUuid: i.productUuid || null,
         displayName: i.displayName.trim(),
+        brandName: i.brandName?.trim() || undefined,
         partNo: i.partNo?.trim() || undefined,
+        description: i.description?.trim() || undefined,
         requiredQty: Number(i.requiredQty),
         remarks: i.remarks.trim() || undefined,
       })),
@@ -307,13 +315,14 @@ export class NeededProductsTabComponent implements OnInit {
             partNo: i.partNo || '',
             remarks: i.remarks || '',
             brandName: i.brandName || '',
+            description: i.description || '',
           })),
           this.createBlankRow(),
         ]);
-        this.toast.success(`Saved requirement list ${saved.referenceNumber}.`);
+        this.toast.success(`Saved purchase order ${saved.referenceNumber}.`);
         this.loadSavedLists();
       },
-      error: e => this.toast.error(e?.error?.message || 'Could not save requirement list.'),
+      error: e => this.toast.error(e?.error?.message || 'Could not save purchase order.'),
     });
   }
 
@@ -333,7 +342,7 @@ export class NeededProductsTabComponent implements OnInit {
           this.savedLists.set(res.content ?? []);
           this.savedTotalPages.set(res.totalPages ?? 0);
         },
-        error: () => this.toast.error('Could not load saved requirement lists.'),
+        error: () => this.toast.error('Could not load saved purchase orders.'),
       });
   }
 
@@ -350,6 +359,7 @@ export class NeededProductsTabComponent implements OnInit {
         partNo: i.partNo || '',
         remarks: i.remarks || '',
         brandName: i.brandName || '',
+        description: i.description || '',
       })),
       this.createBlankRow(),
     ]);
@@ -380,7 +390,7 @@ export class NeededProductsTabComponent implements OnInit {
           this.toast.success(`Deleted ${target.referenceNumber}.`);
           this.loadSavedLists();
         },
-        error: () => this.toast.error('Could not delete requirement list.'),
+        error: () => this.toast.error('Could not delete purchase order.'),
       });
   }
 
@@ -419,7 +429,7 @@ export class NeededProductsTabComponent implements OnInit {
   generatePdfForCurrent(): void {
     const payload = this.buildCurrentPayload();
     if (!payload) return;
-    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'purchase-requirement.pdf';
+    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'purchase-order.pdf';
     this.busy.set(true);
     this.http
       .post(`${this.base}/preview-pdf?inline=false`, payload, { responseType: 'blob' })
@@ -436,7 +446,7 @@ export class NeededProductsTabComponent implements OnInit {
   shareCurrent(): void {
     const payload = this.buildCurrentPayload();
     if (!payload) return;
-    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'purchase-requirement.pdf';
+    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'purchase-order.pdf';
     this.busy.set(true);
     this.http
       .post(`${this.base}/preview-pdf?inline=false`, payload, { responseType: 'blob' })
@@ -449,8 +459,8 @@ export class NeededProductsTabComponent implements OnInit {
             try {
               await nav.share({
                 files: [file],
-                title: payload.title || 'Product Purchase Requirement List',
-                text: `Product Purchase Requirement List (${filename})`,
+                title: payload.title || 'Product Purchase Order',
+                text: `Product Purchase Order (${filename})`,
               });
               return;
             } catch (err: any) {
@@ -491,8 +501,8 @@ export class NeededProductsTabComponent implements OnInit {
             try {
               await nav.share({
                 files: [file],
-                title: title || 'Product Purchase Requirement List',
-                text: `Product Purchase Requirement List (${filename})`,
+                title: title || 'Product Purchase Order',
+                text: `Product Purchase Order (${filename})`,
               });
               return;
             } catch (err: any) {

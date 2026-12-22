@@ -9,7 +9,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "electron:dev": "concurrently --kill-others \"ng serve --port 4300\" \"wait-on http://localhost:4300 && electron .\"",
-    "electron:build": "ng build --configuration production --base-href ./",
+    "electron:build": "ng build --configuration production --base-href /",
     "electron:dist": "npm run electron:build && electron-builder --win"
   },
   "private": true,

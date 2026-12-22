@@ -2,11 +2,11 @@
   <section class="card">
     <header class="card-head">
       <div>
-        <h3>{{ editingUuid() ? 'Edit Requirement List (' + activeRefNumber() + ')' : 'Create Purchase Requirement List' }}</h3>
+        <h3>{{ editingUuid() ? 'Edit Purchase Order (' + activeRefNumber() + ')' : 'Create Purchase Order' }}</h3>
         <p class="muted">Type in Product Name to search &amp; select products or enter manually. A new row is added automatically as you type.</p>
       </div>
       <div class="head-btns">
-        <button type="button" class="secondary" appTooltip="Start a new blank requirement list" (click)="newRequirementList()">+ New List</button>
+        <button type="button" class="secondary" appTooltip="Start a new blank purchase order" (click)="newRequirementList()">+ New List</button>
         <button type="button" class="secondary" appTooltip="View PDF without saving or downloading" [disabled]="busy()" (click)="viewPdfForCurrent()">
           <app-icon name="eye" [size]="15" /> View PDF
         </button>
@@ -16,13 +16,13 @@
         <button type="button" class="secondary" appTooltip="Share PDF using device share sheet" [disabled]="busy()" (click)="shareCurrent()">
           <app-icon name="arrow-up-right" [size]="15" /> Share
         </button>
-        <button type="button" class="primary" appTooltip="Save requirement list" [disabled]="busy()" (click)="saveList()">{{ busy() ? 'Saving…' : 'Save List' }}</button>
+        <button type="button" class="primary" appTooltip="Save purchase order" [disabled]="busy()" (click)="saveList()">{{ busy() ? 'Saving…' : 'Save List' }}</button>
       </div>
     </header>
 
     <div class="meta-grid">
       <label>List Title *
-        <input [ngModel]="listTitle()" (ngModelChange)="listTitle.set($event)" placeholder="e.g. Weekly Purchase Requirement">
+        <input [ngModel]="listTitle()" (ngModelChange)="listTitle.set($event)" placeholder="e.g. Weekly Purchase Order">
       </label>
       <label>Notes
         <input [ngModel]="listNotes()" (ngModelChange)="listNotes.set($event)" placeholder="Optional notes">
@@ -37,6 +37,8 @@
         <thead>
           <tr>
             <th>Product Name *</th>
+            <th>Description</th>
+            <th>Brand Name</th>
             <th>Part Number</th>
             <th class="right">Required Qty *</th>
             <th>Remarks</th>
@@ -59,12 +61,17 @@
                   <div class="search-results">
                     @for (p of productResults(); track p.uuid) {
                       <button type="button" class="search-item" (mousedown)="selectProductForRow(idx, p)">
-                        <span><strong>{{ p.name }}</strong> · {{ p.productCode }} · Part: {{ p.partNo }}</span>
-                        <span><strong>Select</strong></span>
+                        <span><strong>{{ p.name }}</strong>@if (p.brandName) { · {{ p.brandName }} } · {{ p.productCode }} · Part: {{ p.partNo }}</span>
                       </button>
                     }
                   </div>
                 }
+              </td>
+              <td>
+                <input [(ngModel)]="item.description" placeholder="Description (optional)">
+              </td>
+              <td>
+                <input [(ngModel)]="item.brandName" placeholder="Brand name (optional)">
               </td>
               <td>
                 <input [(ngModel)]="item.partNo" placeholder="Part number">
@@ -85,9 +92,9 @@
 
   <section class="card">
     <header class="card-head">
-      <h3>Previous Saved Lists</h3>
+      <h3>Previous Saved Purchase Orders</h3>
       <div class="filter-row">
-        <input [ngModel]="savedSearch()" (ngModelChange)="savedSearch.set($event); savedPage.set(0); loadSavedLists()" placeholder="Search saved lists…">
+        <input [ngModel]="savedSearch()" (ngModelChange)="savedSearch.set($event); savedPage.set(0); loadSavedLists()" placeholder="Search saved purchase orders…">
       </div>
     </header>
 
@@ -113,7 +120,7 @@
               <td>{{ list.updatedAt | date:'dd MMM yyyy, h:mm a' }}</td>
               <td>
                 <div class="erp-action-group">
-                  <button type="button" class="erp-icon-btn" appTooltip="Edit requirement list" aria-label="Edit requirement list" (click)="editSavedList(list)">
+                  <button type="button" class="erp-icon-btn" appTooltip="Edit purchase order" aria-label="Edit purchase order" (click)="editSavedList(list)">
                     <app-icon name="edit" [size]="15" />
                   </button>
                   <button type="button" class="erp-icon-btn" appTooltip="View PDF" aria-label="View PDF" (click)="viewPdfByUuid(list.uuid)">
@@ -132,7 +139,7 @@
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="6" class="empty">No saved requirement lists yet.</td></tr>
+            <tr><td colspan="6" class="empty">No saved purchase orders yet.</td></tr>
           }
         </tbody>
       </table>
@@ -149,8 +156,8 @@
 
 @if (deleteConfirmList(); as target) {
   <div class="modal-backdrop">
-    <section class="modal-card" role="dialog" aria-modal="true" aria-label="Confirm delete requirement list">
-      <h3>Delete Requirement List?</h3>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-label="Confirm delete purchase order">
+      <h3>Delete Purchase Order?</h3>
       <p>Are you sure you want to delete <strong>{{ target.referenceNumber }} — {{ target.title }}</strong>? This cannot be undone.</p>
       <footer class="modal-actions">
         <button type="button" class="secondary" (click)="deleteConfirmList.set(null)">Cancel</button>

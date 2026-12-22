@@ -329,16 +329,12 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     return Math.abs(Number(line.get('unitPrice')?.value ?? 0) - Number(mrp)) < 0.01;
   }
 
-  selectLineMrp(index: number, mrp: number, salesPercentage?: number | null): void {
+  selectLineMrp(index: number, mrp: number, _salesPercentage?: number | null): void {
     const line = this.productLines.at(index);
     if (!line || !line.get('productUuid')?.value || this.saving()) return;
-    const patch: Record<string, any> = {
+    line.patchValue({
       unitPrice: this.roundMoney(Math.max(0, Number(mrp)))
-    };
-    if (salesPercentage != null && Number.isFinite(Number(salesPercentage))) {
-      patch['discountPercentage'] = this.roundMoney(Math.max(0, Math.min(100, Number(salesPercentage))));
-    }
-    line.patchValue(patch);
+    });
     line.get('unitPrice')?.markAsDirty();
     this.onDiscountPercentageChange(index);
     this.validateSaleLine(index);
@@ -426,13 +422,9 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     const line = this.productLines.at(index);
     if (!line || line.get('productUuid')?.value !== productUuid) return;
     if (!latest || latest.mrp <= 0) return;
-    const patch: Record<string, any> = {
+    line.patchValue({
       unitPrice: this.roundMoney(latest.mrp)
-    };
-    if (latest.salesPercentage != null && Number.isFinite(Number(latest.salesPercentage))) {
-      patch['discountPercentage'] = this.roundMoney(Math.max(0, Math.min(100, Number(latest.salesPercentage))));
-    }
-    line.patchValue(patch);
+    });
     this.onDiscountPercentageChange(index);
     this.validateSaleLine(index);
     this.validateDiscount(index);

@@ -39,7 +39,7 @@
   @if (type() === 'inventory') {
     <div class="tabs" role="tablist" aria-label="Inventory sections">
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'stock'" [class.active]="inventoryTab() === 'stock'" (click)="inventoryTab.set('stock'); loadStock()">Stock Overview</button>
-      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'needed-products'" [class.active]="inventoryTab() === 'needed-products'" (click)="inventoryTab.set('needed-products')">Purchase Requirements</button>
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'needed-products'" [class.active]="inventoryTab() === 'needed-products'" (click)="inventoryTab.set('needed-products')">Purchase Order</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'new-product-enquiries'" [class.active]="inventoryTab() === 'new-product-enquiries'" (click)="inventoryTab.set('new-product-enquiries')">New Product Enquiries</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'movements'" [class.active]="inventoryTab() === 'movements'" (click)="inventoryTab.set('movements'); loadMovements()">Movements</button>
       @if (canViewProducts) {
@@ -62,7 +62,7 @@
           <button type="button" class="secondary" (click)="selectLowStockVisible()">Select Low Stock</button>
           @if (selectedStockCount() > 0) {
             <button type="button" class="secondary" (click)="deselectAllStock()">Deselect All</button>
-            <button type="button" class="primary" (click)="addSelectedStockToNeededProducts()">Add to Purchase Requirements ({{ selectedStockCount() }})</button>
+            <button type="button" class="primary" (click)="addSelectedStockToNeededProducts()">Add to Purchase Order ({{ selectedStockCount() }})</button>
           }
           <button type="button" class="secondary" (click)="exportInventoryStockExcel()" [disabled]="exportingStock() || loading()">
             {{ exportingStock() ? 'Exporting…' : 'Export Excel' }}

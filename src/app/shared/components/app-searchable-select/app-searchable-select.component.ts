@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { isObservable, Observable } from 'rxjs';
+import { AppTooltipDirective } from '../../directives/app-tooltip.directive';
 
 export interface SearchableSubOption {
   label: string;
@@ -26,7 +27,7 @@ export interface SearchableSubOption {
 @Component({
   selector: 'app-searchable-select',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, AppTooltipDirective],
   templateUrl: './app-searchable-select.component.html',
   styleUrl: './app-searchable-select.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -4,6 +4,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import type { SalesPageComponent } from '../../pages/sales-page/sales-page.component';
 import { AppSearchableSelectComponent, SearchableSubOption } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
+import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 import { AppValidationMessageComponent } from '../../../../shared/components/app-validation-message/app-validation-message.component';
 
 /**
@@ -13,7 +14,7 @@ import { AppValidationMessageComponent } from '../../../../shared/components/app
 @Component({
   selector: 'app-sales-create-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, AppSearchableSelectComponent, AppFormValidationDirective, AppValidationMessageComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, AppSearchableSelectComponent, AppFormValidationDirective, AppTooltipDirective, AppValidationMessageComponent],
   templateUrl: './sales-create-dialog.component.html',
   styleUrls: ['../../pages/sales-page/sales-page.component.scss', './sales-create-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

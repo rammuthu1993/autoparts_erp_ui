@@ -1795,6 +1795,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
         productCode: s.productCode || '',
         partNo: s.partNo || '',
         brandName: '',
+        description: '',
         currentStock: Number(s.quantity ?? 0),
         requiredQty: Math.max(1, Number(s.minimumStock ?? 0) > Number(s.quantity ?? 0) ? Number(s.minimumStock) - Number(s.quantity) : 1),
         unitName: s.unit || 'PCS',
