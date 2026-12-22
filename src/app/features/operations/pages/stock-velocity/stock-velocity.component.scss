@@ -1,4 +1,4 @@
-.velocity-page { display: grid; gap: 1.15rem; padding: 1.35rem 1.65rem; background: #f8fafc; min-height: 100%; }
+.velocity-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; padding: 1.35rem 1.65rem; background: #f8fafc; min-height: 100%; min-width: 0; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.09em; color: #2563eb; text-transform: uppercase; }
 .page-head h1 { margin: 0.2rem 0; font-size: 1.5rem; font-weight: 700; color: #0f172a; letter-spacing: -0.01em; }
@@ -34,6 +34,7 @@ button.secondary:disabled { opacity: 0.55; cursor: not-allowed; }
 .rules-note { color: #2563eb; }
 
 .controls-panel {
+  min-width: 0;
   background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
   padding: 1.1rem 1.2rem; display: grid; gap: 0.85rem;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
@@ -111,6 +112,7 @@ button.secondary:disabled { opacity: 0.55; cursor: not-allowed; }
 .page-size-field select:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
 
 .table-card {
+  min-width: 0;
   background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
 }

@@ -1,6 +1,6 @@
 <section class="finance-page">
   <header class="heading"><div><span class="eyebrow">FINANCE & CONTROL</span><h1>Returns, Expenses & Ledgers</h1><p>Process customer returns, supplier returns, operating expenses and account ledgers.</p></div></header>
-  <nav class="tabs"><button [class.active]="section()==='sales-returns'" (click)="setSection('sales-returns')">↩ Sales Returns</button><button [class.active]="section()==='purchase-returns'" (click)="setSection('purchase-returns')">↪ Purchase Returns</button><button [class.active]="section()==='expenses'" (click)="setSection('expenses')">▤ Expenses</button><button [class.active]="section()==='ledgers'" (click)="setSection('ledgers')">▥ Ledgers</button></nav>
+  <nav class="tabs"><button [class.active]="section()==='sales-returns'" (click)="setSection('sales-returns')">↩ Sales Returns</button><button [class.active]="section()==='purchase-returns'" (click)="setSection('purchase-returns')">↪ Purchase Returns</button><button [class.active]="section()==='expenses'" (click)="setSection('expenses')">▤ Expenses</button><button [class.active]="section()==='ledgers'" (click)="setSection('ledgers')">▥ Ledgers</button><button [class.active]="section()==='people-debt'" (click)="setSection('people-debt')">₹ People Debt</button></nav>
   @if (section()==='sales-returns') {
     <article class="panel">
       <h2>Create customer return</h2>
@@ -471,6 +471,9 @@
         </div>
       </article>
     </div>
+  }
+  @if (section()==='people-debt'){
+    <app-people-debt-tab [canManage]="canCreateExpense()" />
   }
   @if (loading()){<app-skeleton variant="table" [rows]="5" [columns]="5" />}
 </section>

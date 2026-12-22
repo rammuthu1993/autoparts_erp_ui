@@ -5,7 +5,9 @@
 
 .admin-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+  min-width: 0;
 }
 
 .heading {
@@ -63,6 +65,7 @@
 }
 
 .panel {
+  min-width: 0;
   padding: 18px 20px;
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius-md);

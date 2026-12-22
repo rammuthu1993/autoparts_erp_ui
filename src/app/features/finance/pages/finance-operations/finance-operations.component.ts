@@ -16,12 +16,13 @@ import { ToastService } from '../../../../core/notifications/toast.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
+import { PeopleDebtTabComponent } from '../../components/people-debt-tab/people-debt-tab.component';
 
-type Section = 'sales-returns' | 'purchase-returns' | 'expenses' | 'ledgers';
+type Section = 'sales-returns' | 'purchase-returns' | 'expenses' | 'ledgers' | 'people-debt';
 @Component({
   selector: 'app-finance-operations',
   standalone: true,
-  imports: [CommonModule, FormsModule, SalesReturnDetailDialogComponent, SalesReturnDialogComponent, PurchaseReturnDetailDialogComponent, SupplierCreditDialogComponent, AppSearchableSelectComponent, SkeletonComponent, AppIconComponent, AppTooltipDirective],
+  imports: [CommonModule, FormsModule, SalesReturnDetailDialogComponent, SalesReturnDialogComponent, PurchaseReturnDetailDialogComponent, SupplierCreditDialogComponent, AppSearchableSelectComponent, SkeletonComponent, AppIconComponent, AppTooltipDirective, PeopleDebtTabComponent],
   templateUrl: './finance-operations.component.html',
   styleUrl: './finance-operations.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

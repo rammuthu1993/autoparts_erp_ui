@@ -1,0 +1,206 @@
+<div class="debt-wrap">
+  @if (summary(); as sum) {
+    <div class="debt-summary">
+      <div>
+        <span>Pending (Not Received)</span>
+        <strong class="warning-text">{{ sum.totalPendingAmount | currency:'INR' }}</strong>
+        <small>{{ sum.pendingCount }} {{ sum.pendingCount === 1 ? 'person' : 'records' }}</small>
+      </div>
+      <div>
+        <span>Received Back</span>
+        <strong class="success-text">{{ sum.totalReceivedAmount | currency:'INR' }}</strong>
+        <small>{{ sum.receivedCount }} {{ sum.receivedCount === 1 ? 'record' : 'records' }}</small>
+      </div>
+      <div>
+        <span>Total Given</span>
+        <strong>{{ sum.totalGivenAmount | currency:'INR' }}</strong>
+        <small>Independent of Cash Register &amp; Account</small>
+      </div>
+    </div>
+  }
+
+  @if (canManage()) {
+    <article class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Give Debt / Hand Loan</h2>
+          <p class="muted">Track small personal amounts given to people. Does not affect Cash Register or Account sessions.</p>
+        </div>
+        <div class="quick-amounts" role="group" aria-label="Quick amount presets">
+          <button type="button" class="chip-btn" (click)="setQuickAmount(50)">₹50</button>
+          <button type="button" class="chip-btn" (click)="setQuickAmount(100)">₹100</button>
+          <button type="button" class="chip-btn" (click)="setQuickAmount(200)">₹200</button>
+          <button type="button" class="chip-btn" (click)="setQuickAmount(500)">₹500</button>
+        </div>
+      </div>
+
+      <div class="debt-form-grid">
+        <label>Person Name *
+          <input
+            type="text"
+            maxlength="150"
+            placeholder="e.g. Ravi / Delivery Boy"
+            [ngModel]="personName()"
+            (ngModelChange)="personName.set($event)" />
+        </label>
+        <label>Phone (Optional)
+          <input
+            type="text"
+            maxlength="30"
+            placeholder="Mobile number"
+            [ngModel]="phone()"
+            (ngModelChange)="phone.set($event)" />
+        </label>
+        <label>Amount (₹) *
+          <input
+            type="number"
+            min="1"
+            step="0.01"
+            placeholder="100"
+            [ngModel]="amount()"
+            (ngModelChange)="amount.set($event)" />
+        </label>
+        <label>Given Date &amp; Time *
+          <input
+            type="datetime-local"
+            [ngModel]="givenAtLocal()"
+            (ngModelChange)="givenAtLocal.set($event)" />
+        </label>
+        <label class="notes-field">Notes (Optional)
+          <input
+            type="text"
+            maxlength="500"
+            placeholder="Reason or remarks (e.g. Tea, Petrol, Advance)"
+            [ngModel]="notes()"
+            (ngModelChange)="notes.set($event)" />
+        </label>
+        <div class="submit-cell">
+          <button type="button" class="primary" [disabled]="saving()" (click)="createDebt()">
+            {{ saving() ? 'Saving…' : '+ Record Given Amount' }}
+          </button>
+        </div>
+      </div>
+    </article>
+  }
+
+  <article class="panel">
+    <div class="panel-head">
+      <h2>People Debt Register</h2>
+      <div class="register-filters">
+        <input
+          aria-label="Search debt records"
+          placeholder="Search person, phone, ref # or notes"
+          [ngModel]="search()"
+          (ngModelChange)="onSearchInput($event)" />
+        <select
+          aria-label="Debt status filter"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="onStatusFilterChange($event)">
+          <option value="ALL">All statuses</option>
+          <option value="NOT_RECEIVED">Not Received</option>
+          <option value="RECEIVED">Received</option>
+        </select>
+        <button type="button" class="secondary" (click)="refreshAll()" [disabled]="loading()">Refresh</button>
+        <span class="record-count">{{ totalElements() }} records</span>
+      </div>
+    </div>
+
+    @if (loading() && !hasLoadedOnce()) {
+      <app-skeleton variant="table" [rows]="5" [columns]="7" />
+    } @else {
+      <div class="table-wrap" [class.is-loading]="loading()">
+        <table class="debt-table">
+          <thead>
+            <tr>
+              <th>Ref #</th>
+              <th>Person</th>
+              <th class="right">Amount (₹)</th>
+              <th>Given Date &amp; Time</th>
+              <th class="center">Status</th>
+              <th>Received Date &amp; Time</th>
+              <th>Notes</th>
+              @if (canManage()) {
+                <th class="right">Actions</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.uuid) {
+              <tr>
+                <td class="strong">{{ row.referenceNumber }}</td>
+                <td>
+                  <div class="person-cell">
+                    <strong>{{ row.personName }}</strong>
+                    @if (row.phone) {
+                      <small>{{ row.phone }}</small>
+                    }
+                  </div>
+                </td>
+                <td class="right strong">{{ row.amount | currency:'INR' }}</td>
+                <td>{{ row.givenAt | date:'dd MMM yyyy, h:mm a' }}</td>
+                <td class="center">
+                  <span
+                    class="status-pill"
+                    [class.status-warning]="row.status === 'NOT_RECEIVED'"
+                    [class.status-success]="row.status === 'RECEIVED'">
+                    {{ row.status === 'RECEIVED' ? 'Received' : 'Not Received' }}
+                  </span>
+                </td>
+                <td>{{ row.receivedAt ? (row.receivedAt | date:'dd MMM yyyy, h:mm a') : '—' }}</td>
+                <td class="notes-cell">{{ row.notes || '—' }}</td>
+                @if (canManage()) {
+                  <td class="right">
+                    <div class="erp-action-group right-actions">
+                      <button
+                        type="button"
+                        class="erp-icon-btn"
+                        [class.success]="row.status === 'NOT_RECEIVED'"
+                        [class.warning]="row.status === 'RECEIVED'"
+                        [disabled]="updatingUuid() === row.uuid"
+                        [appTooltip]="row.status === 'NOT_RECEIVED' ? 'Mark as Received' : 'Mark as Not Received'"
+                        [attr.aria-label]="row.status === 'NOT_RECEIVED' ? 'Mark as Received' : 'Mark as Not Received'"
+                        (click)="toggleStatus(row)">
+                        <app-icon [name]="row.status === 'NOT_RECEIVED' ? 'check-circle' : 'rotate-ccw'" [size]="15" />
+                      </button>
+                      <button
+                        type="button"
+                        class="erp-icon-btn danger"
+                        [disabled]="updatingUuid() === row.uuid"
+                        appTooltip="Delete record"
+                        aria-label="Delete record"
+                        (click)="deleteConfirm.set(row)">
+                        <app-icon name="x-circle" [size]="15" />
+                      </button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="canManage() ? 8 : 7" class="empty">No debt records found.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button type="button" class="secondary" [disabled]="page() === 0" (click)="changePage(-1)">Previous</button>
+        <span>Page {{ page() + 1 }} of {{ totalPages() || 1 }}</span>
+        <button type="button" class="secondary" [disabled]="page() + 1 >= totalPages()" (click)="changePage(1)">Next</button>
+      </div>
+    }
+  </article>
+</div>
+
+@if (deleteConfirm(); as target) {
+  <div class="modal-backdrop" (click)="deleteConfirm.set(null)">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-label="Confirm delete debt record" (click)="$event.stopPropagation()">
+      <h3>Delete Debt Record?</h3>
+      <p>Are you sure you want to delete <strong>{{ target.referenceNumber }} — {{ target.personName }} ({{ target.amount | currency:'INR' }})</strong>?</p>
+      <footer class="modal-actions">
+        <button type="button" class="secondary" (click)="deleteConfirm.set(null)">Cancel</button>
+        <button type="button" class="danger-btn" [disabled]="updatingUuid() === target.uuid" (click)="confirmDelete()">Delete</button>
+      </footer>
+    </section>
+  </div>
+}

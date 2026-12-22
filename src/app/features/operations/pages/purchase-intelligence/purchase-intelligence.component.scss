@@ -1,4 +1,4 @@
-.intel-page { padding: 1.5rem; display: grid; gap: 1.15rem; }
+.intel-page { padding: 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; min-width: 0; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 .eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: #2563eb; font-weight: 700; }
 .page-head h1 { margin: 0.15rem 0 0.25rem; font-size: 1.65rem; font-weight: 700; color: #0f172a; }
@@ -65,7 +65,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .page-size-field { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #475569; font-weight: 600; }
 .page-size-field select { padding: 0.42rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
 
-.table-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; }
+.table-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; min-width: 0; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 th { text-align: left; padding: 0.75rem 0.85rem; background: #f8fafc; color: #475569; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }

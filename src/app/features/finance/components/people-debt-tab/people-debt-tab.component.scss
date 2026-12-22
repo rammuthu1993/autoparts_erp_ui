@@ -1,0 +1,345 @@
+.debt-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.debt-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.debt-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+  box-shadow: var(--erp-shadow-xs);
+}
+
+.debt-summary span {
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.debt-summary strong {
+  color: var(--erp-text-primary);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.debt-summary small {
+  color: var(--erp-text-muted);
+  font-size: 11.5px;
+}
+
+.warning-text {
+  color: var(--erp-warning) !important;
+}
+
+.success-text {
+  color: var(--erp-success) !important;
+}
+
+.panel {
+  padding: 18px 20px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+  box-shadow: var(--erp-shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--erp-text-primary);
+}
+
+.muted {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--erp-text-secondary);
+}
+
+.quick-amounts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip-btn {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--erp-border-strong);
+  border-radius: 999px;
+  background: var(--erp-surface-subtle);
+  color: var(--erp-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  border-color: var(--erp-primary);
+  background: var(--erp-primary-soft);
+  color: var(--erp-primary);
+}
+
+.debt-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.debt-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--erp-text-secondary);
+}
+
+.notes-field {
+  grid-column: span 2;
+}
+
+.submit-cell {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.primary,
+.secondary {
+  height: var(--erp-btn-height);
+  border-radius: var(--erp-radius-sm);
+  padding: 0 15px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.primary {
+  background: var(--erp-primary);
+  color: #ffffff;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--erp-primary-hover);
+}
+
+.secondary {
+  background: var(--erp-surface);
+  color: var(--erp-text-body);
+  border-color: var(--erp-border-strong);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--erp-surface-hover);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.register-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.register-filters input {
+  width: min(280px, 100%);
+}
+
+.record-count {
+  font-size: 12px;
+  color: var(--erp-text-secondary);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+}
+
+.table-wrap.is-loading tbody {
+  opacity: 0.55;
+  transition: opacity 140ms ease;
+}
+
+.debt-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.debt-table th {
+  padding: 10px 14px;
+  text-align: left;
+  color: var(--erp-text-secondary);
+  background: var(--erp-surface-subtle);
+  border-bottom: 1px solid var(--erp-border);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.debt-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--erp-surface-hover);
+  color: var(--erp-text-body);
+  font-size: 13px;
+}
+
+.debt-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.debt-table tbody tr:hover {
+  background: var(--erp-surface-subtle);
+}
+
+.debt-table th.right,
+.debt-table td.right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.debt-table th.center,
+.debt-table td.center {
+  text-align: center;
+}
+
+.strong {
+  color: var(--erp-text-primary);
+  font-weight: 600;
+}
+
+.person-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.person-cell small {
+  color: var(--erp-text-secondary);
+  font-size: 11.5px;
+}
+
+.notes-cell {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-pill {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.status-warning {
+  background: var(--erp-warning-soft);
+  color: var(--erp-warning);
+}
+
+.status-success {
+  background: var(--erp-success-soft);
+  color: var(--erp-success);
+}
+
+.right-actions {
+  justify-content: flex-end;
+}
+
+.empty {
+  height: 110px;
+  text-align: center;
+  color: var(--erp-text-muted);
+}
+
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--erp-text-secondary);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+}
+
+.modal-card {
+  width: min(440px, 92vw);
+  background: var(--erp-surface);
+  border-radius: var(--erp-radius-md);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--erp-shadow-modal);
+}
+
+.modal-card h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--erp-text-primary);
+}
+
+.modal-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--erp-text-secondary);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.danger-btn {
+  height: var(--erp-btn-height);
+  padding: 0 15px;
+  border: 0;
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-danger);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}

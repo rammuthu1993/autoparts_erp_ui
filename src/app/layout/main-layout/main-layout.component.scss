@@ -4,8 +4,8 @@
 }
 
 .erp-shell {
-  min-width: 100%;
-  width: max-content;
+  width: 100%;
+  min-width: 1000px;
   min-height: 100vh;
   background: var(--erp-bg);
 }
@@ -402,9 +402,10 @@
 
 /* Main Content Shell & Compact Topbar */
 .main-area {
-  min-width: 960px;
+  min-width: 0;
   min-height: 100vh;
   margin-left: var(--erp-sidebar-collapsed-width, 64px);
+  overflow-x: clip;
   transition: margin-left 180ms ease;
 }
 
@@ -420,6 +421,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
   height: 58px;
   padding: 0 28px;
   border-bottom: 1px solid var(--erp-border);
@@ -765,7 +768,7 @@
 
 .page-content {
   width: 100%;
-  min-width: 1160px;
+  min-width: 0;
   max-width: 1560px;
   margin: 0 auto;
   padding: 24px 28px 40px;
@@ -791,6 +794,10 @@
 }
 
 @media (max-width: 640px) {
+  .erp-shell {
+    min-width: 320px;
+  }
+
   .sidebar {
     width: 0;
     border-right: 0;
