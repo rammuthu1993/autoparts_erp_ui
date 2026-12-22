@@ -158,7 +158,10 @@
 }
 
 .table-wrap {
+  width: 100%;
   overflow: auto;
+  max-width: 100%;
+  max-height: clamp(240px, calc(100vh - 390px), 560px);
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius-md);
 }
@@ -170,6 +173,9 @@ table {
 }
 
 th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   padding: 10px 12px;
   background: var(--erp-surface-subtle);
   color: var(--erp-text-secondary);

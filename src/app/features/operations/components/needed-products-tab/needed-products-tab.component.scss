@@ -1,10 +1,12 @@
 .needed-wrap {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 1rem;
 }
 
 .card {
+  min-width: 0;
   background: var(--card-bg, #fff);
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 12px;
@@ -41,6 +43,21 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 0.75rem;
+}
+
+.meta-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--erp-text-secondary, #475569);
+}
+
+.meta-grid input {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .search-box {
@@ -88,6 +105,7 @@
 
 .table-scroll {
   overflow-x: auto;
+  max-width: 100%;
 }
 
 table {
@@ -95,10 +113,20 @@ table {
   border-collapse: collapse;
 }
 
+th {
+  white-space: nowrap;
+}
+
 th, td {
   padding: 0.55rem 0.6rem;
   border-bottom: 1px solid var(--border-color, #e2e8f0);
   text-align: left;
+}
+
+td input:not(.qty-input) {
+  width: 100%;
+  min-width: 120px;
+  box-sizing: border-box;
 }
 
 .right { text-align: right; }
