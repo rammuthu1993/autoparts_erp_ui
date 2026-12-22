@@ -39,6 +39,7 @@
   @if (type() === 'inventory') {
     <div class="tabs" role="tablist" aria-label="Inventory sections">
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'stock'" [class.active]="inventoryTab() === 'stock'" (click)="inventoryTab.set('stock'); loadStock()">Stock Overview</button>
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'mrp-batches'" [class.active]="inventoryTab() === 'mrp-batches'" (click)="inventoryTab.set('mrp-batches')">MRP Batches</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'needed-products'" [class.active]="inventoryTab() === 'needed-products'" (click)="inventoryTab.set('needed-products')">Purchase Order</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'new-product-enquiries'" [class.active]="inventoryTab() === 'new-product-enquiries'" (click)="inventoryTab.set('new-product-enquiries')">New Product Enquiries</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'movements'" [class.active]="inventoryTab() === 'movements'" (click)="inventoryTab.set('movements'); loadMovements()">Movements</button>
@@ -99,7 +100,7 @@
     </div>
   }
 
-  @if (loading() && (type() !== 'inventory' || inventoryTab() === 'stock' || inventoryTab() === 'movements')) {
+  @if (loading() && !hasLoadedOnce() && (type() !== 'inventory' || inventoryTab() === 'stock' || inventoryTab() === 'movements')) {
     @if (type() === 'cash-register' && cashTab() === 'registers') {
       <app-skeleton variant="cards" [count]="3" />
     } @else {
@@ -107,8 +108,8 @@
     }
   }
 
-  @if (!loading() && type() === 'purchases' && !purchaseEntryPage()) {
-    <div class="table-card"><div class="table-scroll"><table>
+  @if ((!loading() || hasLoadedOnce()) && type() === 'purchases' && !purchaseEntryPage()) {
+    <div class="table-card" [class.is-loading]="loading()"><div class="table-scroll"><table>
       <thead><tr><th>Purchase No.</th><th>Supplier</th><th>Supplier Invoice No.</th><th>Purchase Date</th><th>Status</th><th>Return Status</th><th class="right">Grand Total (₹)</th><th class="right">Paid Amount (₹)</th><th class="right">Balance (₹)</th><th>Payment Status</th><th>Actions</th></tr></thead>
       <tbody>
         @for (p of rows(); track p.uuid) {
@@ -148,7 +149,7 @@
     <footer class="table-footer"><span>Page {{ page()+1 }} of {{ totalPages() || 1 }}</span><div><button class="secondary" [disabled]="page()===0" (click)="changePage(-1)">Previous</button><button class="secondary" [disabled]="page()+1>=totalPages()" (click)="changePage(1)">Next</button></div></footer></div>
   }
 
-  @if (!loading() && type() === 'inventory' && inventoryTab() === 'stock') {
+  @if ((!loading() || hasLoadedOnce()) && type() === 'inventory' && inventoryTab() === 'stock') {
     @if (inventorySummary(); as sum) {
       <div class="stock-summary">
         <div><span>Total active</span><strong>{{ sum.totalActiveProducts }}</strong></div>
@@ -158,7 +159,7 @@
         <div><span>Total purchase value</span><strong>{{ money(sum.totalPurchaseValue) }}</strong></div>
       </div>
     }
-    <div class="table-card"><div class="table-scroll"><table>
+    <div class="table-card" [class.is-loading]="loading()"><div class="table-scroll"><table>
       <thead><tr><th style="width:36px;"><input type="checkbox" (change)="toggleSelectAllVisibleStock($any($event.target).checked)" aria-label="Select all visible products"></th><th>SKU / Code</th><th>Part No.</th><th>Product Name</th><th class="right">Available Qty</th><th class="right">Reorder Level</th><th>Stock Status</th><th>Actions</th></tr></thead>
       <tbody>
         @for (s of rows(); track s.productUuid) {
@@ -186,6 +187,10 @@
     </table></div><footer class="table-footer"><span>Page {{ page()+1 }} of {{ totalPages() || 1 }}</span><div><button class="secondary" [disabled]="page()===0" (click)="changePage(-1)">Previous</button><button class="secondary" [disabled]="page()+1>=totalPages()" (click)="changePage(1)">Next</button></div></footer></div>
   }
 
+  @if (type() === 'inventory' && inventoryTab() === 'mrp-batches') {
+    <app-mrp-batches-tab [canAdjustStock]="canAdjustStock" />
+  }
+
   @if (type() === 'inventory' && inventoryTab() === 'needed-products') {
     <app-needed-products-tab
       [preloadItems]="pendingNeededItems()"
@@ -196,8 +201,8 @@
     <app-new-product-enquiries-tab />
   }
 
-  @if (!loading() && type() === 'inventory' && inventoryTab() === 'movements') {
-    <div class="table-card"><div class="table-scroll"><table>
+  @if ((!loading() || hasLoadedOnce()) && type() === 'inventory' && inventoryTab() === 'movements') {
+    <div class="table-card" [class.is-loading]="loading()"><div class="table-scroll"><table>
       <thead><tr><th>Date / Time</th><th>Product (SKU)</th><th>Movement Type</th><th>Reference</th><th class="right">Opening Qty</th><th class="right">Qty Change</th><th class="right">Closing Qty</th><th>Notes</th></tr></thead>
       <tbody>
         @for (m of movements(); track m.uuid) {

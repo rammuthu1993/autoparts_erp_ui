@@ -131,6 +131,11 @@ h1 {
   box-shadow: var(--erp-shadow-xs);
 }
 
+.table-card.is-loading tbody {
+  opacity: 0.55;
+  transition: opacity 140ms ease;
+}
+
 .table-scroll {
   overflow-x: auto;
 }

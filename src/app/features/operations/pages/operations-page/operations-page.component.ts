@@ -8,13 +8,14 @@ import { StockAdjustmentDialogComponent } from '../../components/stock-adjustmen
 import { StockReconciliationDialogComponent } from '../../components/stock-reconciliation-dialog/stock-reconciliation-dialog.component';
 import { PurchaseDraftDialogComponent } from '../../components/purchase-draft-dialog/purchase-draft-dialog.component';
 import { NeededProductsTabComponent, RequirementItemDraft } from '../../components/needed-products-tab/needed-products-tab.component';
+import { MrpBatchesTabComponent } from '../../components/mrp-batches-tab/mrp-batches-tab.component';
 import { NewProductEnquiriesTabComponent } from '../../components/new-product-enquiries-tab/new-product-enquiries-tab.component';
 import * as XLSX from 'xlsx';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { catchError, debounceTime, finalize, forkJoin, fromEvent, of, Subscription, filter } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, fromEvent, of, Subject, Subscription, filter } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
@@ -71,7 +72,7 @@ export interface PurchaseLineRateHint {
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, NewProductEnquiriesTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, NewProductEnquiriesTabComponent, MrpBatchesTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -90,7 +91,10 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   readonly type = signal<OperationType>('purchases');
   readonly purchaseEntryPage = signal(false);
   readonly loading = signal(false);
+  readonly hasLoadedOnce = signal(false);
   readonly saving = signal(false);
+  private readonly searchInput$ = new Subject<string>();
+  private activeListSub?: Subscription;
   readonly rows = signal<any[]>([]);
   readonly stockOptions = signal<Stock[]>([]);
   readonly stockOptionsLoading = signal(false);
@@ -127,7 +131,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   // Inventory summary, movements & reconciliation
   readonly inventorySummary = signal<{ totalActiveProducts: number; inStockProducts: number; lowStockProducts: number; outOfStockProducts: number; totalPurchaseValue: number } | null>(null);
   readonly stockStatusFilter = signal('ALL');
-  readonly inventoryTab = signal<'stock' | 'needed-products' | 'new-product-enquiries' | 'movements' | 'products' | 'add-product'>('stock');
+  readonly inventoryTab = signal<'stock' | 'mrp-batches' | 'needed-products' | 'new-product-enquiries' | 'movements' | 'products' | 'add-product'>('stock');
   readonly selectedStockUuids = signal<Record<string, boolean>>({});
   readonly pendingNeededItems = signal<RequirementItemDraft[]>([]);
   readonly movements = signal<any[]>([]);
@@ -261,6 +265,21 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   get canPerformClosing(): boolean { return this.auth.hasPermission('DAILY_CLOSING.PERFORM'); }
 
   ngOnInit(): void {
+    this.searchInput$
+      .pipe(debounceTime(260), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.page.set(0);
+        if (this.type() === 'purchases') this.loadPurchases();
+        if (this.type() === 'inventory') {
+          if (this.inventoryTab() === 'movements') {
+            this.movementPage.set(0);
+            this.loadMovements();
+          } else {
+            this.loadStock();
+          }
+        }
+      });
+
     this.type.set(this.route.snapshot.data['operationType'] as OperationType);
     this.purchaseEntryPage.set(this.route.snapshot.data['purchaseEntry'] === true);
     this.loadMyActiveCashSession();
@@ -293,6 +312,8 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
       if (requestedTab === 'movements') {
         this.inventoryTab.set('movements');
         this.loadMovements();
+      } else if (requestedTab === 'mrp-batches') {
+        this.inventoryTab.set('mrp-batches');
       } else if (requestedTab === 'needed-products') {
         this.inventoryTab.set('needed-products');
       } else if (requestedTab === 'new-product-enquiries') {
@@ -702,6 +723,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   }
 
   loadPurchases(): void {
+    this.activeListSub?.unsubscribe();
     this.loading.set(true);
     let params = new HttpParams().set('page', String(this.page())).set('size', '20').set('sortBy', 'id').set('sortDir', 'desc');
     if (this.search().trim()) params = params.set('search', this.search().trim());
@@ -709,7 +731,8 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
     if (this.purchasePaymentFilter()) params = params.set('paymentStatus', this.purchasePaymentFilter());
     if (this.purchaseFromDate()) params = params.set('fromDate', this.purchaseFromDate());
     if (this.purchaseToDate()) params = params.set('toDate', this.purchaseToDate());
-    this.http.get<Page<Purchase>>(`${this.base}/purchases/paged`, { params }).pipe(finalize(() => this.loading.set(false)))
+    this.activeListSub = this.http.get<Page<Purchase>>(`${this.base}/purchases/paged`, { params })
+      .pipe(finalize(() => { this.loading.set(false); this.hasLoadedOnce.set(true); }))
       .subscribe({ next: r => this.setPage(r), error: () => this.toast.error('Purchases could not be loaded.') });
   }
   goToPurchaseEntry(): void { this.router.navigate(['/operations/purchases/new']); }
@@ -1076,22 +1099,26 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   readonly exportingStock = signal(false);
 
   loadStock(): void {
+    this.activeListSub?.unsubscribe();
     this.loading.set(true);
     let params = new HttpParams().set('page', String(this.page())).set('size', '20').set('sortBy', 'productName').set('sortDir', 'asc');
     if (this.search().trim()) params = params.set('search', this.search().trim());
     if (this.stockStatusFilter() && this.stockStatusFilter() !== 'ALL') params = params.set('stockStatus', this.stockStatusFilter());
-    this.http.get<Page<Stock>>(`${this.base}/inventory/stock/paged`, { params }).pipe(finalize(() => this.loading.set(false)))
+    this.activeListSub = this.http.get<Page<Stock>>(`${this.base}/inventory/stock/paged`, { params })
+      .pipe(finalize(() => { this.loading.set(false); this.hasLoadedOnce.set(true); }))
       .subscribe({ next: r => this.setPage(r), error: () => this.toast.error('Inventory stock could not be loaded.') });
   }
 
   loadMovements(): void {
+    this.activeListSub?.unsubscribe();
     this.loading.set(true);
     let params = new HttpParams().set('page', String(this.movementPage())).set('size', '20');
     if (this.search().trim()) params = params.set('search', this.search().trim());
     if (this.movementTypeFilter()) params = params.set('movementType', this.movementTypeFilter());
     if (this.movementFromDate()) params = params.set('fromDate', this.movementFromDate());
     if (this.movementToDate()) params = params.set('toDate', this.movementToDate());
-    this.http.get<any>(`${this.base}/inventory/movements`, { params }).pipe(finalize(() => this.loading.set(false)))
+    this.activeListSub = this.http.get<any>(`${this.base}/inventory/movements`, { params })
+      .pipe(finalize(() => { this.loading.set(false); this.hasLoadedOnce.set(true); }))
       .subscribe({
         next: r => {
           this.movements.set(r.content ?? []);
@@ -1805,7 +1832,10 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
     this.selectedStockUuids.set({});
     this.inventoryTab.set('needed-products');
   }
-  onSearch(value: string): void { this.search.set(value); this.page.set(0); if (this.type() === 'purchases') this.loadPurchases(); if (this.type() === 'inventory') this.loadStock(); }
+  onSearch(value: string): void {
+    this.search.set(value);
+    this.searchInput$.next(value);
+  }
   title(): string { return ({ purchases: 'Purchases', inventory: 'Inventory', 'cash-register': 'Cash Register', 'daily-closing': 'Daily Closing' } as const)[this.type()]; }
   money(value: number | null | undefined): string { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value ?? 0)); }
   purchaseLineMrp(line: { mrp?: number | null; productId?: number | null; productCode?: string | null; purchasePrice?: number | null; purchasePercentage?: number | null }): number {

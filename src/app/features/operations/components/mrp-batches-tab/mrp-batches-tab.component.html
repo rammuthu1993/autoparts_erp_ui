@@ -1,0 +1,119 @@
+<div class="mrp-batches-wrap">
+  @if (summary(); as sum) {
+    <div class="mrp-summary">
+      <div><span>Active MRP Batches</span><strong class="success-text">{{ sum.activeCount }}</strong></div>
+      <div><span>Exhausted Batches</span><strong>{{ sum.exhaustedCount }}</strong></div>
+      <div><span>Inactive Batches</span><strong class="warning-text">{{ sum.inactiveCount }}</strong></div>
+      <div><span>Active Stock Qty</span><strong>{{ sum.totalActiveQty | number:'1.0-3' }}</strong></div>
+      <div><span>Active MRP Value</span><strong>{{ money(sum.totalActiveValue) }}</strong></div>
+    </div>
+  }
+
+  <div class="toolbar">
+    <input
+      aria-label="Search MRP batches"
+      [ngModel]="search()"
+      (ngModelChange)="onSearchInput($event)"
+      placeholder="Search by product, code, part no., brand or supplier">
+    <select
+      aria-label="Batch status"
+      [ngModel]="statusFilter()"
+      (ngModelChange)="onStatusChange($event)">
+      <option value="ACTIVE">Active only</option>
+      <option value="ALL">All statuses</option>
+      <option value="EXHAUSTED">Exhausted (0 qty)</option>
+      <option value="INACTIVE">Manually Inactive</option>
+    </select>
+    <button type="button" class="secondary" (click)="refreshAll()" [disabled]="loading()">Refresh</button>
+    <span class="record-count">{{ totalElements() }} batches</span>
+  </div>
+
+  @if (loading() && !hasLoadedOnce()) {
+    <app-skeleton variant="table" [rows]="6" [columns]="9" />
+  } @else {
+    <div class="table-card" [class.is-loading]="loading()">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Part No.</th>
+              <th class="right">MRP (₹)</th>
+              <th class="right">Sales Disc</th>
+              <th class="right">Received Qty</th>
+              <th class="right">Remaining Qty</th>
+              <th>Last Supplier</th>
+              <th>Last Purchase</th>
+              <th>Status</th>
+              @if (canAdjustStock()) {
+                <th>Action</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.uuid) {
+              <tr>
+                <td>
+                  <div class="product-cell">
+                    <strong>{{ row.productName }}</strong>
+                    <small class="muted">{{ row.productCode }}@if (row.brandName) { · {{ row.brandName }} }</small>
+                  </div>
+                </td>
+                <td>{{ row.partNo || '—' }}</td>
+                <td class="right strong">{{ money(row.mrp) }}</td>
+                <td class="right">{{ row.salesPercentage != null ? (row.salesPercentage | number:'1.2-2') + '%' : '—' }}</td>
+                <td class="right">{{ row.qtyReceived | number:'1.0-3' }} {{ row.unit || 'PCS' }}</td>
+                <td class="right strong" [class.zero-qty]="row.qtyRemaining <= 0">
+                  {{ row.qtyRemaining | number:'1.0-3' }} {{ row.unit || 'PCS' }}
+                </td>
+                <td>{{ row.lastSupplierName || '—' }}</td>
+                <td>{{ row.lastPurchaseDate ? (row.lastPurchaseDate | date:'dd MMM yyyy') : '—' }}</td>
+                <td>
+                  <span
+                    class="pill"
+                    [class.active-pill]="row.status === 'ACTIVE'"
+                    [class.warning]="row.status === 'INACTIVE'"
+                    [class.exhausted-pill]="row.status === 'EXHAUSTED'">
+                    {{ row.status }}
+                  </span>
+                </td>
+                @if (canAdjustStock()) {
+                  <td class="actions">
+                    @if (row.qtyRemaining > 0) {
+                      <button
+                        type="button"
+                        class="erp-icon-btn"
+                        [class.danger]="row.status === 'ACTIVE'"
+                        [class.success]="row.status === 'INACTIVE'"
+                        [disabled]="updatingUuid() === row.uuid"
+                        [appTooltip]="row.status === 'ACTIVE' ? 'Deactivate MRP from billing' : 'Reactivate MRP for billing'"
+                        [attr.aria-label]="row.status === 'ACTIVE' ? 'Deactivate MRP batch' : 'Activate MRP batch'"
+                        (click)="toggleStatus(row)">
+                        <app-icon [name]="row.status === 'ACTIVE' ? 'x-circle' : 'check-circle'" [size]="15" />
+                      </button>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="canAdjustStock() ? 10 : 9" class="empty">
+                  No MRP batches found for this filter.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer">
+        <span>Page {{ page() + 1 }} of {{ totalPages() || 1 }}</span>
+        <div>
+          <button type="button" class="secondary" [disabled]="page() === 0" (click)="changePage(-1)">Previous</button>
+          <button type="button" class="secondary" [disabled]="page() + 1 >= totalPages()" (click)="changePage(1)">Next</button>
+        </div>
+      </footer>
+    </div>
+  }
+</div>

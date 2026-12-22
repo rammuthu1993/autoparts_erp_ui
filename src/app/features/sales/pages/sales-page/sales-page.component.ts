@@ -358,10 +358,13 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
           const discText = item.salesPercentage != null && item.salesPercentage > 0
             ? `Disc ${item.salesPercentage.toFixed(2)}%`
             : '';
+          const qtyText = item.totalPurchasedQty != null && Number(item.totalPurchasedQty) > 0
+            ? `Qty ${Number(item.totalPurchasedQty)}`
+            : '';
           return {
             label: `₹${item.mrp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
             badge: idx === 0 ? 'Latest' : undefined,
-            meta: [discText, item.lastSupplierName, item.lastPurchaseDate].filter(Boolean).join(' · '),
+            meta: [qtyText, discText, item.lastSupplierName, item.lastPurchaseDate].filter(Boolean).join(' · '),
             value: { mrp: item.mrp, salesPercentage: item.salesPercentage }
           };
         });
