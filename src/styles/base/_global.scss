@@ -287,6 +287,47 @@ select option {
   --erp-border-strong: #c5ccb9;
 }
 
+html,
+body {
+  min-width: 360px;
+  overscroll-behavior-x: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--erp-border-strong) transparent;
+}
+
+html.billing-focus-active,
+body.billing-focus-active {
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: auto;
+}
+
+.table-scroll,
+.suggestions {
+  overscroll-behavior-x: contain;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--erp-border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--erp-text-muted);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
 body {
   font-family: var(--erp-font);
   font-size: 13.5px;

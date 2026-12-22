@@ -309,7 +309,7 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     line.patchValue({
       unitPrice: mrp,
       discountPercentage: minimumSalesPct,
-      discountAmount: this.roundMoney((qty * mrp) * minimumSalesPct / 100)
+      discountAmount: this.formatMoneyInput((qty * mrp) * minimumSalesPct / 100)
     });
     this.validateSaleLine(index);
     this.validateDiscount(index);
@@ -619,8 +619,22 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     const discount = Number(line.get('discountPercentage')?.value ?? 0);
     const gross = this.roundMoney(Math.max(0, quantity) * Math.max(0, price));
     const discountAmount = this.roundMoney(gross * Math.max(0, Math.min(100, discount)) / 100);
-    line.get('discountAmount')?.setValue(discountAmount, { emitEvent: false });
+    line.get('discountAmount')?.setValue(this.formatMoneyInput(discountAmount), { emitEvent: false });
     this.refreshTaxPreview();
+  }
+
+  normalizeDiscountAmount(index: number): void {
+    const control = this.productLines.at(index)?.get('discountAmount');
+    if (!control) return;
+    const raw = control.value;
+    const num = Number(raw);
+    const safe = raw === null || raw === undefined || raw === '' || Number.isNaN(num) || num < 0 ? 0 : num;
+    control.setValue(this.formatMoneyInput(safe), { emitEvent: false });
+    this.onDiscountAmountChange(index);
+  }
+
+  private formatMoneyInput(value: number): string {
+    return this.roundMoney(Math.max(0, Number(value) || 0)).toFixed(2);
   }
 
   private validateDiscountBounds(index: number): void {
@@ -1049,12 +1063,20 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
       packingForwardingAmount: Math.max(0, Number(raw.packingForwardingAmount ?? 0) || 0),
       roundOffEnabled: true,
       settleBill: !!raw.settleBill && paymentMethod !== 'CREDIT' && amountReceived > 0 && amountReceived < this.taxPreview().grandTotal,
-      products: (raw.products ?? []).filter(line => !!line.productUuid).map(line => ({
-        productUuid: line.productUuid!,
-        quantity: Number(line.quantity),
-        unitPrice: Number(line.unitPrice),
-        discountAmount: this.roundMoney(Math.max(0, Number(line.discountAmount ?? 0)))
-      })),
+      products: (raw.products ?? []).filter(line => !!line.productUuid).map(line => {
+        const qty = Math.max(0, Number(line.quantity ?? 0));
+        const price = Math.max(0, Number(line.unitPrice ?? 0));
+        const gross = this.roundMoney(qty * price);
+        const rawAmount = Math.max(0, Math.min(gross, Number(line.discountAmount ?? 0)));
+        const discountPct = Math.max(0, Math.min(100, Number(line.discountPercentage ?? 0)));
+        const discountAmount = rawAmount > 0 ? this.roundMoney(rawAmount) : this.roundMoney(gross * discountPct / 100);
+        return {
+          productUuid: line.productUuid!,
+          quantity: qty,
+          unitPrice: price,
+          discountAmount
+        };
+      }),
       payments: this.editingCompletedPartial()
         ? this.editingInitialPayments()
         : amountReceived > 0

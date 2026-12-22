@@ -99,21 +99,26 @@
 .search-dropdown {
   position: absolute;
   left: 0;
-  right: 0;
-  top: 100%;
+  top: calc(100% + 4px);
   z-index: 20;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(720px, calc(100vw - 48px));
   background: var(--card-bg, #fff);
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 10px;
   box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
   max-height: 260px;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .search-option {
   width: 100%;
   display: flex;
   justify-content: space-between;
+  gap: 1rem;
+  white-space: nowrap;
   padding: 0.55rem 0.75rem;
   background: transparent;
   border: 0;

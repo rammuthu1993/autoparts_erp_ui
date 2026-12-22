@@ -39,7 +39,7 @@
             <th class="select-col">Category *</th>
             <th class="select-col">Brand *</th>
             <th class="num-col">Purchase price *</th>
-            <th class="num-col">MRP (Maximum Retail Price) *</th>
+            <th class="num-col">MRP *</th>
             <th class="num-col">Purchase %</th>
             <th class="num-col">Sales %</th>
             <th class="num-col">Quantity *</th>
@@ -75,7 +75,7 @@
                   (input)="onProductNameInput(row, $event)"
                   [class.invalid]="row.get('name')?.touched && row.get('name')?.invalid"
                   [attr.aria-invalid]="row.get('name')?.touched && row.get('name')?.invalid ? 'true' : null">
-                @if (fieldError(row, 'name', 'Product name', 'Use letters, numbers, spaces, or . , * # @ & ( ) / -'); as err) {
+                @if (fieldError(row, 'name', 'Product name', 'Use letters, numbers, spaces, or . , * # @ & ( ) / - _'); as err) {
                   <small class="field-error" role="alert">{{ err }}</small>
                 }
               </td>

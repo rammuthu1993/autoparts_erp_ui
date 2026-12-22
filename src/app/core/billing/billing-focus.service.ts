@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
+import { NavigationStart, Router } from '@angular/router';
 
 /**
  * Centralized state manager for Sales Billing Focus Mode.
@@ -16,6 +17,20 @@ export class BillingFocusService {
 
   private pendingResolve: ((allow: boolean) => void) | null = null;
   private allowNextNav = false;
+  private lastNavigationTrigger: 'imperative' | 'popstate' | 'hashchange' = 'imperative';
+
+  constructor() {
+    const router = inject(Router, { optional: true });
+    router?.events.subscribe(event => {
+      if (event instanceof NavigationStart) {
+        this.lastNavigationTrigger = event.navigationTrigger ?? 'imperative';
+      }
+    });
+  }
+
+  isPopstateNavigation(): boolean {
+    return this.lastNavigationTrigger === 'popstate';
+  }
 
   /**
    * Activates Billing Focus Mode for the current billing session.
@@ -28,6 +43,7 @@ export class BillingFocusService {
     this.leaveConfirmOpen.set(false);
     this.allowNextNav = false;
     this.resolvePending(false);
+    this.setDocumentFocusClass(true);
   }
 
   /**
@@ -42,6 +58,7 @@ export class BillingFocusService {
     this.leaveConfirmOpen.set(false);
     this.allowNextNav = false;
     this.resolvePending(false);
+    this.setDocumentFocusClass(false);
   }
 
   setDirty(dirty: boolean): void {
@@ -108,5 +125,11 @@ export class BillingFocusService {
     const resolver = this.pendingResolve;
     this.pendingResolve = null;
     resolver?.(allow);
+  }
+
+  private setDocumentFocusClass(active: boolean): void {
+    if (typeof document === 'undefined') return;
+    document.documentElement?.classList.toggle('billing-focus-active', active);
+    document.body?.classList.toggle('billing-focus-active', active);
   }
 }

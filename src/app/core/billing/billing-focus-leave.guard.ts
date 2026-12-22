@@ -18,6 +18,9 @@ export const billingFocusLeaveGuard: CanDeactivateFn<BillingFocusDeactivatable> 
   if (billingFocus.consumeAllowNextNavigation()) {
     return true;
   }
+  if (billingFocus.isPopstateNavigation()) {
+    return false;
+  }
   if (typeof component?.canDeactivateBilling === 'function') {
     return component.canDeactivateBilling();
   }

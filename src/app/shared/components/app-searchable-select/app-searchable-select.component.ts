@@ -280,7 +280,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     const maxHeight = Math.max(120, Math.min(260, openAbove ? spaceAbove : spaceBelow));
     const minWidth = Math.max(rect.width, 220);
     const left = Math.min(rect.left, Math.max(8, window.innerWidth - minWidth - 8));
-    const maxWidth = Math.max(minWidth, Math.min(600, window.innerWidth - left - 12));
+    const maxWidth = Math.max(minWidth, Math.min(760, window.innerWidth - left - 12));
 
     this.dropdownStyle = openAbove
       ? {

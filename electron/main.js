@@ -7,6 +7,7 @@ const { fileURLToPath } = require('url');
 const { createBackendLifecycle } = require('./backend-lifecycle');
 
 const isDev = !app.isPackaged;
+app.commandLine.appendSwitch('overscroll-history-navigation', '0');
 const appIcon = path.join(__dirname, 'assets', 'autoparts-erp.ico');
 const DEV_SERVER_URL = 'http://localhost:4300';
 const PROD_SERVER_URL = 'http://127.0.0.1:4200';
@@ -144,6 +145,16 @@ function createWindow(options = {}) {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+  });
+
+  mainWindow.on('app-command', (event, command) => {
+    if (command === 'browser-backward' || command === 'browser-forward') {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.on('swipe', (event) => {
+    event.preventDefault();
   });
 
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {

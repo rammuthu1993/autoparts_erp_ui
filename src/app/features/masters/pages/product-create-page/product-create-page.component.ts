@@ -101,7 +101,7 @@ export class ProductCreatePageComponent implements OnInit {
     const row = this.fb.group({
       productCode: ['', [Validators.required, Validators.maxLength(50), Validators.pattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')]],
       partNo: ['', [Validators.required, Validators.maxLength(100)]],
-      name: ['', [Validators.required, Validators.maxLength(200), Validators.pattern('^[a-zA-Z0-9 .,\\*#@&()/\\-]+$')]],
+      name: ['', [Validators.required, Validators.maxLength(200), Validators.pattern('^[a-zA-Z0-9 .,\\*#@&()/_\\-]+$')]],
       description: ['', Validators.maxLength(1000)],
       categoryId: [null, Validators.required],
       brandId: [null, Validators.required],
