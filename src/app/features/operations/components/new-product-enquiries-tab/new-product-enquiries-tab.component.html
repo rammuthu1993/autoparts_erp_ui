@@ -38,9 +38,8 @@
       <table>
         <thead>
           <tr>
+            <th>Part Number</th>
             <th>Product Name *</th>
-            <th>Brand</th>
-            <th>Category Name</th>
             <th>Notes</th>
             <th style="width:120px;">Image</th>
             <th style="width:56px;">Action</th>
@@ -50,16 +49,13 @@
           @for (row of draftRows(); track trackRow($index, row); let idx = $index) {
             <tr>
               <td>
+                <input [(ngModel)]="row.partNo" placeholder="Part number">
+              </td>
+              <td>
                 <input
                   [ngModel]="row.productName"
                   (ngModelChange)="onRowProductNameChange(idx, $event)"
                   placeholder="Product name *">
-              </td>
-              <td>
-                <input [(ngModel)]="row.brandName" placeholder="Brand">
-              </td>
-              <td>
-                <input [(ngModel)]="row.categoryName" placeholder="Category">
               </td>
               <td>
                 <input [(ngModel)]="row.notes" placeholder="Notes / specs">

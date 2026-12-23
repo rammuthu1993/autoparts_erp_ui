@@ -37,8 +37,6 @@
         <thead>
           <tr>
             <th>Product Name *</th>
-            <th>Description</th>
-            <th>Brand Name</th>
             <th>Part Number</th>
             <th class="right">Required Qty *</th>
             <th>Remarks</th>
@@ -50,15 +48,24 @@
             <tr>
               <td style="position:relative;">
                 <input
+                  #productInput
                   [ngModel]="item.displayName"
-                  (ngModelChange)="onRowNameChange(idx, $event)"
+                  (ngModelChange)="onRowNameChange(idx, $event, productInput)"
+                  (focus)="onRowNameFocus(idx, productInput)"
                   (blur)="closeRowSearchDelayed(idx)"
                   placeholder="Type product name or search…">
                 @if (item.originalProductName && item.displayName !== item.originalProductName) {
                   <small class="muted">Master: {{ item.originalProductName }}</small>
                 }
-                @if (activeSearchRowIndex() === idx && productResults().length > 0) {
-                  <div class="search-results">
+                @if (activeSearchRowIndex() === idx && productResults().length > 0 && dropdownPos(); as pos) {
+                  <div
+                    class="search-results"
+                    [style.top.px]="pos.top ?? null"
+                    [style.bottom.px]="pos.bottom ?? null"
+                    [style.left.px]="pos.left"
+                    [style.min-width.px]="pos.minWidth"
+                    [style.max-width.px]="pos.maxWidth"
+                    [style.max-height.px]="pos.maxHeight">
                     @for (p of productResults(); track p.uuid) {
                       <button type="button" class="search-item" (mousedown)="selectProductForRow(idx, p)">
                         <span><strong>{{ p.name }}</strong>@if (p.brandName) { · {{ p.brandName }} } · {{ p.productCode }} · Part: {{ p.partNo }}</span>
@@ -66,12 +73,6 @@
                     }
                   </div>
                 }
-              </td>
-              <td>
-                <input [(ngModel)]="item.description" placeholder="Description (optional)">
-              </td>
-              <td>
-                <input [(ngModel)]="item.brandName" placeholder="Brand name (optional)">
               </td>
               <td>
                 <input [(ngModel)]="item.partNo" placeholder="Part number">

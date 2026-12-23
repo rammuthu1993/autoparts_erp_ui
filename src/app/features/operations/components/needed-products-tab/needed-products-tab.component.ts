@@ -1,6 +1,6 @@
 import { CommonModule, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, input, OnInit, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, effect, HostListener, inject, input, OnInit, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { debounceTime, finalize, Subject } from 'rxjs';
@@ -76,6 +76,15 @@ export class NeededProductsTabComponent implements OnInit {
   readonly activeSearchRowIndex = signal<number | null>(null);
   readonly productResults = signal<ProductSearchHit[]>([]);
   readonly searchingProducts = signal(false);
+  readonly dropdownPos = signal<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    minWidth: number;
+    maxWidth: number;
+    maxHeight: number;
+  } | null>(null);
+  private activeSearchInput: HTMLInputElement | null = null;
   private readonly search$ = new Subject<string>();
 
   // Saved lists
@@ -121,7 +130,7 @@ export class NeededProductsTabComponent implements OnInit {
       .subscribe(q => this.fetchProducts(q));
   }
 
-  onRowNameChange(index: number, value: string): void {
+  onRowNameChange(index: number, value: string, inputEl?: HTMLInputElement): void {
     const list = this.draftItems();
     const item = list[index];
     if (!item) return;
@@ -129,15 +138,61 @@ export class NeededProductsTabComponent implements OnInit {
     if (index === list.length - 1 && value.trim().length > 0) {
       this.draftItems.set([...list, this.createBlankRow()]);
     }
-    if (value.trim().length >= 2) {
+    const query = value.trim();
+    if (query.length >= 1) {
+      if (inputEl) {
+        this.activeSearchInput = inputEl;
+        this.updateDropdownPosition(inputEl);
+      }
       this.activeSearchRowIndex.set(index);
-      this.search$.next(value.trim());
+      this.search$.next(query);
     } else {
       if (this.activeSearchRowIndex() === index) {
         this.activeSearchRowIndex.set(null);
+        this.dropdownPos.set(null);
+        this.activeSearchInput = null;
       }
       this.productResults.set([]);
     }
+  }
+
+  onRowNameFocus(index: number, inputEl: HTMLInputElement): void {
+    const item = this.draftItems()[index];
+    const query = item?.displayName?.trim() || '';
+    if (query.length >= 1) {
+      this.activeSearchInput = inputEl;
+      this.updateDropdownPosition(inputEl);
+      this.activeSearchRowIndex.set(index);
+      this.fetchProducts(query);
+    }
+  }
+
+  @HostListener('window:resize')
+  @HostListener('window:scroll')
+  onViewportChange(): void {
+    if (this.activeSearchRowIndex() !== null && this.activeSearchInput) {
+      this.updateDropdownPosition(this.activeSearchInput);
+    }
+  }
+
+  private updateDropdownPosition(inputEl: HTMLInputElement): void {
+    const rect = inputEl.getBoundingClientRect();
+    const viewportH = window.innerHeight;
+    const viewportW = window.innerWidth;
+    const spaceBelow = viewportH - rect.bottom - 16;
+    const spaceAbove = rect.top - 16;
+    const openAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const maxHeight = Math.min(280, Math.max(120, openAbove ? spaceAbove : spaceBelow));
+    const left = Math.max(12, Math.min(rect.left, viewportW - 260));
+    const maxWidth = Math.max(240, viewportW - left - 16);
+    this.dropdownPos.set({
+      top: openAbove ? undefined : rect.bottom + 4,
+      bottom: openAbove ? viewportH - rect.top + 4 : undefined,
+      left,
+      minWidth: rect.width,
+      maxWidth,
+      maxHeight,
+    });
   }
 
   selectProductForRow(index: number, p: ProductSearchHit): void {
@@ -169,6 +224,8 @@ export class NeededProductsTabComponent implements OnInit {
     }
     this.draftItems.set(list);
     this.activeSearchRowIndex.set(null);
+    this.dropdownPos.set(null);
+    this.activeSearchInput = null;
     this.productResults.set([]);
   }
 
@@ -176,6 +233,8 @@ export class NeededProductsTabComponent implements OnInit {
     setTimeout(() => {
       if (this.activeSearchRowIndex() === index) {
         this.activeSearchRowIndex.set(null);
+        this.dropdownPos.set(null);
+        this.activeSearchInput = null;
       }
     }, 180);
   }
@@ -397,16 +456,13 @@ export class NeededProductsTabComponent implements OnInit {
   viewPdfForCurrent(): void {
     const payload = this.buildCurrentPayload();
     if (!payload) return;
+    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'purchase-order.pdf';
     this.busy.set(true);
     this.http
       .post(`${this.base}/preview-pdf?inline=true`, payload, { responseType: 'blob' })
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        next: blob => {
-          const url = URL.createObjectURL(blob);
-          window.open(url, '_blank', 'noopener,noreferrer');
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
-        },
+        next: blob => void this.openPdfPreview(blob, filename),
         error: () => this.toast.error('Could not open PDF preview.'),
       });
   }
@@ -417,13 +473,30 @@ export class NeededProductsTabComponent implements OnInit {
       .get(`${this.base}/${uuid}/pdf?inline=true`, { responseType: 'blob' })
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        next: blob => {
-          const url = URL.createObjectURL(blob);
-          window.open(url, '_blank', 'noopener,noreferrer');
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
-        },
+        next: blob => void this.openPdfPreview(blob, `purchase-order-${uuid.slice(0, 8)}.pdf`),
         error: () => this.toast.error('Could not open PDF preview.'),
       });
+  }
+
+  private async openPdfPreview(blob: Blob, filename: string): Promise<void> {
+    const desktopShare = (globalThis as any)?.desktopShare;
+    if (desktopShare && typeof desktopShare.viewPdf === 'function') {
+      try {
+        const buffer = await blob.arrayBuffer();
+        const res = await desktopShare.viewPdf({
+          filename,
+          bytes: Array.from(new Uint8Array(buffer)),
+        });
+        if (res?.ok) {
+          return;
+        }
+      } catch {
+        // Fall through to browser preview
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   generatePdfForCurrent(): void {
@@ -452,24 +525,7 @@ export class NeededProductsTabComponent implements OnInit {
       .post(`${this.base}/preview-pdf?inline=false`, payload, { responseType: 'blob' })
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        next: async blob => {
-          const file = new File([blob], filename, { type: 'application/pdf' });
-          const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
-          if (nav && typeof nav.share === 'function' && typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
-            try {
-              await nav.share({
-                files: [file],
-                title: payload.title || 'Product Purchase Order',
-                text: `Product Purchase Order (${filename})`,
-              });
-              return;
-            } catch (err: any) {
-              if (err?.name === 'AbortError') return;
-            }
-          }
-          this.triggerDownload(blob, filename);
-          this.toast.info('Native file sharing is unavailable on this device. PDF downloaded instead.');
-        },
+        next: blob => void this.shareOrDownloadPdf(blob, filename, payload.title || 'Product Purchase Order'),
         error: () => this.toast.error('Could not prepare PDF for sharing.'),
       });
   }
@@ -494,26 +550,46 @@ export class NeededProductsTabComponent implements OnInit {
       .get(`${this.base}/${uuid}/pdf`, { responseType: 'blob' })
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        next: async blob => {
-          const file = new File([blob], filename, { type: 'application/pdf' });
-          const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
-          if (nav && typeof nav.share === 'function' && typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
-            try {
-              await nav.share({
-                files: [file],
-                title: title || 'Product Purchase Order',
-                text: `Product Purchase Order (${filename})`,
-              });
-              return;
-            } catch (err: any) {
-              if (err?.name === 'AbortError') return;
-            }
-          }
-          this.triggerDownload(blob, filename);
-          this.toast.info('Native file sharing is unavailable on this device. PDF downloaded instead.');
-        },
+        next: blob => void this.shareOrDownloadPdf(blob, filename, title || 'Product Purchase Order'),
         error: () => this.toast.error('Could not prepare PDF for sharing.'),
       });
+  }
+
+  private async shareOrDownloadPdf(blob: Blob, filename: string, title: string): Promise<void> {
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
+    if (nav && typeof nav.share === 'function' && typeof nav.canShare === 'function' && nav.canShare({ files: [file] })) {
+      try {
+        await nav.share({
+          files: [file],
+          title,
+          text: `Product Purchase Order (${filename})`,
+        });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    const desktopShare = (globalThis as any)?.desktopShare;
+    if (desktopShare && typeof desktopShare.shareFile === 'function') {
+      try {
+        const buffer = await blob.arrayBuffer();
+        const res = await desktopShare.shareFile({
+          filename,
+          bytes: Array.from(new Uint8Array(buffer)),
+        });
+        if (res?.ok) {
+          this.toast.success(`Saved ${filename} and opened folder for sharing.`);
+          return;
+        }
+      } catch {
+        // Fall through to browser download
+      }
+    }
+
+    this.triggerDownload(blob, filename);
+    this.toast.info('PDF downloaded. Attach it in WhatsApp/Email, or open http://127.0.0.1:4200 on the host PC for native Share.');
   }
 
   private triggerDownload(blob: Blob, filename: string): void {

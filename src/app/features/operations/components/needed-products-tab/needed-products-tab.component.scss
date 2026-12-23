@@ -69,18 +69,13 @@
 }
 
 .search-results {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 4px);
-  z-index: 25;
-  min-width: 100%;
+  position: fixed;
+  z-index: 1200;
   width: max-content;
-  max-width: min(720px, calc(100vw - 48px));
   background: var(--card-bg, #fff);
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 10px;
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
-  max-height: 240px;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.14);
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -88,9 +83,12 @@
 .search-item {
   width: 100%;
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  white-space: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
   padding: 0.55rem 0.75rem;
   background: transparent;
   border: 0;

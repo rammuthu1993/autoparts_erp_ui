@@ -10,6 +10,8 @@ import { AppIconComponent } from '../../../../shared/components/app-icon/app-ico
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
+export type DebtCashFlowOption = 'NONE' | 'PETTY_CASH' | 'ACCOUNT';
+
 export interface PersonalDebtRow {
   uuid: string;
   referenceNumber: string;
@@ -20,6 +22,7 @@ export interface PersonalDebtRow {
   status: 'NOT_RECEIVED' | 'RECEIVED';
   receivedAt: string | null;
   notes: string | null;
+  fundType: DebtCashFlowOption;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -62,6 +65,7 @@ export class PeopleDebtTabComponent implements OnInit {
   readonly amount = signal<number | null>(100);
   readonly givenAtLocal = signal(this.currentLocalDateTime());
   readonly notes = signal('');
+  readonly fundType = signal<DebtCashFlowOption>('NONE');
 
   // Register filters
   readonly search = signal('');
@@ -180,6 +184,7 @@ export class PeopleDebtTabComponent implements OnInit {
         amount: amt,
         givenAt: givenIso,
         notes: this.notes().trim() || undefined,
+        fundType: this.fundType(),
       })
       .subscribe({
         next: created => {
@@ -190,6 +195,7 @@ export class PeopleDebtTabComponent implements OnInit {
           this.amount.set(100);
           this.givenAtLocal.set(this.currentLocalDateTime());
           this.notes.set('');
+          this.fundType.set('NONE');
           this.refreshAll();
         },
         error: err => {
@@ -241,6 +247,12 @@ export class PeopleDebtTabComponent implements OnInit {
         this.toast.error('Could not delete record.');
       },
     });
+  }
+
+  fundLabel(fundType?: string | null): string {
+    if (fundType === 'PETTY_CASH') return 'Cash Register';
+    if (fundType === 'ACCOUNT') return 'Account';
+    return 'Other (No Cash Flow)';
   }
 
   private currentLocalDateTime(): string {

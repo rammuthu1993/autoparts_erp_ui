@@ -11,3 +11,8 @@ contextBridge.exposeInMainWorld('desktopPrint', {
   printHtml: (payload) => ipcRenderer.invoke('printing:print-html', payload),
   printRaw: (payload) => ipcRenderer.invoke('printing:print-raw', payload)
 });
+
+contextBridge.exposeInMainWorld('desktopShare', {
+  shareFile: (payload) => ipcRenderer.invoke('share:file', payload),
+  viewPdf: (payload) => ipcRenderer.invoke('pdf:view', payload)
+});

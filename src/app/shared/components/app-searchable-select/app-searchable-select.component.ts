@@ -80,7 +80,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
   private onTouched: () => void = () => {};
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['options'] && !changes['options'].firstChange) {
+    if (changes['options'] && !changes['options'].firstChange && !this.open && !this.focused) {
       this.writeValue(this.value);
     }
   }

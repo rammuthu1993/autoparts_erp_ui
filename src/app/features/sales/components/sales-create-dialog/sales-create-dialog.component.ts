@@ -116,9 +116,16 @@ export class SalesCreateDialogComponent {
   readonly customerDetail = (customer: any) => [customer?.customerCode, customer?.phone].filter(Boolean).join(' · ');
   readonly customerMeta = () => '';
   readonly walkInCustomerOption = { uuid: '', customerName: 'Walk-in customer', customerCode: 'WALK-IN', phone: '' };
+  private cachedCustomersRef: any[] | null = null;
+  private cachedCustomerOptions: any[] = [this.walkInCustomerOption];
 
   customerOptions(): any[] {
-    return [this.walkInCustomerOption, ...(this.vm.customers() ?? [])];
+    const list = this.vm?.customers() ?? [];
+    if (list !== this.cachedCustomersRef) {
+      this.cachedCustomersRef = list;
+      this.cachedCustomerOptions = [this.walkInCustomerOption, ...list];
+    }
+    return this.cachedCustomerOptions;
   }
 
   readonly productValue = (product: any) => product?.uuid ?? null;

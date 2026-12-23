@@ -1386,6 +1386,16 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     return Math.max(0, Number(item.quantity ?? 0) - this.returnedQuantity(item.uuid));
   }
 
+  netUnitRate(item: { quantity?: number; unitPrice?: number; discountAmount?: number }): number {
+    const qty = Number(item?.quantity ?? 0);
+    const price = Number(item?.unitPrice ?? 0);
+    const discount = Number(item?.discountAmount ?? 0);
+    if (qty <= 0) {
+      return this.roundMoney(Math.max(0, price));
+    }
+    return this.roundMoney(Math.max(0, price - discount / qty));
+  }
+
   totalReturnCredit(): number {
     return this.saleReturns().reduce((total, ret) => total + Number(ret.totalReturnAmount ?? 0), 0);
   }

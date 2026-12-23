@@ -455,6 +455,65 @@ app.on('second-instance', () => {
   }
 });
 
+function registerShareIpc() {
+  ipcMain.handle('share:file', async (_event, payload = {}) => {
+    try {
+      const rawName = typeof payload.filename === 'string' ? path.basename(payload.filename.trim()) : '';
+      const safeName = (rawName || 'purchase-order.pdf').replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
+      const rawBytes = payload.bytes;
+      if (!rawBytes || (Array.isArray(rawBytes) && rawBytes.length === 0)) {
+        return { ok: false, error: 'No file data provided.' };
+      }
+      const buffer = Buffer.isBuffer(rawBytes) ? rawBytes : Buffer.from(rawBytes);
+      if (buffer.length > 20 * 1024 * 1024) {
+        return { ok: false, error: 'File exceeds maximum 20 MB share limit.' };
+      }
+      let targetDir;
+      try {
+        targetDir = app.getPath('downloads');
+      } catch {
+        targetDir = app.getPath('temp');
+      }
+      fs.mkdirSync(targetDir, { recursive: true });
+      const targetPath = path.join(targetDir, safeName);
+      fs.writeFileSync(targetPath, buffer);
+      shell.showItemInFolder(targetPath);
+      return { ok: true, path: targetPath };
+    } catch (err) {
+      writeDiagnosticLog('ERROR', 'share', `Failed to save/reveal shared file: ${err?.message || err}`);
+      return { ok: false, error: err?.message || 'Could not open file for sharing.' };
+    }
+  });
+
+  ipcMain.handle('pdf:view', async (_event, payload = {}) => {
+    try {
+      const rawName = typeof payload.filename === 'string' ? path.basename(payload.filename.trim()) : '';
+      const safeName = (rawName || `purchase-order-${Date.now()}.pdf`).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
+      const rawBytes = payload.bytes;
+      if (!rawBytes || (Array.isArray(rawBytes) && rawBytes.length === 0)) {
+        return { ok: false, error: 'No PDF data provided.' };
+      }
+      const buffer = Buffer.isBuffer(rawBytes) ? rawBytes : Buffer.from(rawBytes);
+      if (buffer.length > 20 * 1024 * 1024) {
+        return { ok: false, error: 'PDF exceeds maximum 20 MB limit.' };
+      }
+      const previewDir = path.join(app.getPath('temp'), 'autoparts-erp-pdfs');
+      fs.mkdirSync(previewDir, { recursive: true });
+      const targetPath = path.join(previewDir, safeName);
+      fs.writeFileSync(targetPath, buffer);
+      const openErr = await shell.openPath(targetPath);
+      if (openErr) {
+        writeDiagnosticLog('ERROR', 'pdf', `Failed to open PDF (${targetPath}): ${openErr}`);
+        return { ok: false, error: openErr };
+      }
+      return { ok: true, path: targetPath };
+    } catch (err) {
+      writeDiagnosticLog('ERROR', 'pdf', `Failed to preview PDF: ${err?.message || err}`);
+      return { ok: false, error: err?.message || 'Could not open PDF preview.' };
+    }
+  });
+}
+
 app.on('before-quit', (event) => {
   if (!lifecycle.isShutdownComplete()) {
     event.preventDefault();
@@ -479,6 +538,7 @@ app.whenReady().then(async () => {
   }
 
   registerPrintingIpc();
+  registerShareIpc();
   createWindowWithOptions({ autoLoad: false });
 
   powerMonitor.on('shutdown', (event) => {

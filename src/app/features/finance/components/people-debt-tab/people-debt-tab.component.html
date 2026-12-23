@@ -14,7 +14,7 @@
       <div>
         <span>Total Given</span>
         <strong>{{ sum.totalGivenAmount | currency:'INR' }}</strong>
-        <small>Independent of Cash Register &amp; Account</small>
+        <small>Cash Register, Account &amp; Other</small>
       </div>
     </div>
   }
@@ -24,7 +24,7 @@
       <div class="panel-head">
         <div>
           <h2>Give Debt / Hand Loan</h2>
-          <p class="muted">Track small personal amounts given to people. Does not affect Cash Register or Account sessions.</p>
+          <p class="muted">Track personal amounts given to people. Choose Cash Register or Account to update the active cash session, or Other to keep it separate.</p>
         </div>
         <div class="quick-amounts" role="group" aria-label="Quick amount presets">
           <button type="button" class="chip-btn" (click)="setQuickAmount(50)">₹50</button>
@@ -66,6 +66,16 @@
             [ngModel]="givenAtLocal()"
             (ngModelChange)="givenAtLocal.set($event)" />
         </label>
+        <label>Cash Flow *
+          <select
+            aria-label="Cash flow option"
+            [ngModel]="fundType()"
+            (ngModelChange)="fundType.set($event)">
+            <option value="PETTY_CASH">Cash Register</option>
+            <option value="ACCOUNT">Account</option>
+            <option value="NONE">Other (No Cash Flow)</option>
+          </select>
+        </label>
         <label class="notes-field">Notes (Optional)
           <input
             type="text"
@@ -106,7 +116,7 @@
     </div>
 
     @if (loading() && !hasLoadedOnce()) {
-      <app-skeleton variant="table" [rows]="5" [columns]="7" />
+      <app-skeleton variant="table" [rows]="5" [columns]="8" />
     } @else {
       <div class="table-wrap" [class.is-loading]="loading()">
         <table class="debt-table">
@@ -115,6 +125,7 @@
               <th>Ref #</th>
               <th>Person</th>
               <th class="right">Amount (₹)</th>
+              <th>Cash Flow</th>
               <th>Given Date &amp; Time</th>
               <th class="center">Status</th>
               <th>Received Date &amp; Time</th>
@@ -137,6 +148,7 @@
                   </div>
                 </td>
                 <td class="right strong">{{ row.amount | currency:'INR' }}</td>
+                <td>{{ fundLabel(row.fundType) }}</td>
                 <td>{{ row.givenAt | date:'dd MMM yyyy, h:mm a' }}</td>
                 <td class="center">
                   <span
@@ -177,7 +189,7 @@
               </tr>
             } @empty {
               <tr>
-                <td [attr.colspan]="canManage() ? 8 : 7" class="empty">No debt records found.</td>
+                <td [attr.colspan]="canManage() ? 9 : 8" class="empty">No debt records found.</td>
               </tr>
             }
           </tbody>

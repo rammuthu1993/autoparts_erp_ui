@@ -11,6 +11,7 @@ import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.d
 export interface NewProductEnquiryItemDraft {
   key: string;
   existingItemUuid: string | null;
+  partNo: string;
   productName: string;
   brandName: string;
   categoryName: string;
@@ -32,6 +33,7 @@ export interface NewProductEnquiry {
   updatedAt: string;
   items: Array<{
     uuid: string;
+    partNo?: string | null;
     productName: string;
     brandName?: string | null;
     categoryName?: string | null;
@@ -177,6 +179,7 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
     return {
       key: `npe-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       existingItemUuid: null,
+      partNo: '',
       productName: '',
       brandName: '',
       categoryName: '',
@@ -254,7 +257,7 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
 
   private buildFormData(): FormData | null {
     const filled = this.draftRows().filter(
-      r => r.productName.trim() || r.brandName.trim() || r.categoryName.trim() || r.notes.trim()
+      r => r.partNo.trim() || r.productName.trim() || r.brandName.trim() || r.categoryName.trim() || r.notes.trim()
     );
     if (!filled.length) {
       this.toast.error('Enter at least one product name first.');
@@ -275,6 +278,7 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
       items: filled.map(r => ({
         key: r.key,
         existingItemUuid: r.existingItemUuid,
+        partNo: r.partNo.trim() || null,
         productName: r.productName.trim(),
         brandName: r.brandName.trim() || null,
         categoryName: r.categoryName.trim() || null,
@@ -320,6 +324,7 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
     const mapped: NewProductEnquiryItemDraft[] = (saved.items ?? []).map(item => ({
       key: item.uuid,
       existingItemUuid: item.uuid,
+      partNo: item.partNo || '',
       productName: item.productName,
       brandName: item.brandName || '',
       categoryName: item.categoryName || '',
@@ -388,16 +393,13 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
   viewPdfForCurrent(): void {
     const fd = this.buildFormData();
     if (!fd) return;
+    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'new-product-enquiry.pdf';
     this.busy.set(true);
     this.http
       .post(`${this.base}/preview-pdf?inline=true`, fd, { responseType: 'blob' })
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        next: blob => {
-          const url = URL.createObjectURL(blob);
-          window.open(url, '_blank', 'noopener,noreferrer');
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
-        },
+        next: blob => void this.openPdfPreview(blob, filename),
         error: () => this.toast.error('Could not preview PDF.'),
       });
   }
@@ -441,13 +443,30 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
       .get(`${this.base}/${uuid}/pdf?inline=true`, { responseType: 'blob' })
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        next: blob => {
-          const url = URL.createObjectURL(blob);
-          window.open(url, '_blank', 'noopener,noreferrer');
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
-        },
+        next: blob => void this.openPdfPreview(blob, `new-product-enquiry-${uuid.slice(0, 8)}.pdf`),
         error: () => this.toast.error('Could not preview PDF.'),
       });
+  }
+
+  private async openPdfPreview(blob: Blob, filename: string): Promise<void> {
+    const desktopShare = (globalThis as any)?.desktopShare;
+    if (desktopShare && typeof desktopShare.viewPdf === 'function') {
+      try {
+        const buffer = await blob.arrayBuffer();
+        const res = await desktopShare.viewPdf({
+          filename,
+          bytes: Array.from(new Uint8Array(buffer)),
+        });
+        if (res?.ok) {
+          return;
+        }
+      } catch {
+        // Fall through to browser preview
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   downloadPdfByUuid(uuid: string, filename: string): void {
@@ -502,8 +521,26 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
         if (err?.name === 'AbortError') return;
       }
     }
+
+    const desktopShare = (globalThis as any)?.desktopShare;
+    if (desktopShare && typeof desktopShare.shareFile === 'function') {
+      try {
+        const buffer = await blob.arrayBuffer();
+        const res = await desktopShare.shareFile({
+          filename,
+          bytes: Array.from(new Uint8Array(buffer)),
+        });
+        if (res?.ok) {
+          this.toast.success(`Saved ${filename} and opened folder for sharing.`);
+          return;
+        }
+      } catch {
+        // Fall through to browser download
+      }
+    }
+
     this.triggerDownload(blob, filename);
-    this.toast.info('Native file sharing is unavailable on this device. PDF downloaded instead.');
+    this.toast.info('PDF downloaded. Attach it in WhatsApp/Email, or open http://127.0.0.1:4200 on the host PC for native Share.');
   }
 
   private triggerDownload(blob: Blob, filename: string): void {
