@@ -376,8 +376,10 @@ td input.copies-input {
   padding-top: 12px;
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 640px) {
   .form-grid {
     grid-template-columns: 1fr;
   }
 }
+*/

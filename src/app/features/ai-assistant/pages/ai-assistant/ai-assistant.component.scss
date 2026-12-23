@@ -692,6 +692,7 @@
   cursor: not-allowed;
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 700px) {
   .assistant-shell {
     height: calc(100vh - 96px);
@@ -722,6 +723,7 @@
     display: none;
   }
 }
+*/
 
 .copy-msg-btn {
   margin-left: auto;

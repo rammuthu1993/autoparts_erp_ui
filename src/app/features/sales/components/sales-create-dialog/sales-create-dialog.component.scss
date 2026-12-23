@@ -537,6 +537,7 @@
   gap: 8px;
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 1260px) {
   .billing-table-wrap {
     overflow-x: auto;
@@ -547,6 +548,7 @@
     align-items: flex-start;
   }
 }
+*/
 
 
 .barcode-scan-toolbar {
@@ -582,10 +584,12 @@
   color: var(--erp-text-muted);
   font-size: 11px;
 }
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 600px) {
   .barcode-scan-control { align-items: stretch; flex-direction: column; }
   .barcode-scan-control button { width: 100%; }
 }
+*/
 
 .billing-items-table .col-discount-amount {
   width: 112px;

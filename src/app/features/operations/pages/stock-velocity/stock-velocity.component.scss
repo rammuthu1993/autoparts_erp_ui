@@ -316,6 +316,7 @@ td.strong { font-weight: 600; }
 .pt-meta strong { display: block; color: #0f172a; }
 .pt-meta small { display: block; color: #64748b; font-size: 0.7rem; }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 1024px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -331,6 +332,7 @@ td.strong { font-weight: 600; }
 @media (max-width: 540px) {
   .kpi-grid { grid-template-columns: 1fr; }
 }
+*/
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 1rem; background: rgba(15, 23, 42, .55); }
 .threshold-modal { width: min(760px, 100%); max-height: min(90vh, 820px); overflow: auto; background: var(--surface, #fff); color: var(--text-primary, #172033); border: 1px solid var(--border, #dce3eb); border-radius: 14px; padding: 1.25rem; box-shadow: 0 24px 70px rgba(0,0,0,.24); }
@@ -347,4 +349,6 @@ td.strong { font-weight: 600; }
 .threshold-error { color:#b42318; font-size:.85rem; }
 .threshold-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1.25rem; }
 .threshold-spacer { flex:1; }
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width:640px) { .threshold-grid { grid-template-columns:1fr; } .threshold-actions { align-items:stretch; } .threshold-spacer { display:none; } .threshold-actions button { flex:1 1 auto; } }
+*/

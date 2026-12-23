@@ -4,7 +4,7 @@
 }
 
 .product-create-page {
-  max-width: 1600px;
+  width: 100%;
   margin: 0 auto;
 }
 
@@ -352,6 +352,7 @@ table.product-entry-table {
   border: 1px solid var(--erp-danger-border);
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 700px) {
   .page-heading {
     align-items: flex-start;
@@ -378,3 +379,4 @@ table.product-entry-table {
     justify-content: flex-end;
   }
 }
+*/

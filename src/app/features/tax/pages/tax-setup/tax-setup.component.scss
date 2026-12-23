@@ -465,6 +465,7 @@ td strong {
   border-top: 1px solid var(--erp-border);
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 760px) {
   .page-heading,
   .panel-heading {
@@ -498,6 +499,7 @@ td strong {
     white-space: nowrap;
   }
 }
+*/
 
 .bulk-select-all {
   display: inline-flex;

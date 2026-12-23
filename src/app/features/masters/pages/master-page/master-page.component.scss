@@ -4,7 +4,7 @@
 }
 
 .master-page {
-  max-width: 1500px;
+  width: 100%;
   margin: 0 auto;
 }
 
@@ -759,6 +759,7 @@ tbody tr:hover {
   justify-content: flex-end;
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 700px) {
   .page-heading {
     align-items: flex-start;
@@ -795,3 +796,4 @@ tbody tr:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+*/

@@ -4,7 +4,7 @@
 }
 
 .sales-page {
-  width: min(100%, 1560px);
+  width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
 }
@@ -961,6 +961,7 @@ tbody tr:hover {
   box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.04);
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 1100px) {
   .sales-summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1080,6 +1081,7 @@ tbody tr:hover {
     margin-left: 0;
   }
 }
+*/
 
 
 /* Dedicated print-format selector: centered above the sales page without inheriting

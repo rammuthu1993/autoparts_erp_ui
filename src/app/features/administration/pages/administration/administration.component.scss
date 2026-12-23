@@ -857,6 +857,7 @@ td strong {
   font-size: 12px;
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 900px) {
   .panel-head {
     align-items: stretch;
@@ -888,3 +889,4 @@ td strong {
     font-size: 22px;
   }
 }
+*/

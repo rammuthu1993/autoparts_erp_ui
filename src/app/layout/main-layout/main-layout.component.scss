@@ -5,8 +5,13 @@
 
 .erp-shell {
   width: 100%;
+  min-width: 1280px;
   min-height: 100vh;
   background: var(--erp-bg);
+}
+
+.erp-shell.sidebar-pinned {
+  min-width: 1464px;
 }
 
 /* Light AutoParts ERP Branded Sidebar */
@@ -401,7 +406,7 @@
 
 /* Main Content Shell & Compact Topbar */
 .main-area {
-  min-width: 0;
+  min-width: 1216px;
   min-height: 100vh;
   margin-left: var(--erp-sidebar-collapsed-width, 64px);
   overflow-x: clip;
@@ -767,7 +772,7 @@
 
 .page-content {
   width: 100%;
-  min-width: 0;
+  min-width: 1216px;
   max-width: 1560px;
   margin: 0 auto;
   padding: 24px 28px 40px;
@@ -778,6 +783,7 @@
   display: none;
 }
 
+/* Mobile responsive styles commented out so desktop min-width remains horizontally scrollable when resized
 @media (max-width: 900px) {
   .topbar {
     padding: 0 18px;
@@ -858,6 +864,7 @@
     padding: 16px 14px 28px;
   }
 }
+*/
 
 .sidebar .nav-item:focus-visible {
   outline: 2px solid var(--erp-primary);

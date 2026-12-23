@@ -408,6 +408,7 @@ td small {
   box-shadow: var(--erp-shadow-modal);
 }
 
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 900px) {
   .form-grid,
   .ledger-filters {
@@ -455,6 +456,7 @@ td small {
     width: 100%;
   }
 }
+*/
 
 
 /* Expense category management */
@@ -649,7 +651,9 @@ td small {
   white-space: nowrap;
   color: var(--erp-text-secondary);
 }
+/* Responsive breakpoints disabled so desktop layout stays fixed-width and scrolls horizontally on resize
 @media (max-width: 560px) {
   .category-management-panel .panel-head { flex-direction: column; }
   .category-chip { align-items: flex-start; flex-direction: column; }
 }
+*/
