@@ -71,7 +71,8 @@
             <th>Sold qty</th>
             <th>Returned</th>
             <th>Net qty</th>
-            <th>Unit price</th>
+            <th>MRP</th>
+            <th>Total discount</th>
             <th>Tax</th>
             <th>Total</th>
           </tr>
@@ -84,6 +85,7 @@
             <td>{{ vm.returnedQuantity(item.uuid) }} {{ item.unit }}</td>
             <td><strong>{{ vm.netQuantity(item) }} {{ item.unit }}</strong></td>
             <td>{{ vm.money(item.unitPrice) }}</td>
+            <td>{{ vm.money(item.discountAmount) }}</td>
             <td>{{ vm.money(item.totalTaxAmount) }}</td>
             <td>{{ vm.money(item.lineTotal) }}</td>
           </tr>

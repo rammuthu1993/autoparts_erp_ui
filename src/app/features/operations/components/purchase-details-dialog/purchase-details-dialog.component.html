@@ -52,7 +52,7 @@
           <div><span>Outstanding balance</span><strong [class.warn]="psum.balanceAmount > 0">{{ vm.money(psum.balanceAmount) }} ({{ psum.paymentStatus }})</strong></div>
         </div>
         @if (psum.payments?.length) {
-          <div class="detail-lines">
+          <div class="detail-lines pur-paytype">
             @for (pay of psum.payments; track pay.uuid) {
               <div>
                 <span>{{ pay.paymentMethod }}@if (pay.fundType) { · {{ vm.fundLabel(pay.fundType) }} } · {{ pay.paymentDate | date:'dd MMM yyyy, hh:mm a' }}@if (pay.referenceNumber) { · Ref: {{ pay.referenceNumber }} }</span>

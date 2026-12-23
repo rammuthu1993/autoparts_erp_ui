@@ -30,9 +30,10 @@ function resolveApiBaseUrl(): string {
     return 'http://127.0.0.1:8080';
   }
 
-  const loc = globalObj.location as { hostname?: string; port?: string } | undefined;
-  if ((loc?.hostname === '127.0.0.1' || loc?.hostname === 'localhost') && loc?.port === '4200') {
-    return 'http://127.0.0.1:8080';
+  const loc = globalObj.location as { protocol?: string; hostname?: string; port?: string } | undefined;
+  if (loc?.hostname && loc?.port === '4200') {
+    const protocol = loc.protocol === 'https:' ? 'https:' : 'http:';
+    return `${protocol}//${loc.hostname}:8080`;
   }
 
   return environment.apiBaseUrl.replace(/\/+$/, '');

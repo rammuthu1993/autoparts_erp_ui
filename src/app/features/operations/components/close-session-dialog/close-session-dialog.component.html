@@ -19,7 +19,7 @@
         <p class="field-error">Expected balance is negative because outflows exceed opening balance + inflows. Record an IN movement or transfer first, or enter actual balance (≥ ₹0.00) with a difference explanation.</p>
       }
     }
-    <form [formGroup]="vm.closingForm" (ngSubmit)="vm.confirmCloseSession()" class="form-grid" appFormValidation>
+    <form [formGroup]="vm.closingForm" (ngSubmit)="vm.confirmCloseSession()" class="form-grid currency-denom" appFormValidation>
       @if (vm.selectedClosingFund() === 'PETTY_CASH') {
         <label class="wide-field checkbox-inline">
           <input type="checkbox" formControlName="useDenominations">

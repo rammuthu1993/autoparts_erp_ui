@@ -572,11 +572,23 @@ tbody tr:hover {
 .detail-lines > div {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   padding: 10px 12px;
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius-sm);
   color: var(--erp-text-secondary);
-  font-size: 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.detail-lines small {
+  font-size: inherit;
+  color: var(--erp-text-body);
+}
+
+.pur-paytype {
+  margin-top: 8px;
 }
 
 .detail-lines .action-row {
@@ -743,15 +755,40 @@ tbody tr:hover {
   font-size: 13px;
 }
 
+.form-grid label.checkbox-inline,
 .checkbox-inline {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface-subtle);
+  color: var(--erp-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
+.form-grid label.checkbox-inline:hover,
+.checkbox-inline:hover {
+  border-color: var(--erp-border-strong);
+  background: var(--erp-surface-hover);
+}
+
+.form-grid label.checkbox-inline input[type='checkbox'],
 .checkbox-inline input {
-  width: auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.currency-denom {
+  margin-top: 8px;
 }
 
 .warn {

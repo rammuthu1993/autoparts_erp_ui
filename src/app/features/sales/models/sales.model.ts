@@ -52,6 +52,7 @@ export interface SaleProductResponse {
   unit: string;
   unitPrice: number;
   discountAmount: number;
+  salesPercentage?: number;
   taxableAmount: number;
   hsnCode: string;
   gstRate: number;

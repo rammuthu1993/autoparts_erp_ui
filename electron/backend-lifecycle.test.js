@@ -236,4 +236,55 @@ describe('createBackendLifecycle', () => {
 
     expect(execFileAsync).not.toHaveBeenCalled();
   });
+
+  it('fails fast with clear diagnostic when frontend port 4200 is already occupied before service start', async () => {
+    const execFileAsync = vi.fn(async (file, args) => {
+      if (file === 'sc.exe' && args[0] === 'queryex') {
+        const name = args[1];
+        if (name === BACKEND_SERVICE_NAME) {
+          return { code: 0, stdout: 'STATE : 4  RUNNING\nPID : 2222', stderr: '' };
+        }
+        return { code: 0, stdout: 'STATE : 1  STOPPED\nPID : 0', stderr: '' };
+      }
+      return { code: 0, stdout: '', stderr: '' };
+    });
+
+    const lifecycle = createBackendLifecycle({
+      isPackaged: true,
+      platform: 'win32',
+      execFileAsync,
+      isPortListening: vi.fn(async (port) => port === 4200),
+      httpGetStatus: vi.fn(async () => 200)
+    });
+
+    await expect(lifecycle.ensureStarted()).rejects.toThrow(/TCP port 4200.*already in use/i);
+    const startCalls = execFileAsync.mock.calls.filter((c) => c[0] === 'sc.exe' && c[1][0] === 'start');
+    expect(startCalls).toHaveLength(0);
+  });
+
+  it('does not issue duplicate sc.exe start when service is already START_PENDING', async () => {
+    let queries = 0;
+    const execFileAsync = vi.fn(async (file, args) => {
+      if (file === 'sc.exe' && args[0] === 'queryex') {
+        queries++;
+        if (args[1] === FRONTEND_SERVICE_NAME && queries === 2) {
+          return { code: 0, stdout: 'STATE : 2  START_PENDING\nPID : 3333', stderr: '' };
+        }
+        return { code: 0, stdout: 'STATE : 4  RUNNING\nPID : 3333', stderr: '' };
+      }
+      return { code: 0, stdout: '', stderr: '' };
+    });
+
+    const lifecycle = createBackendLifecycle({
+      isPackaged: true,
+      platform: 'win32',
+      execFileAsync,
+      isPortListening: vi.fn(async () => false),
+      httpGetStatus: vi.fn(async () => 200)
+    });
+
+    await lifecycle.ensureStarted();
+    const startCalls = execFileAsync.mock.calls.filter((c) => c[0] === 'sc.exe' && c[1][0] === 'start');
+    expect(startCalls).toHaveLength(0);
+  });
 });

@@ -13,10 +13,10 @@ const FRONTEND_PORT = 4200;
 const BACKEND_HEALTH_URL = `http://${BACKEND_HOST}:${BACKEND_PORT}/api/v1/health`;
 const FRONTEND_HEALTH_URL = `http://${FRONTEND_HOST}:${FRONTEND_PORT}/`;
 
-const SERVICE_START_TIMEOUT_MS = 60000;
-const FRONTEND_START_TIMEOUT_MS = 30000;
-const GRACEFUL_SHUTDOWN_TIMEOUT_MS = 22000;
-const FRONTEND_SHUTDOWN_TIMEOUT_MS = 10000;
+const SERVICE_START_TIMEOUT_MS = Number(process.env.AUTOPARTS_BACKEND_START_TIMEOUT_MS) || 90000;
+const FRONTEND_START_TIMEOUT_MS = Number(process.env.AUTOPARTS_FRONTEND_START_TIMEOUT_MS) || 45000;
+const GRACEFUL_SHUTDOWN_TIMEOUT_MS = Number(process.env.AUTOPARTS_SHUTDOWN_TIMEOUT_MS) || 32000;
+const FRONTEND_SHUTDOWN_TIMEOUT_MS = Number(process.env.AUTOPARTS_FRONTEND_SHUTDOWN_TIMEOUT_MS) || 15000;
 const FORCE_KILL_TIMEOUT_MS = 5000;
 const POLL_INTERVAL_MS = 400;
 
@@ -112,6 +112,8 @@ function createBackendLifecycle(options = {}) {
   const gracefulTimeoutMs = options.gracefulTimeoutMs || GRACEFUL_SHUTDOWN_TIMEOUT_MS;
   const frontendTimeoutMs = options.frontendTimeoutMs || FRONTEND_SHUTDOWN_TIMEOUT_MS;
   const forceKillTimeoutMs = options.forceKillTimeoutMs || FORCE_KILL_TIMEOUT_MS;
+  const backendStartTimeoutMs = options.backendStartTimeoutMs || SERVICE_START_TIMEOUT_MS;
+  const frontendStartTimeoutMs = options.frontendStartTimeoutMs || FRONTEND_START_TIMEOUT_MS;
 
   let backendChild = null;
   let frontendChild = null;
@@ -170,7 +172,7 @@ function createBackendLifecycle(options = {}) {
     return !(await isPortListening(port, host, 400));
   }
 
-  async function ensureServiceRunning(serviceName, healthUrl, timeoutMs) {
+  async function ensureServiceRunning(serviceName, healthUrl, timeoutMs, port = null, host = '127.0.0.1') {
     const info = await queryService(serviceName);
     if (!info.installed) {
       return false;
@@ -178,7 +180,7 @@ function createBackendLifecycle(options = {}) {
 
     if (info.state !== 'RUNNING') {
       if (info.state === 'STOP_PENDING') {
-        const stopDeadline = Date.now() + 15000;
+        const stopDeadline = Date.now() + 20000;
         while (Date.now() < stopDeadline) {
           const current = await queryService(serviceName);
           if (current.state === 'STOPPED') break;
@@ -186,15 +188,26 @@ function createBackendLifecycle(options = {}) {
         }
       }
 
-      log('INFO', 'lifecycle', `Starting Windows service ${serviceName}...`);
-      const startRes = await execFileAsync('sc.exe', ['start', serviceName]);
-      if (startRes.code !== 0) {
-        const latest = await queryService(serviceName);
-        if (latest.state !== 'RUNNING' && latest.state !== 'START_PENDING') {
+      const afterWait = await queryService(serviceName);
+      if (afterWait.state !== 'RUNNING' && afterWait.state !== 'START_PENDING') {
+        if (port && (await isPortListening(port, host, 500))) {
           throw new Error(
-            `Failed to start Windows service ${serviceName}: ${(startRes.stderr || startRes.stdout).trim()}`
+            `Cannot start Windows service ${serviceName}: TCP port ${port} on ${host} is already in use by another process.`
           );
         }
+
+        log('INFO', 'lifecycle', `Starting Windows service ${serviceName}...`);
+        const startRes = await execFileAsync('sc.exe', ['start', serviceName]);
+        if (startRes.code !== 0) {
+          const latest = await queryService(serviceName);
+          if (latest.state !== 'RUNNING' && latest.state !== 'START_PENDING') {
+            throw new Error(
+              `Failed to start Windows service ${serviceName}: ${(startRes.stderr || startRes.stdout).trim()}`
+            );
+          }
+        }
+      } else if (afterWait.state === 'START_PENDING') {
+        log('INFO', 'lifecycle', `Windows service ${serviceName} is already starting (START_PENDING); waiting for readiness.`);
       }
     }
 
@@ -281,7 +294,7 @@ function createBackendLifecycle(options = {}) {
       const backendSvc = await queryService(BACKEND_SERVICE_NAME);
       if (backendSvc.installed) {
         managedBackendService = true;
-        await ensureServiceRunning(BACKEND_SERVICE_NAME, BACKEND_HEALTH_URL, SERVICE_START_TIMEOUT_MS);
+        await ensureServiceRunning(BACKEND_SERVICE_NAME, BACKEND_HEALTH_URL, backendStartTimeoutMs, BACKEND_PORT, BACKEND_HOST);
       } else {
         await spawnFallbackBackendIfAvailable();
       }
@@ -289,7 +302,7 @@ function createBackendLifecycle(options = {}) {
       const frontendSvc = await queryService(FRONTEND_SERVICE_NAME);
       if (frontendSvc.installed) {
         managedFrontendService = true;
-        await ensureServiceRunning(FRONTEND_SERVICE_NAME, FRONTEND_HEALTH_URL, FRONTEND_START_TIMEOUT_MS);
+        await ensureServiceRunning(FRONTEND_SERVICE_NAME, FRONTEND_HEALTH_URL, frontendStartTimeoutMs, FRONTEND_PORT, FRONTEND_HOST);
       }
       return;
     }
@@ -334,7 +347,7 @@ function createBackendLifecycle(options = {}) {
     }
 
     if (!current.installed || current.state === 'STOPPED') {
-      const portReleased = port ? await waitForPortRelease(port, host, 3000) : true;
+      const portReleased = port ? await waitForPortRelease(port, host, 5000) : true;
       log('INFO', 'lifecycle', `Windows service ${serviceName} stopped gracefully (portReleased=${portReleased}).`);
       return { stopped: true, graceful: true, portReleased };
     }

@@ -72,7 +72,7 @@
               <th class="col-qty">Qty *</th>
               <th class="col-price">MRP (₹) *</th>
               <th class="col-discount">Disc (%/₹)</th>
-              <th class="col-discount-amount">Total Disc (₹)</th>
+              <th class="col-rate">Rate (₹)</th>
               <th class="col-gst">GST</th>
               <th class="col-total">Line total (₹)</th>
               <th class="col-action">Action</th>
@@ -147,7 +147,7 @@
                 @if(vm.fieldError(line.get('quantity')); as error) { <small class="field-error">{{ error }}</small> }
               </td>
               <td class="col-price">
-                <input type="number" min="0" step="0.01" formControlName="unitPrice" (input)="vm.validateDiscount(i)">
+                <input type="number" min="0" step="0.01" formControlName="unitPrice" (input)="vm.onUnitPriceChange(i)">
                 @if(vm.fieldError(line.get('unitPrice')); as error) { <small class="field-error">{{ error }}</small> }
               </td>
               <td class="col-discount">
@@ -168,9 +168,9 @@
                   <small class="discount-override-note">Applied: {{ vm.effectiveDiscountPercentage(i) | number:'1.2-2' }}% / ₹{{ vm.lineUnitDiscountAmount(i) | number:'1.2-2' }}</small>
                 }
               </td>
-              <td class="col-discount-amount">
-                <input type="number" min="0" step="0.01" formControlName="discountAmount" (input)="vm.onDiscountAmountChange(i)" (blur)="vm.normalizeDiscountAmount(i)">
-                @if(vm.fieldError(line.get('discountAmount')); as error) { <small class="field-error">{{ error }}</small> }
+              <td class="col-rate">
+                <input type="number" min="0" step="0.01" formControlName="unitRate" (input)="vm.onUnitRateChange(i)" (blur)="vm.normalizeUnitRate(i)">
+                @if(vm.fieldError(line.get('unitRate')); as error) { <small class="field-error">{{ error }}</small> }
               </td>
               <td class="col-gst">
                 @if (selectedProduct) {

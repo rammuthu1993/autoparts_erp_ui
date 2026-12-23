@@ -225,6 +225,7 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
       quantity: [1, [Validators.required, Validators.min(0.001)]],
       unitPrice: [0, [Validators.required, Validators.min(0)]],
       discountPercentage: [0, [Validators.min(0), Validators.max(100)]],
+      unitRate: [0, [Validators.min(0)]],
       discountAmount: [0, [Validators.min(0)]]
     });
   }
@@ -236,7 +237,7 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
 
   removeLine(index: number): void {
     if (this.productLines.length > 1) this.productLines.removeAt(index);
-    else this.productLines.at(index).reset({ productUuid: '', quantity: 1, unitPrice: 0, discountPercentage: 0, discountAmount: 0 });
+    else this.productLines.at(index).reset({ productUuid: '', quantity: 1, unitPrice: 0, discountPercentage: 0, unitRate: 0, discountAmount: 0 });
     this.refreshTaxPreview();
   }
 
@@ -297,6 +298,7 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
         quantity: 1,
         unitPrice: 0,
         discountPercentage: 0,
+        unitRate: 0,
         discountAmount: 0
       });
       this.validateSaleLine(index);
@@ -306,9 +308,11 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     const mrp = Number(product.sellingPrice ?? 0);
     const minimumSalesPct = Math.max(0, Math.min(100, Number(product.salesPercentage ?? 0)));
     const qty = Math.max(0, Number(line.get('quantity')?.value ?? 1));
+    const unitRate = this.roundMoney(mrp * (1 - minimumSalesPct / 100));
     line.patchValue({
       unitPrice: mrp,
       discountPercentage: minimumSalesPct,
+      unitRate: this.formatMoneyInput(unitRate),
       discountAmount: this.formatMoneyInput((qty * mrp) * minimumSalesPct / 100)
     });
     this.validateSaleLine(index);
@@ -439,6 +443,11 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     this.validateDiscount(index);
   }
 
+  onUnitPriceChange(index: number): void {
+    this.validateSaleLine(index);
+    this.validateDiscount(index);
+  }
+
   lineConfiguredUnitDiscountAmount(index: number): number {
     const line = this.productLines.at(index);
     if (!line || !line.get('productUuid')?.value) return 0;
@@ -482,6 +491,27 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
   availableQuantity(productUuid: string | null | undefined): number | null {
     if (!productUuid || !this.stockLoaded()) return null;
     return this.availableStock()[productUuid] ?? 0;
+  }
+
+  availableBatchQuantity(productUuid: string | null | undefined, unitPrice: number): number | null {
+    if (!productUuid || !Number.isFinite(unitPrice) || unitPrice <= 0) return null;
+    const matched = this.recentMrpsForProduct(productUuid).find(
+      item => Math.abs(Number(item.mrp) - Number(unitPrice)) < 0.01
+    );
+    if (!matched || matched.totalPurchasedQty == null) return null;
+    const batchQty = Math.max(0, Number(matched.totalPurchasedQty));
+    const totalAvailable = this.availableQuantity(productUuid);
+    return totalAvailable !== null ? Math.min(batchQty, totalAvailable) : batchQty;
+  }
+
+  private effectiveAvailableForControl(control: any): { qty: number | null; isBatch: boolean; mrp: number } {
+    const productUuid = control?.parent?.get('productUuid')?.value as string | null;
+    const unitPrice = Number(control?.parent?.get('unitPrice')?.value ?? 0);
+    const batchQty = this.availableBatchQuantity(productUuid, unitPrice);
+    if (batchQty !== null) {
+      return { qty: batchQty, isBatch: true, mrp: unitPrice };
+    }
+    return { qty: this.availableQuantity(productUuid), isBatch: false, mrp: unitPrice };
   }
 
   selectedProductForLine(index: number): ProductLookup | undefined {
@@ -591,15 +621,19 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     const productUuid = line.get('productUuid')?.value as string | null;
     const quantityControl = line.get('quantity');
     const qty = Number(quantityControl?.value ?? 0);
-    const available = this.availableQuantity(productUuid);
+    const unitPrice = Number(line.get('unitPrice')?.value ?? 0);
+    const totalAvailable = this.availableQuantity(productUuid);
+    const batchAvailable = this.availableBatchQuantity(productUuid, unitPrice);
     const duplicate = !!productUuid && this.productLines.controls.some((other, i) =>
       i !== index && other.get('productUuid')?.value === productUuid
     );
     const errors: Record<string, boolean> = {};
-    if (available !== null && qty > available) errors['insufficientStock'] = true;
+    if (batchAvailable !== null && qty > batchAvailable) errors['insufficientBatchStock'] = true;
+    else if (totalAvailable !== null && qty > totalAvailable) errors['insufficientStock'] = true;
     if (duplicate) errors['duplicateProduct'] = true;
     const existing = { ...(quantityControl?.errors ?? {}) };
     delete existing['insufficientStock'];
+    delete existing['insufficientBatchStock'];
     delete existing['duplicateProduct'];
     quantityControl?.setErrors({ ...existing, ...errors });
     if (!Object.keys(existing).length && !Object.keys(errors).length) quantityControl?.setErrors(null);
@@ -617,10 +651,60 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     const price = Number(line.get('unitPrice')?.value ?? 0);
     this.validateDiscountBounds(index);
     const discount = Number(line.get('discountPercentage')?.value ?? 0);
+    const clampedPct = Math.max(0, Math.min(100, discount));
     const gross = this.roundMoney(Math.max(0, quantity) * Math.max(0, price));
-    const discountAmount = this.roundMoney(gross * Math.max(0, Math.min(100, discount)) / 100);
+    const discountAmount = this.roundMoney(gross * clampedPct / 100);
+    const unitRate = this.roundMoney(Math.max(0, price) * (1 - clampedPct / 100));
     line.get('discountAmount')?.setValue(this.formatMoneyInput(discountAmount), { emitEvent: false });
+    line.get('unitRate')?.setValue(this.formatMoneyInput(unitRate), { emitEvent: false });
+    this.clearRateExceedsError(line.get('unitRate'));
     this.refreshTaxPreview();
+  }
+
+  onUnitRateChange(index: number): void {
+    const line = this.productLines.at(index);
+    if (!line) return;
+    const quantity = Math.max(0, Number(line.get('quantity')?.value ?? 0));
+    const price = Math.max(0, Number(line.get('unitPrice')?.value ?? 0));
+    const rateControl = line.get('unitRate');
+    const rawRate = Number(rateControl?.value ?? 0);
+    const errors = { ...(rateControl?.errors ?? {}) };
+    delete errors['rateExceedsMrp'];
+    if (rawRate < 0 || (price > 0 && rawRate > price)) {
+      errors['rateExceedsMrp'] = true;
+    }
+    rateControl?.setErrors(Object.keys(errors).length ? errors : null);
+
+    const effectiveRate = Math.max(0, Math.min(price, Number.isFinite(rawRate) ? rawRate : 0));
+    const unitDiscount = Math.max(0, price - effectiveRate);
+    const newDiscPct = price > 0 ? this.roundMoney((unitDiscount / price) * 100) : 0;
+    const newDiscAmount = this.roundMoney(unitDiscount * quantity);
+
+    line.get('discountPercentage')?.setValue(newDiscPct, { emitEvent: false });
+    line.get('discountAmount')?.setValue(this.formatMoneyInput(newDiscAmount), { emitEvent: false });
+    this.validateDiscountBounds(index);
+    this.refreshTaxPreview();
+  }
+
+  normalizeUnitRate(index: number): void {
+    const line = this.productLines.at(index);
+    const control = line?.get('unitRate');
+    if (!control) return;
+    const raw = control.value;
+    const num = Number(raw);
+    const price = Math.max(0, Number(line?.get('unitPrice')?.value ?? 0));
+    const safe = raw === null || raw === undefined || raw === '' || Number.isNaN(num) || num < 0
+      ? price
+      : num;
+    control.setValue(this.formatMoneyInput(safe), { emitEvent: false });
+    this.onUnitRateChange(index);
+  }
+
+  private clearRateExceedsError(rateControl: any): void {
+    if (!rateControl?.errors?.['rateExceedsMrp']) return;
+    const errors = { ...rateControl.errors };
+    delete errors['rateExceedsMrp'];
+    rateControl.setErrors(Object.keys(errors).length ? errors : null);
   }
 
   normalizeDiscountAmount(index: number): void {
@@ -668,12 +752,17 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     // Product-driven line errors (duplicate product / stock) must show immediately on product selection
     // even before the user edits the quantity input.
     if (control.hasError('duplicateProduct')) return 'This product is already added. Update its quantity in the existing row.';
+    if (control.hasError('insufficientBatchStock')) {
+      const info = this.effectiveAvailableForControl(control);
+      return `Only ${info.qty ?? 0} available for ₹${info.mrp.toFixed(2)}. Reduce the quantity or select another MRP.`;
+    }
     if (control.hasError('insufficientStock')) return `Only ${this.availableQuantity(control.parent?.get('productUuid')?.value) ?? 0} available. Reduce the quantity.`;
     // Show other validation as the user types; do not wait for blur/touched.
     if (!control.touched && !control.dirty) return null;
     if (control.hasError('required')) return 'This field is required.';
     if (control.hasError('min')) return 'Enter a value greater than or equal to the minimum.';
     if (control.hasError('exceedsLineValue')) return 'Discount cannot exceed the line amount (quantity × unit price).';
+    if (control.hasError('rateExceedsMrp')) return 'Rate cannot exceed the MRP.';
     if (control.hasError('maxlength')) return 'Maximum allowed length exceeded.';
     return null;
   }
@@ -975,11 +1064,15 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
           const discAmt = Number(line.discountAmount || 0);
           const gross = qty * price;
           const discPct = gross > 0 ? this.roundMoney((discAmt / gross) * 100) : 0;
+          const unitRate = qty > 0
+            ? this.roundMoney(Math.max(0, price - (discAmt / qty)))
+            : this.roundMoney(price * (1 - discPct / 100));
           this.productLines.push(this.fb.group({
             productUuid: [line.productUuid, Validators.required],
             quantity: [qty, [Validators.required, Validators.min(0.001)]],
             unitPrice: [price, [Validators.required, Validators.min(0)]],
             discountPercentage: [discPct, [Validators.min(0), Validators.max(100)]],
+            unitRate: [this.formatMoneyInput(unitRate), [Validators.min(0)]],
             discountAmount: [discAmt, [Validators.min(0)]]
           }));
         }
