@@ -19,7 +19,7 @@
   }
   @if (open) {
     <div class="suggestions" role="listbox" [ngStyle]="dropdownStyle">
-      @if (loading) {
+      @if (isLoading) {
         <div class="suggestion-state">Loading options…</div>
       } @else if (filteredOptions.length) {
         @for (option of filteredOptions; track valueFn(option); let i = $index) {

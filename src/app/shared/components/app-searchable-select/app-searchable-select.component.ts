@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
+  OnDestroy,
   Component,
   ElementRef,
   HostListener,
@@ -14,7 +15,8 @@ import {
   SimpleChanges
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { isObservable, Observable } from 'rxjs';
+import { isObservable, Observable, Subscription, timer } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { AppTooltipDirective } from '../../directives/app-tooltip.directive';
 
 export interface SearchableSubOption {
@@ -37,11 +39,14 @@ export interface SearchableSubOption {
     multi: true
   }]
 })
-export class AppSearchableSelectComponent implements ControlValueAccessor, OnChanges {
+export class AppSearchableSelectComponent implements ControlValueAccessor, OnChanges, OnDestroy {
   @Input() options: any[] = [];
   @Input() placeholder = 'Search and select';
   @Input() disabled = false;
   @Input() loading = false;
+  /** Optional server-side search. When supplied, no options are loaded until the user types. */
+  @Input() remoteSearchFn?: (query: string) => Observable<any[]>;
+  @Input() minimumSearchLength = 1;
   @Input() emptyText = 'No matching records';
   @Input() valueFn: (option: any) => any = option => option?.uuid ?? option?.id ?? null;
   @Input() displayFn: (option: any) => string = option => String(option?.name ?? option?.displayName ?? '');
@@ -76,8 +81,15 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
   subOptionsByKey: Record<string, SearchableSubOption[]> = {};
   private value: any = null;
   private focused = false;
+  private remoteSearchSubscription?: Subscription;
+  private remoteOptions: any[] = [];
+  private remoteLoading = false;
   private onChange: (value: any) => void = () => {};
   private onTouched: () => void = () => {};
+
+  ngOnDestroy(): void {
+    this.remoteSearchSubscription?.unsubscribe();
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['options'] && !changes['options'].firstChange && !this.open && !this.focused) {
@@ -86,11 +98,12 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
   }
 
   get filteredOptions(): any[] {
+    if (this.remoteSearchFn) return this.remoteOptions;
     const query = this.searchText.trim();
     if (!query || (this.selectedOption && query === this.displayFn(this.selectedOption).trim())) {
-      return this.options.slice(0, 100);
+      return this.options;
     }
-    return this.options.filter(option => this.searchFn(option, query)).slice(0, 100);
+    return this.options.filter(option => this.searchFn(option, query));
   }
 
   writeValue(value: any): void {
@@ -118,6 +131,20 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
 
   onInput(value: string): void {
     this.searchText = value;
+    if (this.remoteSearchFn) {
+      this.remoteSearchSubscription?.unsubscribe();
+      this.remoteOptions = [];
+      const query = value.trim();
+      this.remoteLoading = query.length >= this.minimumSearchLength;
+      if (query.length >= this.minimumSearchLength) {
+        this.remoteSearchSubscription = timer(250).pipe(
+          switchMap(() => this.remoteSearchFn!(query))
+        ).subscribe({
+          next: options => { this.remoteOptions = options ?? []; this.remoteLoading = false; this.cdr.markForCheck(); },
+          error: () => { this.remoteOptions = []; this.remoteLoading = false; this.cdr.markForCheck(); }
+        });
+      } else { this.remoteLoading = false; }
+    }
     this.open = true;
     this.activeIndex = -1;
     this.selectedOption = null;
@@ -128,6 +155,8 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
 
   selectOption(option: any): void {
     if (this.disabled) return;
+    this.remoteSearchSubscription?.unsubscribe();
+    this.remoteLoading = false;
     this.selectedOption = option;
     this.searchText = this.displayFn(option);
     this.value = this.valueFn(option);
@@ -200,6 +229,9 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
 
   clear(event?: Event): void {
     event?.stopPropagation();
+    this.remoteSearchSubscription?.unsubscribe();
+    this.remoteOptions = [];
+    this.remoteLoading = false;
     this.selectedOption = null;
     this.searchText = '';
     this.value = null;
@@ -209,6 +241,8 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     this.scheduleDropdownPositionSync();
     queueMicrotask(() => this.searchInput?.nativeElement.focus());
   }
+
+  get isLoading(): boolean { return this.loading || this.remoteLoading; }
 
   onTouchedInput(): void {
     this.focused = false;

@@ -875,19 +875,23 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     });
   }
 
+  readonly searchBillingProducts = (query: string): Observable<ProductLookup[]> => {
+    return this.service.searchProducts(query).pipe(
+      map(matches => {
+        const active = matches.filter(product => product.active);
+        const byUuid = new Map(this.products().map(product => [product.uuid, product]));
+        active.forEach(product => byUuid.set(product.uuid, product));
+        this.products.set([...byUuid.values()]);
+        return active;
+      })
+    );
+  };
+
   retryStockLoad(): void { this.loadStock(); }
 
   private loadLookups(): void {
     this.service.statusOptions().subscribe({ next: options => this.statusOptions.set(options ?? []) });
     this.service.paymentStatusOptions().subscribe({ next: options => this.paymentStatusOptions.set(options ?? []) });
-    this.service.products().subscribe({
-      next: response => {
-        const active = (response.content ?? []).filter(product => product.active);
-        const activeUuids = new Set(active.map(product => product.uuid));
-        const retained = this.products().filter(product => !activeUuids.has(product.uuid));
-        this.products.set([...active, ...retained]);
-      }
-    });
     this.service.customers().subscribe({
       next: response => this.customers.set((response.content ?? []).filter(customer => customer.active))
     });

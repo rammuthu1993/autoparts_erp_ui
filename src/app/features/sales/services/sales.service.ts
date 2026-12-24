@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api/api-config';
 import {
   CustomerLookup, PageResponse, ProductLookup, ProductRecentMrp, SaleCreateRequest, SalePaymentRequest, SaleResponse,
@@ -123,6 +123,29 @@ export class SalesService {
 
   recentMrps(productUuid: string): Observable<ProductRecentMrp[]> {
     return this.http.get<ProductRecentMrp[]>(`${this.base}/products/${productUuid}/recent-mrps`);
+  }
+
+
+  /** Server-side product autocomplete. Fetches every matching page, not an initial fixed sample. */
+  searchProducts(query: string): Observable<ProductLookup[]> {
+    const normalized = query.trim();
+    if (!normalized) return of([]);
+    const loadPage = (page: number) => this.http.get<PageResponse<ProductLookup>>(
+      `${this.base}/products/search`,
+      { params: new HttpParams().set('q', normalized).set('page', String(page)).set('size', '100') }
+    );
+    return loadPage(0).pipe(
+      // Fetch every additional page reported by the filtered server-side search.
+      map(first => ({ first, pages: Math.max(1, Number(first.totalPages ?? 1)) })),
+      // This observable is flattened so stale requests are cancelled by the select component.
+      // eslint-disable-next-line rxjs/no-ignored-observable
+      switchMap(({ first, pages }) => {
+        const remaining = Array.from({ length: pages - 1 }, (_, index) => loadPage(index + 1));
+        return remaining.length
+          ? forkJoin(remaining).pipe(map(rest => [...(first.content ?? []), ...rest.flatMap(page => page.content ?? [])]))
+          : of(first.content ?? []);
+      })
+    );
   }
 
   products(search = ''): Observable<PageResponse<ProductLookup>> {

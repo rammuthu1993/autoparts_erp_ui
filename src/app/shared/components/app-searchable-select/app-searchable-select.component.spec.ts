@@ -28,6 +28,16 @@ describe('AppSearchableSelectComponent', () => {
     expect(component.searchText).toBe('Brake Pad');
   });
 
+
+  it('does not truncate locally filtered options to an arbitrary 100 records', () => {
+    TestBed.configureTestingModule({ imports: [AppSearchableSelectComponent] });
+    const fixture = TestBed.createComponent(AppSearchableSelectComponent);
+    const component = fixture.componentInstance;
+    component.options = Array.from({ length: 125 }, (_, index) => ({ id: index, name: `Bearing ${index}` }));
+    component.onInput('bearing');
+    expect(component.filteredOptions).toHaveLength(125);
+  });
+
   it('supports keyboard selection and Escape closing', () => {
     TestBed.configureTestingModule({ imports: [AppSearchableSelectComponent] });
     const fixture = TestBed.createComponent(AppSearchableSelectComponent);
