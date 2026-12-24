@@ -19,6 +19,7 @@ export interface MrpBatchRow {
   brandName: string | null;
   unit: string | null;
   mrp: number;
+  purchaseRate: number;
   salesPercentage: number | null;
   lastSupplierName: string | null;
   lastPurchaseDate: string | null;
@@ -56,6 +57,11 @@ export class MrpBatchesTabComponent implements OnInit {
   readonly loading = signal(false);
   readonly hasLoadedOnce = signal(false);
   readonly updatingUuid = signal<string | null>(null);
+  readonly editingBatch = signal<MrpBatchRow | null>(null);
+  readonly editPurchaseRate = signal<number | null>(null);
+  readonly editMrp = signal<number | null>(null);
+  readonly editReceivedQty = signal<number | null>(null);
+  readonly savingEdit = signal(false);
 
   readonly search = signal('');
   readonly statusFilter = signal<'ALL' | 'ACTIVE' | 'EXHAUSTED' | 'INACTIVE'>('ACTIVE');
@@ -141,6 +147,60 @@ export class MrpBatchesTabComponent implements OnInit {
 
   loadBatches(): void {
     this.loadTrigger$.next();
+  }
+
+
+  openEdit(row: MrpBatchRow): void {
+    if (!this.canAdjustStock()) return;
+    this.editingBatch.set(row);
+    this.editPurchaseRate.set(Number(row.purchaseRate ?? 0));
+    this.editMrp.set(Number(row.mrp ?? 0));
+    this.editReceivedQty.set(Number(row.qtyReceived ?? 0));
+  }
+
+  closeEdit(): void {
+    if (this.savingEdit()) return;
+    this.editingBatch.set(null);
+  }
+
+  saveEdit(): void {
+    const row = this.editingBatch();
+    const purchaseRate = Number(this.editPurchaseRate());
+    const mrp = Number(this.editMrp());
+    const receivedQty = Number(this.editReceivedQty());
+
+    if (!row || this.savingEdit()) return;
+    if (!Number.isFinite(purchaseRate) || purchaseRate < 0 ||
+        !Number.isFinite(mrp) || mrp <= 0 ||
+        !Number.isFinite(receivedQty) || receivedQty < 0) {
+      this.toast.error('Enter valid purchase rate, MRP and received quantity.');
+      return;
+    }
+
+    // Prevent reducing received quantity below the quantity already consumed/issued.
+    const consumedQty = Math.max(0, Number(row.qtyReceived ?? 0) - Number(row.qtyRemaining ?? 0));
+    if (receivedQty < consumedQty) {
+      this.toast.error(`Received quantity cannot be less than ${consumedQty} because that quantity has already been consumed.`);
+      return;
+    }
+
+    this.savingEdit.set(true);
+    this.http.patch<MrpBatchRow>(`${this.base}/${row.uuid}`, {
+      purchaseRate,
+      mrp,
+      qtyReceived: receivedQty,
+    }).subscribe({
+      next: () => {
+        this.savingEdit.set(false);
+        this.editingBatch.set(null);
+        this.toast.success('MRP batch details updated successfully.');
+        this.refreshAll();
+      },
+      error: err => {
+        this.savingEdit.set(false);
+        this.toast.error(err?.error?.message || 'Could not update MRP batch details.');
+      },
+    });
   }
 
   toggleStatus(row: MrpBatchRow): void {

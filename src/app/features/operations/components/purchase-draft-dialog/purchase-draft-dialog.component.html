@@ -85,6 +85,8 @@
                   placeholder="Search name, code or part no."
                   emptyText="No matching products"
                   [options]="vm.products()"
+                  [remoteSearchFn]="vm.remotePurchaseProductSearch"
+                  [minimumSearchLength]="1"
                   [valueFn]="purchaseProductValue"
                   [displayFn]="purchaseProductDisplay"
                   [detailFn]="purchaseProductDetail"

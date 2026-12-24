@@ -217,3 +217,118 @@ tbody tr:hover {
   align-items: center;
   gap: 8px;
 }
+
+
+.edit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(15 23 42 / 48%);
+}
+.edit-modal {
+  width: min(520px, 100%);
+  max-height: min(90vh, 680px);
+  overflow-y: auto;
+  padding: 20px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-lg, 12px);
+  background: var(--erp-surface);
+  box-shadow: var(--erp-shadow-lg, 0 20px 50px rgb(0 0 0 / 20%));
+}
+.edit-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.edit-modal-header h2 {
+  margin: 0 0 5px;
+  color: var(--erp-text-primary);
+  font-size: 18px;
+}
+.edit-modal-header p {
+  margin: 0;
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+}
+.close-edit {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  color: var(--erp-text-secondary);
+  background: var(--erp-surface);
+  font-size: 22px;
+  cursor: pointer;
+}
+.edit-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.edit-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.edit-fields label:last-child { grid-column: 1 / -1; }
+.edit-fields input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--erp-border-strong);
+  border-radius: var(--erp-radius-sm);
+  color: var(--erp-text-primary);
+  background: var(--erp-surface);
+  font: inherit;
+  font-size: 14px;
+}
+.edit-fields small {
+  color: var(--erp-text-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+.edit-note {
+  margin: 16px 0;
+  padding: 10px 12px;
+  border-radius: var(--erp-radius-sm);
+  color: var(--erp-text-secondary);
+  background: var(--erp-surface-subtle);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--erp-border);
+}
+.edit-actions .primary {
+  min-height: var(--erp-btn-height);
+  border: 1px solid var(--erp-primary, #2563eb);
+  border-radius: var(--erp-radius-sm);
+  padding: 0 16px;
+  color: white;
+  background: var(--erp-primary, #2563eb);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.edit-actions button:disabled, .close-edit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (max-width: 520px) {
+  .edit-backdrop { padding: 10px; }
+  .edit-modal { padding: 16px; }
+  .edit-fields { grid-template-columns: 1fr; }
+  .edit-fields label:last-child { grid-column: auto; }
+}

@@ -303,7 +303,7 @@ export class MasterPageComponent implements OnInit {
           { ...commonText('partNo', 'Part number', true), maxLength: 100 },
           {
             ...commonText('name', 'Product name', true), maxLength: 200,
-            pattern: '^[a-zA-Z0-9 .,\\*#@&()/\\-]+$'
+            pattern: '^[a-zA-Z0-9 .,_\\*#@&()/\\-]+$'
           },
           { key: 'description', label: 'Description', type: 'textarea', maxLength: 1000 },
           { key: 'categoryId', label: 'Category', type: 'select', required: true, options: [] },

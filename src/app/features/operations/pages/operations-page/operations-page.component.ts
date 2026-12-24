@@ -15,7 +15,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, fromEvent, of, Subject, Subscription, filter } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, fromEvent, of, Subject, Subscription, filter, map, switchMap, tap } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
@@ -438,6 +438,29 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
     });
   }
 
+  /** Server-side product autocomplete for Purchase Entry. Searches every page
+   * returned for the typed query; it never loads the product catalogue upfront. */
+  readonly remotePurchaseProductSearch = (query: string) => this.searchPurchaseProducts(query);
+
+  private searchPurchaseProducts(query: string) {
+    const normalized = query.trim();
+    if (!normalized) return of([] as Product[]);
+    const loadPage = (page: number) => this.http.get<Page<Product>>(`${this.base}/products/search`, {
+      params: new HttpParams().set('q', normalized).set('page', String(page)).set('size', '100')
+    });
+    return loadPage(0).pipe(
+      map(first => ({ first, pages: Math.max(1, Number(first.totalPages ?? 1)) })),
+      switchMap(({ first, pages }) => {
+        const remaining = Array.from({ length: pages - 1 }, (_, index) => loadPage(index + 1));
+        return remaining.length
+          ? forkJoin(remaining).pipe(map(rest => [...(first.content ?? []), ...rest.flatMap(page => page.content ?? [])]))
+          : of(first.content ?? []);
+      }),
+      map(products => products.filter(product => product.active)),
+      tap(products => this.products.set(products))
+    );
+  }
+
   onPurchaseProductSelected(i: number): void {
     const line = this.purchaseLines.at(i);
     const productId = line.get('productId')?.value;
@@ -698,28 +721,29 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
         },
         error: () => this.toast.error('Supplier list could not be loaded.')
       });
-    this.http.get<Page<Product>>(`${this.base}/products/paged`, { params: new HttpParams().set('page', '0').set('size', '500').set('sortBy', 'name').set('sortDir', 'asc') })
-      .subscribe({
-        next: r => {
-          const active = (r.content ?? []).filter(x => x.active);
-          this.products.set(active);
-          if (this.purchaseEntryPage() && prefillProductUuid && this.purchaseLines.length > 0 && !this.purchaseLines.at(0).get('productId')?.value) {
-            const prod = active.find(p => p.uuid === prefillProductUuid);
-            if (prod) {
-              this.purchaseLines.at(0).patchValue({
-                productId: prod.id,
-                quantity: prefillQty > 0 ? prefillQty : 1,
-                purchasePrice: prod.purchasePrice,
-                taxPercent: prod.gstRate ?? 0,
-                discountAmount: 0
-              });
-              this.addPurchaseLine(1);
-              this.fetchSupplierRateForLine(0, prod);
-            }
-          }
-        },
-        error: () => this.toast.error('Product list could not be loaded.')
+    // Purchase Entry uses remote, query-driven product lookup. Do not preload a
+    // fixed sample of products when the page opens.
+    if (!this.purchaseEntryPage()) {
+      this.http.get<Page<Product>>(`${this.base}/products/paged`, { params: new HttpParams().set('page', '0').set('size', '500').set('sortBy', 'name').set('sortDir', 'asc') })
+        .subscribe({
+          next: r => this.products.set((r.content ?? []).filter(x => x.active)),
+          error: () => this.toast.error('Product list could not be loaded.')
+        });
+    } else if (prefillProductUuid) {
+      this.searchPurchaseProducts(prefillProductUuid).subscribe(products => {
+        const prod = products.find(p => p.uuid === prefillProductUuid);
+        if (!prod || this.purchaseLines.length === 0 || this.purchaseLines.at(0).get('productId')?.value) return;
+        this.purchaseLines.at(0).patchValue({
+          productId: prod.id,
+          quantity: prefillQty > 0 ? prefillQty : 1,
+          purchasePrice: prod.purchasePrice,
+          taxPercent: prod.gstRate ?? 0,
+          discountAmount: 0
+        });
+        this.addPurchaseLine(1);
+        this.fetchSupplierRateForLine(0, prod);
       });
+    }
   }
 
   loadPurchases(): void {

@@ -38,6 +38,7 @@
             <tr>
               <th>Product</th>
               <th>Part No.</th>
+              <th class="right">Purchase Rate (₹)</th>
               <th class="right">MRP (₹)</th>
               <th class="right">Sales Disc</th>
               <th class="right">Received Qty</th>
@@ -60,6 +61,7 @@
                   </div>
                 </td>
                 <td>{{ row.partNo || '—' }}</td>
+                <td class="right">{{ money(row.purchaseRate) }}</td>
                 <td class="right strong">{{ money(row.mrp) }}</td>
                 <td class="right">{{ row.salesPercentage != null ? (row.salesPercentage | number:'1.2-2') + '%' : '—' }}</td>
                 <td class="right">{{ row.qtyReceived | number:'1.0-3' }} {{ row.unit || 'PCS' }}</td>
@@ -79,6 +81,15 @@
                 </td>
                 @if (canAdjustStock()) {
                   <td class="actions">
+                    <button
+                      type="button"
+                      class="erp-icon-btn"
+                      [disabled]="savingEdit() || updatingUuid() === row.uuid"
+                      [appTooltip]="'Edit purchase rate, MRP and received quantity'" 
+                      aria-label="Edit MRP batch details"
+                      (click)="openEdit(row)">
+                      <app-icon name="edit" [size]="15" />
+                    </button>
                     @if (row.qtyRemaining > 0) {
                       <button
                         type="button"
@@ -99,7 +110,7 @@
               </tr>
             } @empty {
               <tr>
-                <td [attr.colspan]="canAdjustStock() ? 10 : 9" class="empty">
+                <td [attr.colspan]="canAdjustStock() ? 11 : 10" class="empty">
                   No MRP batches found for this filter.
                 </td>
               </tr>
@@ -114,6 +125,45 @@
           <button type="button" class="secondary" [disabled]="page() + 1 >= totalPages()" (click)="changePage(1)">Next</button>
         </div>
       </footer>
+    </div>
+  }
+
+  @if (editingBatch(); as batch) {
+    <div class="edit-backdrop" (click)="$event.target === $event.currentTarget && closeEdit()">
+      <section class="edit-modal" role="dialog" aria-modal="true" aria-labelledby="mrp-edit-title" (click)="$event.stopPropagation()">
+        <header class="edit-modal-header">
+          <div>
+            <h2 id="mrp-edit-title">Edit MRP Batch</h2>
+            <p>{{ batch.productName }} · {{ batch.productCode }}</p>
+          </div>
+          <button type="button" class="close-edit" aria-label="Close" [disabled]="savingEdit()" (click)="closeEdit()">×</button>
+        </header>
+
+        <div class="edit-fields">
+          <label>
+            Purchase Rate (₹)
+            <input type="number" min="0" step="0.01" [ngModel]="editPurchaseRate()" (ngModelChange)="editPurchaseRate.set($event)">
+          </label>
+          <label>
+            MRP (₹)
+            <input type="number" min="0.01" step="0.01" [ngModel]="editMrp()" (ngModelChange)="editMrp.set($event)">
+          </label>
+          <label>
+            Received Quantity ({{ batch.unit || 'PCS' }})
+            <input type="number" min="0" step="0.001" [ngModel]="editReceivedQty()" (ngModelChange)="editReceivedQty.set($event)">
+            <small>Already consumed: {{ (batch.qtyReceived - batch.qtyRemaining) | number:'1.0-3' }} {{ batch.unit || 'PCS' }}</small>
+          </label>
+        </div>
+
+        <p class="edit-note">Changing received quantity must preserve the quantity already consumed. The backend should recalculate remaining stock and record an audit trail.</p>
+        <footer class="edit-actions">
+          <button type="button" class="secondary" [disabled]="savingEdit()" (click)="closeEdit()">Cancel</button>
+          <button type="button" class="primary" [disabled]="savingEdit()" (click)="saveEdit()">
+            @if (savingEdit()) { <span class="btn-spinner" aria-hidden="true"></span> }
+            {{ savingEdit() ? 'Saving…' : 'Save Changes' }}
+          </button>
+        </footer>
+      </section>
     </div>
   }
 </div>
