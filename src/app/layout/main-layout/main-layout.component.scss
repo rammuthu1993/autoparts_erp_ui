@@ -499,7 +499,8 @@
   min-width: 0;
 }
 
-.sidebar-toggle-btn {
+.sidebar-toggle-btn,
+.topbar-back-btn {
   display: grid;
   flex-shrink: 0;
   place-items: center;
@@ -513,9 +514,15 @@
   cursor: pointer;
 }
 
-.sidebar-toggle-btn:hover {
+.sidebar-toggle-btn:hover,
+.topbar-back-btn:hover:not(:disabled) {
   color: var(--erp-text-primary);
   background: var(--erp-surface-hover);
+}
+
+.topbar-back-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .breadcrumb {

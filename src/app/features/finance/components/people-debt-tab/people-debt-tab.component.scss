@@ -314,6 +314,54 @@
   box-shadow: var(--erp-shadow-modal);
 }
 
+.edit-modal-card {
+  width: min(580px, 94vw);
+  gap: 16px;
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.close-btn {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface-subtle);
+  color: var(--erp-text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close-btn:hover {
+  color: var(--erp-text-primary);
+  border-color: var(--erp-border-strong);
+}
+
+.edit-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.edit-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--erp-text-secondary);
+}
+
+.edit-notes-field {
+  grid-column: 1 / -1;
+}
+
 .modal-card h3 {
   margin: 0;
   font-size: 17px;

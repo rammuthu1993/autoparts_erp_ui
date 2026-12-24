@@ -14,7 +14,7 @@
       <div>
         <span>Total Given</span>
         <strong>{{ sum.totalGivenAmount | currency:'INR' }}</strong>
-        <small>Cash Register, Account &amp; Other</small>
+        <small>Petty Cash, Account &amp; Other</small>
       </div>
     </div>
   }
@@ -24,7 +24,7 @@
       <div class="panel-head">
         <div>
           <h2>Give Debt / Hand Loan</h2>
-          <p class="muted">Track personal amounts given to people. Choose Cash Register or Account to update the active cash session, or Other to keep it separate.</p>
+          <p class="muted">Track personal amounts given to people. Choose Petty Cash or Account to update the active cash session, or Other to keep it separate.</p>
         </div>
         <div class="quick-amounts" role="group" aria-label="Quick amount presets">
           <button type="button" class="chip-btn" (click)="setQuickAmount(50)">₹50</button>
@@ -71,7 +71,7 @@
             aria-label="Cash flow option"
             [ngModel]="fundType()"
             (ngModelChange)="fundType.set($event)">
-            <option value="PETTY_CASH">Cash Register</option>
+            <option value="PETTY_CASH">Petty Cash</option>
             <option value="ACCOUNT">Account</option>
             <option value="NONE">Other (No Cash Flow)</option>
           </select>
@@ -166,6 +166,15 @@
                       <button
                         type="button"
                         class="erp-icon-btn"
+                        [disabled]="updatingUuid() === row.uuid"
+                        appTooltip="Edit record"
+                        aria-label="Edit record"
+                        (click)="openEdit(row)">
+                        <app-icon name="edit" [size]="15" />
+                      </button>
+                      <button
+                        type="button"
+                        class="erp-icon-btn"
                         [class.success]="row.status === 'NOT_RECEIVED'"
                         [class.warning]="row.status === 'RECEIVED'"
                         [disabled]="updatingUuid() === row.uuid"
@@ -203,6 +212,78 @@
     }
   </article>
 </div>
+
+@if (editTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeEdit()">
+    <section class="modal-card edit-modal-card" role="dialog" aria-modal="true" aria-label="Edit debt record" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3>Edit Debt Record</h3>
+          <p class="muted">{{ target.referenceNumber }} · {{ target.status === 'RECEIVED' ? 'Received' : 'Not Received' }}</p>
+        </div>
+        <button type="button" class="close-btn" (click)="closeEdit()" aria-label="Close">×</button>
+      </div>
+
+      <div class="edit-form-grid">
+        <label>Person Name *
+          <input
+            type="text"
+            maxlength="150"
+            placeholder="e.g. Ravi / Delivery Boy"
+            [ngModel]="editPersonName()"
+            (ngModelChange)="editPersonName.set($event)" />
+        </label>
+        <label>Phone (Optional)
+          <input
+            type="text"
+            maxlength="30"
+            placeholder="Mobile number"
+            [ngModel]="editPhone()"
+            (ngModelChange)="editPhone.set($event)" />
+        </label>
+        <label>Amount (₹) *
+          <input
+            type="number"
+            min="1"
+            step="0.01"
+            [ngModel]="editAmount()"
+            (ngModelChange)="editAmount.set($event)" />
+        </label>
+        <label>Given Date &amp; Time *
+          <input
+            type="datetime-local"
+            [ngModel]="editGivenAtLocal()"
+            (ngModelChange)="editGivenAtLocal.set($event)" />
+        </label>
+        <label>Cash Flow *
+          <select
+            aria-label="Edit cash flow option"
+            [ngModel]="editFundType()"
+            (ngModelChange)="editFundType.set($event)">
+            <option value="PETTY_CASH">Petty Cash</option>
+            <option value="ACCOUNT">Account</option>
+            <option value="NONE">Other (No Cash Flow)</option>
+          </select>
+        </label>
+        <label class="edit-notes-field">Notes (Optional)
+          <input
+            type="text"
+            maxlength="500"
+            placeholder="Reason or remarks"
+            [ngModel]="editNotes()"
+            (ngModelChange)="editNotes.set($event)" />
+        </label>
+      </div>
+
+      <footer class="modal-actions">
+        <button type="button" class="secondary" [disabled]="editSaving()" (click)="closeEdit()">Cancel</button>
+        <button type="button" class="primary" [disabled]="editSaving()" (click)="saveEdit()">
+          {{ editSaving() ? 'Saving…' : 'Save Changes' }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}
 
 @if (deleteConfirm(); as target) {
   <div class="modal-backdrop" (click)="deleteConfirm.set(null)">

@@ -123,6 +123,16 @@
           >
             <app-icon name="menu" [size]="19" />
           </button>
+          <button
+            class="topbar-back-btn"
+            type="button"
+            (click)="goBack()"
+            [disabled]="!canGoBack()"
+            appTooltip="Go back"
+            aria-label="Go back"
+          >
+            <app-icon name="arrow-left" [size]="18" />
+          </button>
         }
 
         <nav class="breadcrumb" aria-label="Breadcrumb">

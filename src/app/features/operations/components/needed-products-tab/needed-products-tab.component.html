@@ -36,8 +36,8 @@
       <table>
         <thead>
           <tr>
-            <th>Product Name *</th>
             <th>Part Number</th>
+            <th>Product Name *</th>
             <th class="right">Required Qty *</th>
             <th>Remarks</th>
             <th style="width:56px;">Action</th>
@@ -46,6 +46,9 @@
         <tbody>
           @for (item of draftItems(); track trackDraftItem($index, item); let idx = $index) {
             <tr>
+              <td>
+                <input [(ngModel)]="item.partNo" placeholder="Part number">
+              </td>
               <td style="position:relative;">
                 <input
                   #productInput
@@ -73,9 +76,6 @@
                     }
                   </div>
                 }
-              </td>
-              <td>
-                <input [(ngModel)]="item.partNo" placeholder="Part number">
               </td>
               <td class="right"><input type="number" min="1" [(ngModel)]="item.requiredQty" class="qty-input"></td>
               <td><input [(ngModel)]="item.remarks" placeholder="Remarks"></td>

@@ -58,6 +58,8 @@ export class PeopleDebtTabComponent implements OnInit {
   readonly saving = signal(false);
   readonly updatingUuid = signal<string | null>(null);
   readonly deleteConfirm = signal<PersonalDebtRow | null>(null);
+  readonly editTarget = signal<PersonalDebtRow | null>(null);
+  readonly editSaving = signal(false);
 
   // Entry form
   readonly personName = signal('');
@@ -66,6 +68,14 @@ export class PeopleDebtTabComponent implements OnInit {
   readonly givenAtLocal = signal(this.currentLocalDateTime());
   readonly notes = signal('');
   readonly fundType = signal<DebtCashFlowOption>('NONE');
+
+  // Edit modal form
+  readonly editPersonName = signal('');
+  readonly editPhone = signal('');
+  readonly editAmount = signal<number | null>(null);
+  readonly editGivenAtLocal = signal('');
+  readonly editNotes = signal('');
+  readonly editFundType = signal<DebtCashFlowOption>('NONE');
 
   // Register filters
   readonly search = signal('');
@@ -249,14 +259,82 @@ export class PeopleDebtTabComponent implements OnInit {
     });
   }
 
+  openEdit(row: PersonalDebtRow): void {
+    if (!this.canManage()) return;
+    this.editTarget.set(row);
+    this.editPersonName.set(row.personName ?? '');
+    this.editPhone.set(row.phone ?? '');
+    this.editAmount.set(row.amount);
+    this.editGivenAtLocal.set(this.toLocalDateTimeInput(row.givenAt));
+    this.editFundType.set(row.fundType ?? 'NONE');
+    this.editNotes.set(row.notes ?? '');
+  }
+
+  closeEdit(): void {
+    if (this.editSaving()) return;
+    this.editTarget.set(null);
+  }
+
+  saveEdit(): void {
+    const target = this.editTarget();
+    if (!target || !this.canManage()) return;
+    const name = this.editPersonName().trim();
+    const amt = Number(this.editAmount() ?? 0);
+    if (!name) {
+      this.toast.error('Please enter the person name.');
+      return;
+    }
+    if (!Number.isFinite(amt) || amt <= 0) {
+      this.toast.error('Amount must be greater than 0.');
+      return;
+    }
+
+    const givenIso = this.editGivenAtLocal()
+      ? new Date(this.editGivenAtLocal()).toISOString()
+      : target.givenAt;
+
+    this.editSaving.set(true);
+    this.http
+      .put<PersonalDebtRow>(`${this.base}/${target.uuid}`, {
+        personName: name,
+        phone: this.editPhone().trim() || undefined,
+        amount: amt,
+        givenAt: givenIso,
+        notes: this.editNotes().trim() || undefined,
+        fundType: this.editFundType(),
+      })
+      .subscribe({
+        next: updated => {
+          this.editSaving.set(false);
+          this.editTarget.set(null);
+          this.toast.success(`Updated ${updated.referenceNumber} (${updated.personName}).`);
+          this.refreshAll();
+        },
+        error: err => {
+          this.editSaving.set(false);
+          this.toast.error(err?.error?.message || 'Could not update debt record.');
+        },
+      });
+  }
+
   fundLabel(fundType?: string | null): string {
-    if (fundType === 'PETTY_CASH') return 'Cash Register';
+    if (fundType === 'PETTY_CASH') return 'Petty Cash';
     if (fundType === 'ACCOUNT') return 'Account';
     return 'Other (No Cash Flow)';
   }
 
   private currentLocalDateTime(): string {
-    const d = new Date();
+    return this.formatLocalDateTime(new Date());
+  }
+
+  private toLocalDateTimeInput(iso?: string | null): string {
+    if (!iso) return this.currentLocalDateTime();
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return this.currentLocalDateTime();
+    return this.formatLocalDateTime(d);
+  }
+
+  private formatLocalDateTime(d: Date): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }

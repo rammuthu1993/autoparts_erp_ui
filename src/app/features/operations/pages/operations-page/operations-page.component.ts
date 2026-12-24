@@ -1333,10 +1333,12 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   createManualMovement(): void {
     const v = this.manualMovementForm.getRawValue();
     const fundType = v.fundType as FundType;
-    const sessionUuid = this.activeFundSessions()[fundType]?.uuid || this.activeMovementSessionUuid();
+    const sessionUuid = this.activeFundSessions()[fundType]?.uuid;
     if (!sessionUuid || this.manualMovementForm.invalid || this.saving()) {
       this.manualMovementForm.markAllAsTouched();
-      if (!sessionUuid) this.toast.error('Open a cash session before recording an external movement.');
+      if (!sessionUuid) {
+        this.toast.error(`Open ${fundType === 'ACCOUNT' ? 'an Account' : 'a Petty Cash'} session before recording an external movement.`);
+      }
       return;
     }
     this.saving.set(true);

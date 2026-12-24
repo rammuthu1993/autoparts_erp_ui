@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/services/auth.service';
@@ -41,6 +42,7 @@ export class MainLayoutComponent {
   private readonly authState = inject(AuthStateService);
   private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly billingFocus = inject(BillingFocusService);
   private readonly themeService = inject(ThemeService);
@@ -63,6 +65,7 @@ export class MainLayoutComponent {
   readonly permissionError = this.authState.permissionError;
   readonly permissionsLoaded = this.authState.permissionsLoaded;
   readonly currentUrl = signal(this.router.url);
+  readonly navigationCount = signal(0);
   readonly collapsedGroups = signal<Record<string, boolean>>({});
 
   readonly navigation: NavigationGroup[] = [
@@ -145,6 +148,12 @@ export class MainLayoutComponent {
   readonly canAccessSettings = computed(() => this.authState.hasPermission('USERS.VIEW'));
   readonly canAccessDashboard = computed(() => this.authState.hasPermission('DASHBOARD.VIEW'));
   readonly canAccessAi = computed(() => this.authState.hasPermission('AI_ASSISTANT.USE'));
+  readonly canGoBack = computed(() => {
+    if (this.navigationCount() > 0) return true;
+    if (typeof window !== 'undefined' && window.history.length > 1) return true;
+    const url = this.currentUrl().split('?')[0];
+    return this.canAccessDashboard() && url !== '/dashboard';
+  });
 
   readonly formattedRoles = computed(() => {
     const raw = this.roles();
@@ -201,6 +210,7 @@ export class MainLayoutComponent {
     this.router.events.subscribe(event => {
       if (event instanceof NavigationEnd) {
         this.currentUrl.set(event.urlAfterRedirects);
+        this.navigationCount.update(count => count + 1);
         this.ensureActiveGroupExpanded(event.urlAfterRedirects);
         this.mobileExpanded.set(false);
         this.userMenuOpen.set(false);
@@ -247,6 +257,17 @@ export class MainLayoutComponent {
         ...current,
         [activeGroup.label]: false
       }));
+    }
+  }
+
+  goBack(): void {
+    if (this.billingFocus.isActive()) return;
+    if (this.navigationCount() > 0 || (typeof window !== 'undefined' && window.history.length > 1)) {
+      this.location.back();
+      return;
+    }
+    if (this.canAccessDashboard() && this.currentUrl().split('?')[0] !== '/dashboard') {
+      this.router.navigate(['/dashboard']);
     }
   }
 
