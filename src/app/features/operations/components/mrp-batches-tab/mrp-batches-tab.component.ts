@@ -1,6 +1,6 @@
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { catchError, debounceTime, distinctUntilChanged, map, Observable, of, Subject, switchMap } from 'rxjs';
@@ -56,7 +56,10 @@ export class MrpBatchesTabComponent implements OnInit {
   private readonly apiBase = `${API_BASE_URL}/api/v1`;
 
   readonly canAdjustStock = input<boolean>(false);
+  readonly initialSearch = input<string>('');
   readonly stockChanged = output<void>();
+  readonly adjustBatchRequested = output<MrpBatchRow>();
+  readonly reconcileBatchRequested = output<MrpBatchRow>();
 
   readonly summary = signal<MrpBatchSummary | null>(null);
   readonly rows = signal<MrpBatchRow[]>([]);
@@ -114,6 +117,19 @@ export class MrpBatchesTabComponent implements OnInit {
 
   private readonly search$ = new Subject<string>();
   private readonly loadTrigger$ = new Subject<void>();
+
+  constructor() {
+    effect(() => {
+      const q = this.initialSearch().trim();
+      if (!q) return;
+      untracked(() => {
+        this.search.set(q);
+        this.statusFilter.set('ALL');
+        this.page.set(0);
+        this.loadBatches();
+      });
+    });
+  }
 
   ngOnInit(): void {
     this.search$

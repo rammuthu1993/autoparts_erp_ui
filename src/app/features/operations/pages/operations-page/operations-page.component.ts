@@ -8,7 +8,8 @@ import { StockAdjustmentDialogComponent } from '../../components/stock-adjustmen
 import { StockReconciliationDialogComponent } from '../../components/stock-reconciliation-dialog/stock-reconciliation-dialog.component';
 import { PurchaseDraftDialogComponent } from '../../components/purchase-draft-dialog/purchase-draft-dialog.component';
 import { NeededProductsTabComponent, RequirementItemDraft } from '../../components/needed-products-tab/needed-products-tab.component';
-import { MrpBatchesTabComponent } from '../../components/mrp-batches-tab/mrp-batches-tab.component';
+import { MrpBatchesTabComponent, MrpBatchRow } from '../../components/mrp-batches-tab/mrp-batches-tab.component';
+import { StockAdjustmentContext, StockAdjustmentTabComponent } from '../../components/stock-adjustment-tab/stock-adjustment-tab.component';
 import { NewProductEnquiriesTabComponent } from '../../components/new-product-enquiries-tab/new-product-enquiries-tab.component';
 import * as XLSX from 'xlsx';
 import { CommonModule, DatePipe } from '@angular/common';
@@ -36,7 +37,7 @@ interface Page<T> { content: T[]; page: number; size: number; totalElements: num
 interface Product { id: number; uuid: string; productCode: string; name: string; partNo: string; barcode?: string | null; purchasePrice: number; sellingPrice: number; purchasePercentage?: number; salesPercentage?: number; minimumStock: number; qty?: number; unit: string; active: boolean; gstRate?: number | null; hsnCode?: string | null; }
 interface Supplier { id: number; uuid: string; supplierName: string; active: boolean; }
 interface Purchase { id: number; uuid: string; purchaseNumber: string; supplierId: number; supplierName: string; supplierInvoiceNo: string; purchaseDate: string; status: string; returnStatus?: string; grandTotal: number; paidAmount?: number; balanceAmount?: number; paymentStatus?: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID'; notes?: string; products: any[]; }
-interface Stock { productUuid: string; productCode: string; partNo: string; productName: string; quantity: number; minimumStock: number; unit: string; lowStock: boolean; }
+interface Stock { productUuid: string; productCode: string; partNo: string; productName: string; quantity: number; minimumStock: number; unit: string; lowStock: boolean; brandName?: string | null; categoryName?: string | null; activeMrpBatchCount?: number; }
 interface Register { uuid: string; registerCode: string; name: string; description?: string; active: boolean; }
 interface Session { uuid: string; registerUuid: string; registerName: string; fundType?: FundType; openingBalance: number; totalCashIn?: number; totalCashOut?: number; expectedClosingBalance: number; actualClosingBalance?: number; difference?: number; status: string; openedAt: string; closedAt?: string; openedByUsername?: string; closedByUsername?: string; openingNotes?: string; differenceReason?: string; }
 interface Closing { uuid: string; businessDate: string; closedAt: string; notes?: string; summary: any; }
@@ -73,7 +74,7 @@ export interface PurchaseLineRateHint {
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, NewProductEnquiriesTabComponent, MrpBatchesTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, NewProductEnquiriesTabComponent, MrpBatchesTabComponent, StockAdjustmentTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -133,7 +134,9 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   // Inventory summary, movements & reconciliation
   readonly inventorySummary = signal<{ totalActiveProducts: number; inStockProducts: number; lowStockProducts: number; outOfStockProducts: number; totalPurchaseValue: number } | null>(null);
   readonly stockStatusFilter = signal('ALL');
-  readonly inventoryTab = signal<'stock' | 'mrp-batches' | 'needed-products' | 'new-product-enquiries' | 'movements' | 'products' | 'add-product'>('stock');
+  readonly inventoryTab = signal<'stock' | 'mrp-batches' | 'needed-products' | 'new-product-enquiries' | 'movements' | 'adjustment' | 'products' | 'add-product'>('stock');
+  readonly mrpBatchInitialSearch = signal('');
+  readonly stockAdjustmentContext = signal<StockAdjustmentContext | null>(null);
   readonly selectedStockUuids = signal<Record<string, boolean>>({});
   readonly pendingNeededItems = signal<RequirementItemDraft[]>([]);
   readonly movements = signal<any[]>([]);
@@ -1193,9 +1196,8 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   }
 
   openReconcile(row: Stock): void {
-    this.selected.set(row);
-    this.reconcileForm.reset({ physicalQuantity: Number(row.quantity), reason: '', notes: '' });
-    this.showReconcile.set(true);
+    this.stockAdjustmentContext.set({ productUuid: row.productUuid, mode: 'RECONCILE_BATCH' });
+    this.inventoryTab.set('adjustment');
   }
 
   reconcileDifference(): number {
@@ -1264,14 +1266,24 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   }
 
   openNewStockAdjustment(): void {
-    this.selected.set(null);
-    this.adjustmentForm.reset({ quantityChange: null, reason: '', notes: '' });
-    this.showAdjust.set(true);
+    this.stockAdjustmentContext.set(null);
+    this.inventoryTab.set('adjustment');
   }
   openAdjustment(row: Stock): void {
-    this.selected.set(row);
-    this.adjustmentForm.reset({ quantityChange: null, reason: '', notes: '' });
-    this.showAdjust.set(true);
+    this.stockAdjustmentContext.set({ productUuid: row.productUuid, mode: 'ADJUST' });
+    this.inventoryTab.set('adjustment');
+  }
+  openProductMrpBatches(productCode: string): void {
+    this.mrpBatchInitialSearch.set(productCode);
+    this.inventoryTab.set('mrp-batches');
+  }
+  openMrpBatchAdjustment(batch: MrpBatchRow, mode: 'ADJUST' | 'RECONCILE_BATCH'): void {
+    this.stockAdjustmentContext.set({
+      productUuid: batch.productUuid,
+      batchUuid: batch.uuid,
+      mode
+    });
+    this.inventoryTab.set('adjustment');
   }
   selectAdjustmentProduct(productUuid: string): void {
     this.selected.set(this.stockOptions().find(item => item.productUuid === productUuid) ?? null);

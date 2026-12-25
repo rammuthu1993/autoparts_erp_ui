@@ -87,6 +87,24 @@
                 </td>
                 @if (canAdjustStock()) {
                   <td class="actions">
+                    @if (row.status !== 'INACTIVE') {
+                      <button
+                        type="button"
+                        class="erp-icon-btn"
+                        appTooltip="Adjust stock for this MRP batch"
+                        aria-label="Adjust MRP batch stock"
+                        (click)="adjustBatchRequested.emit(row)">
+                        <app-icon name="sliders" [size]="15" />
+                      </button>
+                      <button
+                        type="button"
+                        class="erp-icon-btn"
+                        appTooltip="Reconcile this MRP batch"
+                        aria-label="Reconcile MRP batch"
+                        (click)="reconcileBatchRequested.emit(row)">
+                        <app-icon name="check" [size]="15" />
+                      </button>
+                    }
                     <button
                       type="button"
                       class="erp-icon-btn"

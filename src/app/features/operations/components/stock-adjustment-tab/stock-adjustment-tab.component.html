@@ -1,0 +1,237 @@
+<div class="mrp-adjust-wrap">
+  <section class="panel-card">
+    <header class="panel-head">
+      <div>
+        <h2>MRP-Wise Stock Adjustment &amp; Reconciliation</h2>
+        <p class="muted">Select a product and an exact MRP batch. Manual stock changes never fall back to FIFO or other MRP buckets.</p>
+      </div>
+      <div class="mode-switch" role="tablist" aria-label="Operation mode">
+        @if (canAdjustStock()) {
+          <button type="button" role="tab" [class.active]="mode() === 'ADJUST'" (click)="onModeChange('ADJUST')">Adjust MRP Batch</button>
+        }
+        @if (canReconcileStock()) {
+          <button type="button" role="tab" [class.active]="mode() === 'RECONCILE_BATCH'" (click)="onModeChange('RECONCILE_BATCH')">Reconcile Single MRP</button>
+          <button type="button" role="tab" [class.active]="mode() === 'RECONCILE_PRODUCT'" (click)="onModeChange('RECONCILE_PRODUCT')">Reconcile All MRPs</button>
+        }
+      </div>
+    </header>
+
+    <div class="product-picker-row">
+      <div class="field-block">
+        <label>Product *</label>
+        <app-searchable-select
+          [ngModel]="selectedProductUuid()"
+          (ngModelChange)="onProductSelected($event)"
+          [options]="productOptions()"
+          [remoteSearchFn]="searchProducts"
+          [valueFn]="productValue"
+          [displayFn]="productDisplay"
+          [detailFn]="productDetail"
+          placeholder="Search product by name, SKU, part no., barcode or brand…"
+          emptyText="No matching products" />
+      </div>
+      @if (productBatches(); as info) {
+        <div class="product-summary-strip">
+          <div><span>Product Total Stock</span><strong>{{ info.productStock.quantity | number:'1.0-3' }} {{ info.productStock.unit }}</strong></div>
+          <div><span>Sum of MRP Batches</span><strong>{{ info.totalBatchRemainingQty | number:'1.0-3' }} {{ info.productStock.unit }}</strong></div>
+          <div><span>Active MRP Batches</span><strong>{{ info.productStock.activeMrpBatchCount ?? 0 }}</strong></div>
+        </div>
+      }
+    </div>
+  </section>
+
+  @if (loadingBatches()) {
+    <section class="panel-card"><p class="muted">Loading MRP batches…</p></section>
+  } @else if (productBatches(); as info) {
+    @if (reconcilableBatches().length === 0) {
+      <section class="panel-card empty-state">
+        <p>No active or exhausted MRP batches found for <strong>{{ info.productStock.productName }}</strong>.</p>
+        <button type="button" class="primary" (click)="openMrpBatchesForProduct.emit(info.productStock.productCode)">
+          Open MRP Batches to Add Batch
+        </button>
+      </section>
+    } @else {
+      <div class="workspace-grid">
+        <section class="panel-card">
+          <h3>
+            @if (mode() === 'RECONCILE_PRODUCT') {
+              1. Enter Physical Count for Every MRP Batch
+            } @else {
+              1. Select Target MRP Batch
+            }
+          </h3>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  @if (mode() !== 'RECONCILE_PRODUCT') {
+                    <th style="width:42px;">Pick</th>
+                  }
+                  <th class="right">MRP (₹)</th>
+                  <th class="right">Purchase Rate</th>
+                  <th class="right">Remaining Qty</th>
+                  <th>Status</th>
+                  @if (mode() === 'RECONCILE_PRODUCT') {
+                    <th class="right">Physical Count *</th>
+                    <th class="right">Diff</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of reconcilableBatches(); track b.uuid) {
+                  <tr
+                    [class.selected-row]="mode() !== 'RECONCILE_PRODUCT' && selectedBatchUuid() === b.uuid"
+                    (click)="mode() !== 'RECONCILE_PRODUCT' && selectBatch(b.uuid)">
+                    @if (mode() !== 'RECONCILE_PRODUCT') {
+                      <td>
+                        <input
+                          type="radio"
+                          name="mrpBatchPick"
+                          [checked]="selectedBatchUuid() === b.uuid"
+                          (change)="selectBatch(b.uuid)"
+                          [attr.aria-label]="'Select MRP ' + b.mrp">
+                      </td>
+                    }
+                    <td class="right strong">{{ money(b.mrp) }}</td>
+                    <td class="right">{{ money(b.purchaseRate) }}</td>
+                    <td class="right strong">{{ b.qtyRemaining | number:'1.0-3' }} {{ b.unit || 'PCS' }}</td>
+                    <td><span class="pill" [class.exhausted-pill]="b.status === 'EXHAUSTED'">{{ b.status }}</span></td>
+                    @if (mode() === 'RECONCILE_PRODUCT') {
+                      <td class="right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.001"
+                          class="qty-input"
+                          [ngModel]="productWideCounts()[b.uuid]"
+                          (ngModelChange)="setProductWideCount(b.uuid, $event)"
+                          [attr.aria-label]="'Physical count for MRP ' + b.mrp">
+                      </td>
+                      <td class="right strong">
+                        @let rowDiff = (productWideCounts()[b.uuid] ?? b.qtyRemaining) - b.qtyRemaining;
+                        <span [class.warn]="rowDiff !== 0">{{ rowDiff > 0 ? '+' + (rowDiff | number:'1.0-3') : (rowDiff | number:'1.0-3') }}</span>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h3>2. Details &amp; Confirmation</h3>
+
+          @if (mode() !== 'RECONCILE_PRODUCT' && selectedBatch(); as batch) {
+            <div class="selected-banner">
+              <span>Selected MRP Batch:</span>
+              <strong>MRP {{ money(batch.mrp) }}</strong>
+              <span>Current Remaining: <strong>{{ batch.qtyRemaining | number:'1.0-3' }} {{ batch.unit || 'PCS' }}</strong></span>
+            </div>
+          } @else if (mode() !== 'RECONCILE_PRODUCT') {
+            <div class="selected-banner warn-banner">
+              <span>Please select an MRP batch from the table on the left.</span>
+            </div>
+          }
+
+          <div class="form-grid">
+            @if (mode() === 'ADJUST') {
+              <label>Adjustment Type *
+                <select [ngModel]="adjustmentType()" (ngModelChange)="adjustmentType.set($event); confirming.set(false)">
+                  <option value="DECREASE">Decrease (-)</option>
+                  <option value="INCREASE">Increase (+)</option>
+                </select>
+              </label>
+              <label>Adjustment Quantity *
+                <input type="number" min="0.001" step="0.001" [ngModel]="adjustmentQty()" (ngModelChange)="adjustmentQty.set($event); confirming.set(false)" placeholder="Enter quantity">
+              </label>
+            } @else if (mode() === 'RECONCILE_BATCH') {
+              <label>Physical Counted Quantity *
+                <input type="number" min="0" step="0.001" [ngModel]="batchPhysicalQty()" (ngModelChange)="batchPhysicalQty.set($event); confirming.set(false)" placeholder="Enter counted quantity">
+              </label>
+              <div class="diff-box">
+                <span>Difference (Physical − System)</span>
+                <strong [class.warn]="singleBatchReconcileDiff() !== 0">
+                  {{ singleBatchReconcileDiff() > 0 ? '+' + (singleBatchReconcileDiff() | number:'1.0-3') : (singleBatchReconcileDiff() | number:'1.0-3') }}
+                </strong>
+              </div>
+            }
+
+            <label>Reason *
+              <select [ngModel]="selectedReason()" (ngModelChange)="selectedReason.set($event); confirming.set(false)">
+                @for (r of reasonOptions; track r) {
+                  <option [value]="r">{{ r.replaceAll('_', ' ') }}</option>
+                }
+              </select>
+            </label>
+
+            @if (selectedReason() === 'OTHER') {
+              <label>Custom Reason *
+                <input [ngModel]="customReason()" (ngModelChange)="customReason.set($event); confirming.set(false)" maxlength="250" placeholder="Enter reason">
+              </label>
+            }
+
+            <label class="wide">Notes (optional)
+              <textarea rows="2" maxlength="500" [ngModel]="notes()" (ngModelChange)="notes.set($event)" placeholder="Optional verification notes"></textarea>
+            </label>
+          </div>
+
+          @if (mode() === 'ADJUST' && selectedBatch()) {
+            <div class="preview-box">
+              <h4>Before &amp; After Preview</h4>
+              <table>
+                <thead>
+                  <tr><th>MRP</th><th class="right">Before</th><th class="right">After</th></tr>
+                </thead>
+                <tbody>
+                  @for (row of adjustmentPreviewRows(); track row.uuid) {
+                    <tr [class.changed-row]="row.changed">
+                      <td>{{ money(row.mrp) }}</td>
+                      <td class="right">{{ row.before | number:'1.0-3' }}</td>
+                      <td class="right strong">{{ row.after | number:'1.0-3' }}</td>
+                    </tr>
+                  }
+                  <tr class="total-row">
+                    <td>Product Total</td>
+                    <td class="right">{{ info.productStock.quantity | number:'1.0-3' }}</td>
+                    <td class="right strong">{{ adjustmentPreviewTotalAfter() | number:'1.0-3' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (validationError(); as err) {
+            <p class="validation-msg">{{ err }}</p>
+          }
+
+          @if (confirming()) {
+            <div class="confirm-box">
+              <p>
+                @if (mode() === 'ADJUST' && selectedBatch(); as batch) {
+                  Confirm <strong>{{ adjustmentType() }}</strong> of <strong>{{ adjustmentQty() }}</strong> on <strong>MRP {{ money(batch.mrp) }}</strong>?
+                } @else if (mode() === 'RECONCILE_BATCH' && selectedBatch(); as batch) {
+                  Confirm reconciliation of <strong>MRP {{ money(batch.mrp) }}</strong> from <strong>{{ batch.qtyRemaining }}</strong> to <strong>{{ batchPhysicalQty() }}</strong>?
+                } @else {
+                  Confirm product-wide MRP reconciliation (net change: <strong>{{ productWideTotalDiff() > 0 ? '+' + productWideTotalDiff() : productWideTotalDiff() }}</strong>)?
+                }
+              </p>
+              <div class="confirm-actions">
+                <button type="button" class="secondary" (click)="cancelConfirmation()" [disabled]="saving()">Back</button>
+                <button type="button" class="primary" (click)="submit()" [disabled]="saving()">
+                  {{ saving() ? 'Saving…' : 'Confirm & Apply' }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="submit-actions">
+              <button type="button" class="primary" (click)="requestConfirmation()" [disabled]="!!validationError() || saving()">
+                Review &amp; Confirm
+              </button>
+            </div>
+          }
+        </section>
+      </div>
+    }
+  }
+</div>

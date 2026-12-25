@@ -42,7 +42,10 @@
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'mrp-batches'" [class.active]="inventoryTab() === 'mrp-batches'" (click)="inventoryTab.set('mrp-batches')">MRP Batches</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'needed-products'" [class.active]="inventoryTab() === 'needed-products'" (click)="inventoryTab.set('needed-products')">Purchase Order</button>
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'new-product-enquiries'" [class.active]="inventoryTab() === 'new-product-enquiries'" (click)="inventoryTab.set('new-product-enquiries')">New Product Enquiries</button>
-      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'movements'" [class.active]="inventoryTab() === 'movements'" (click)="inventoryTab.set('movements'); loadMovements()">Movements</button>
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'movements'" [class.active]="inventoryTab() === 'movements'" (click)="inventoryTab.set('movements'); loadMovements()">Stock Movements</button>
+      @if (canAdjustStock || canReconcileStock) {
+        <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'adjustment'" [class.active]="inventoryTab() === 'adjustment'" (click)="inventoryTab.set('adjustment')">Stock Adjustment</button>
+      }
       @if (canViewProducts) {
         <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'products'" [class.active]="inventoryTab() === 'products'" (click)="inventoryTab.set('products')">Products</button>
       }
@@ -160,35 +163,55 @@
       </div>
     }
     <div class="table-card" [class.is-loading]="loading()"><div class="table-scroll"><table>
-      <thead><tr><th style="width:36px;"><input type="checkbox" (change)="toggleSelectAllVisibleStock($any($event.target).checked)" aria-label="Select all visible products"></th><th>SKU / Code</th><th>Part No.</th><th>Product Name</th><th class="right">Available Qty</th><th class="right">Reorder Level</th><th>Stock Status</th><th>Actions</th></tr></thead>
+      <thead><tr><th style="width:36px;"><input type="checkbox" (change)="toggleSelectAllVisibleStock($any($event.target).checked)" aria-label="Select all visible products"></th><th>SKU / Code</th><th>Part No.</th><th>Product Name</th><th>Brand / Category</th><th class="right">Active MRPs</th><th class="right">Available Qty</th><th class="right">Reorder Level</th><th>Stock Status</th><th>Actions</th></tr></thead>
       <tbody>
         @for (s of rows(); track s.productUuid) {
           <tr>
             <td><input type="checkbox" [checked]="!!selectedStockUuids()[s.productUuid]" (change)="toggleStockSelection(s)" [attr.aria-label]="'Select ' + s.productName"></td>
-            <td class="strong">{{ s.productCode }}</td><td>{{ s.partNo }}</td><td>{{ s.productName }}</td><td class="right strong">{{ s.quantity }} {{ s.unit }}</td><td class="right">{{ s.minimumStock }}</td>
+            <td class="strong">{{ s.productCode }}</td><td>{{ s.partNo }}</td><td>{{ s.productName }}</td>
+            <td>{{ s.brandName || '—' }}@if (s.categoryName) { <small class="muted"> · {{ s.categoryName }}</small> }</td>
+            <td class="right"><span class="pill">{{ s.activeMrpBatchCount ?? 0 }}</span></td>
+            <td class="right strong">{{ s.quantity }} {{ s.unit }}</td><td class="right">{{ s.minimumStock }}</td>
             <td><span class="pill" [class.danger]="s.quantity <= 0 || s.lowStock">{{ s.quantity <= 0 ? 'OUT OF STOCK' : (s.lowStock ? 'LOW STOCK' : 'IN STOCK') }}</span></td>
             <td class="actions">
               <div class="erp-action-group">
+                <button class="erp-icon-btn" type="button" appTooltip="View MRP batches" aria-label="View MRP batches" (click)="openProductMrpBatches(s.productCode)">
+                  <app-icon name="eye" [size]="15" />
+                </button>
                 @if (canAdjustStock) {
-                  <button class="erp-icon-btn" type="button" appTooltip="Adjust stock" aria-label="Adjust stock" (click)="openAdjustment(s)">
+                  <button class="erp-icon-btn" type="button" appTooltip="Adjust stock (MRP-wise)" aria-label="Adjust stock" (click)="openAdjustment(s)">
                     <app-icon name="sliders" [size]="15" />
                   </button>
                 }
                 @if (canReconcileStock) {
-                  <button class="erp-icon-btn" type="button" appTooltip="Reconcile stock" aria-label="Reconcile stock" (click)="openReconcile(s)">
+                  <button class="erp-icon-btn" type="button" appTooltip="Reconcile stock (MRP-wise)" aria-label="Reconcile stock" (click)="openReconcile(s)">
                     <app-icon name="check" [size]="15" />
                   </button>
                 }
               </div>
             </td>
           </tr>
-        } @empty { <tr><td colspan="8" class="empty">No inventory records found.</td></tr> }
+        } @empty { <tr><td colspan="10" class="empty">No inventory records found.</td></tr> }
       </tbody>
     </table></div><footer class="table-footer"><span>Page {{ page()+1 }} of {{ totalPages() || 1 }}</span><div><button class="secondary" [disabled]="page()===0" (click)="changePage(-1)">Previous</button><button class="secondary" [disabled]="page()+1>=totalPages()" (click)="changePage(1)">Next</button></div></footer></div>
   }
 
   @if (type() === 'inventory' && inventoryTab() === 'mrp-batches') {
-    <app-mrp-batches-tab [canAdjustStock]="canAdjustStock" (stockChanged)="onMrpBatchStockChanged()" />
+    <app-mrp-batches-tab
+      [canAdjustStock]="canAdjustStock"
+      [initialSearch]="mrpBatchInitialSearch()"
+      (stockChanged)="onMrpBatchStockChanged()"
+      (adjustBatchRequested)="openMrpBatchAdjustment($event, 'ADJUST')"
+      (reconcileBatchRequested)="openMrpBatchAdjustment($event, 'RECONCILE_BATCH')" />
+  }
+
+  @if (type() === 'inventory' && inventoryTab() === 'adjustment' && (canAdjustStock || canReconcileStock)) {
+    <app-stock-adjustment-tab
+      [canAdjustStock]="canAdjustStock"
+      [canReconcileStock]="canReconcileStock"
+      [initialContext]="stockAdjustmentContext()"
+      (stockChanged)="onMrpBatchStockChanged()"
+      (openMrpBatchesForProduct)="openProductMrpBatches($event)" />
   }
 
   @if (type() === 'inventory' && inventoryTab() === 'needed-products') {
