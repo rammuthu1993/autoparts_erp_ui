@@ -25,6 +25,12 @@
       <option value="INACTIVE">Manually Inactive</option>
     </select>
     <button type="button" class="secondary" (click)="refreshAll()" [disabled]="loading()">Refresh</button>
+    @if (search() || statusFilter() !== 'ACTIVE') {
+      <button type="button" class="secondary" (click)="clearFilters()" [disabled]="loading()">Clear</button>
+    }
+    @if (canAdjustStock()) {
+      <button type="button" class="primary" (click)="openAddModal()">+ Add Product / MRP Batch</button>
+    }
     <span class="record-count">{{ totalElements() }} batches</span>
   </div>
 
@@ -161,6 +167,127 @@
           <button type="button" class="primary" [disabled]="savingEdit()" (click)="saveEdit()">
             @if (savingEdit()) { <span class="btn-spinner" aria-hidden="true"></span> }
             {{ savingEdit() ? 'Saving…' : 'Save Changes' }}
+          </button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  @if (showAddModal()) {
+    <div class="edit-backdrop" (click)="$event.target === $event.currentTarget && closeAddModal()">
+      <section class="edit-modal add-batch-modal" role="dialog" aria-modal="true" aria-labelledby="mrp-add-title" (click)="$event.stopPropagation()">
+        <header class="edit-modal-header">
+          <div>
+            <h2 id="mrp-add-title">Add Product MRP Batch</h2>
+            <p>Search by product name, code, part number or scan barcode — same as Sales Bill search.</p>
+          </div>
+          <button type="button" class="close-edit" aria-label="Close" [disabled]="savingAdd()" (click)="closeAddModal()">×</button>
+        </header>
+
+        <div class="add-barcode-row">
+          <input
+            type="text"
+            placeholder="Scan barcode and press Enter"
+            [ngModel]="addBarcodeInput()"
+            (ngModelChange)="addBarcodeInput.set($event)"
+            (keydown.enter)="$event.preventDefault(); lookupByBarcode()">
+          <button type="button" class="secondary" [disabled]="lookingUpBarcode() || !addBarcodeInput().trim()" (click)="lookupByBarcode()">
+            {{ lookingUpBarcode() ? 'Finding…' : 'Lookup Barcode' }}
+          </button>
+        </div>
+
+        <div class="add-product-search">
+          <label class="field-label">Product *</label>
+          <app-searchable-select
+            placeholder="Search name, code, part no. or barcode"
+            emptyText="No matching products"
+            [ngModel]="selectedProductUuid()"
+            (ngModelChange)="onAddProductSelected($event)"
+            [options]="productOptions()"
+            [remoteSearchFn]="searchProducts"
+            [valueFn]="productValue"
+            [displayFn]="productDisplay"
+            [detailFn]="productDetail"
+            [metaFn]="productMeta"
+          />
+        </div>
+
+        @if (selectedProduct(); as prod) {
+          <div class="selected-product-strip">
+            <div>
+              <strong>{{ prod.name }}</strong>
+              <small>{{ prod.productCode }}@if (prod.partNo) { · Part: {{ prod.partNo }} } · Unit: {{ prod.unit || 'PCS' }}</small>
+            </div>
+            <span class="pill active-pill">Catalog MRP: {{ money(prod.sellingPrice) }}</span>
+          </div>
+
+          @if (existingProductMrps().length > 0) {
+            <div class="existing-mrps-box">
+              <span>Existing Active MRPs (click to top up):</span>
+              <div class="mrp-chip-list">
+                @for (opt of existingProductMrps(); track opt.mrp) {
+                  <button
+                    type="button"
+                    class="mrp-chip"
+                    [class.active]="matchingExistingBatch()?.mrp === opt.mrp"
+                    (click)="selectExistingMrpChip(opt)">
+                    ₹{{ opt.mrp | number:'1.2-2' }} ({{ opt.totalPurchasedQty | number:'1.0-3' }})
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        }
+
+        <div class="edit-fields add-fields">
+          <label>
+            MRP (₹) *
+            <input type="number" min="0.01" step="0.01" [ngModel]="addMrp()" (ngModelChange)="addMrp.set($event)">
+          </label>
+          <label>
+            Purchase Rate (₹) *
+            <input type="number" min="0" step="0.01" [ngModel]="addPurchaseRate()" (ngModelChange)="addPurchaseRate.set($event)">
+          </label>
+          <label>
+            Sales Discount (%)
+            <input type="number" min="0" max="100" step="0.01" [ngModel]="addSalesPercentage()" (ngModelChange)="addSalesPercentage.set($event)">
+          </label>
+          <label>
+            Received Qty ({{ selectedProduct()?.unit || 'PCS' }}) *
+            <input type="number" min="0.001" step="0.001" [ngModel]="addQtyReceived()" (ngModelChange)="addQtyReceived.set($event)">
+          </label>
+          <label>
+            Supplier / Source
+            <input type="text" maxlength="200" placeholder="Manual Entry" [ngModel]="addSupplierName()" (ngModelChange)="addSupplierName.set($event)">
+          </label>
+          <label>
+            Purchase / Entry Date
+            <input type="date" [ngModel]="addPurchaseDate()" (ngModelChange)="addPurchaseDate.set($event)">
+          </label>
+        </div>
+
+        @if (addMrp() && addMrp()! > 0) {
+          <div class="pricing-preview">
+            <span>Effective Selling Rate: <strong>{{ money(addEffectiveSellingRate()) }}</strong></span>
+            <span>Est. Margin / Unit: <strong [class.success-text]="addEstimatedMargin() >= 0">{{ money(addEstimatedMargin()) }}</strong></span>
+          </div>
+        }
+
+        @if (matchingExistingBatch(); as existing) {
+          <p class="edit-note merge-note">
+            An active batch for MRP {{ money(existing.mrp) }} already exists ({{ existing.totalPurchasedQty | number:'1.0-3' }} remaining).
+            Saving will merge this quantity into that batch using a weighted-average purchase rate.
+          </p>
+        }
+
+        <footer class="edit-actions">
+          <button type="button" class="secondary" [disabled]="savingAdd()" (click)="closeAddModal()">Cancel</button>
+          <button type="button" class="secondary" [disabled]="savingAdd() || !selectedProduct()" (click)="saveNewBatch(true)">
+            Save &amp; Add Another
+          </button>
+          <button type="button" class="primary" [disabled]="savingAdd() || !selectedProduct()" (click)="saveNewBatch(false)">
+            @if (savingAdd()) { <span class="btn-spinner" aria-hidden="true"></span> }
+            {{ savingAdd() ? 'Saving…' : 'Add MRP Batch' }}
           </button>
         </footer>
       </section>

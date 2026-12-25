@@ -188,7 +188,7 @@
   }
 
   @if (type() === 'inventory' && inventoryTab() === 'mrp-batches') {
-    <app-mrp-batches-tab [canAdjustStock]="canAdjustStock" />
+    <app-mrp-batches-tab [canAdjustStock]="canAdjustStock" (stockChanged)="onMrpBatchStockChanged()" />
   }
 
   @if (type() === 'inventory' && inventoryTab() === 'needed-products') {

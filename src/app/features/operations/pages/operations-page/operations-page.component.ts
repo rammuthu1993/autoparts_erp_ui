@@ -1792,6 +1792,12 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
     XLSX.writeFile(wb, `daily-closing-${c.businessDate}.xlsx`);
   }
 
+  onMrpBatchStockChanged(): void {
+    this.loadInventorySummary();
+    this.loadStock();
+    this.loadStockOptions();
+  }
+
   hasCashDifference(value: number | null | undefined): boolean { return Number(value ?? 0) !== 0; }
   private setPage<T>(r: Page<T>): void { this.rows.set(r.content ?? []); this.totalPages.set(r.totalPages ?? 0); this.totalElements.set(r.totalElements ?? 0); }
   changePage(delta: number): void {
