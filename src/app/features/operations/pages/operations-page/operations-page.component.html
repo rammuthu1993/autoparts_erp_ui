@@ -644,16 +644,8 @@
   <app-purchase-draft-dialog [vm]="this" />
 }
 
-@if (showAdjust()) {
-  <app-stock-adjustment-dialog [vm]="this" [stock]="selected()" />
-}
-
-@if (showReconcile() && selected(); as recStock) {
-  <app-stock-reconciliation-dialog [vm]="this" [stock]="recStock" />
-}
-
 @if (selected(); as purchase) {
-  @if (type() === 'purchases' && !showAdjust() && !showReconcile()) {
+  @if (type() === 'purchases') {
     <app-purchase-details-dialog [vm]="this" [purchase]="purchase" />
   }
 }

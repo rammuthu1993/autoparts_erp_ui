@@ -69,7 +69,6 @@ export class MrpBatchesTabComponent implements OnInit {
   readonly editingBatch = signal<MrpBatchRow | null>(null);
   readonly editPurchaseRate = signal<number | null>(null);
   readonly editMrp = signal<number | null>(null);
-  readonly editReceivedQty = signal<number | null>(null);
   readonly savingEdit = signal(false);
 
   // Add Product / MRP Batch modal state
@@ -394,7 +393,6 @@ export class MrpBatchesTabComponent implements OnInit {
     this.editingBatch.set(row);
     this.editPurchaseRate.set(Number(row.purchaseRate ?? 0));
     this.editMrp.set(Number(row.mrp ?? 0));
-    this.editReceivedQty.set(Number(row.qtyReceived ?? 0));
   }
 
   closeEdit(): void {
@@ -406,20 +404,11 @@ export class MrpBatchesTabComponent implements OnInit {
     const row = this.editingBatch();
     const purchaseRate = Number(this.editPurchaseRate());
     const mrp = Number(this.editMrp());
-    const receivedQty = Number(this.editReceivedQty());
 
     if (!row || this.savingEdit()) return;
     if (!Number.isFinite(purchaseRate) || purchaseRate < 0 ||
-        !Number.isFinite(mrp) || mrp <= 0 ||
-        !Number.isFinite(receivedQty) || receivedQty < 0) {
-      this.toast.error('Enter valid purchase rate, MRP and received quantity.');
-      return;
-    }
-
-    // Prevent reducing received quantity below the quantity already consumed/issued.
-    const consumedQty = Math.max(0, Number(row.qtyReceived ?? 0) - Number(row.qtyRemaining ?? 0));
-    if (receivedQty < consumedQty) {
-      this.toast.error(`Received quantity cannot be less than ${consumedQty} because that quantity has already been consumed.`);
+        !Number.isFinite(mrp) || mrp <= 0) {
+      this.toast.error('Enter valid purchase rate and MRP.');
       return;
     }
 
@@ -427,7 +416,6 @@ export class MrpBatchesTabComponent implements OnInit {
     this.http.patch<MrpBatchRow>(`${this.base}/${row.uuid}`, {
       purchaseRate,
       mrp,
-      qtyReceived: receivedQty,
     }).subscribe({
       next: () => {
         this.savingEdit.set(false);

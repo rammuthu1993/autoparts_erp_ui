@@ -172,14 +172,21 @@
             MRP (₹)
             <input type="number" min="0.01" step="0.01" [ngModel]="editMrp()" (ngModelChange)="editMrp.set($event)">
           </label>
-          <label>
-            Received Quantity ({{ batch.unit || 'PCS' }})
-            <input type="number" min="0" step="0.001" [ngModel]="editReceivedQty()" (ngModelChange)="editReceivedQty.set($event)">
-            <small>Already consumed: {{ (batch.qtyReceived - batch.qtyRemaining) | number:'1.0-3' }} {{ batch.unit || 'PCS' }}</small>
-          </label>
+          <div class="readonly-qty-info" style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 1.25rem; padding: 0.5rem 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 0.86rem;">
+            <span>Received: <strong>{{ batch.qtyReceived | number:'1.0-3' }} {{ batch.unit || 'PCS' }}</strong></span>
+            <span>Remaining: <strong>{{ batch.qtyRemaining | number:'1.0-3' }} {{ batch.unit || 'PCS' }}</strong></span>
+          </div>
         </div>
 
-        <p class="edit-note">Changing received quantity must preserve the quantity already consumed. The backend should recalculate remaining stock and record an audit trail.</p>
+        <p class="edit-note">
+          Quantity cannot be edited here. To change remaining stock, use
+          @if (batch.status !== 'INACTIVE') {
+            <button type="button" class="link-btn" (click)="closeEdit(); adjustBatchRequested.emit(batch)">Stock Adjustment</button>
+          } @else {
+            Stock Adjustment
+          }
+          or Stock Reconciliation.
+        </p>
         <footer class="edit-actions">
           <button type="button" class="secondary" [disabled]="savingEdit()" (click)="closeEdit()">Cancel</button>
           <button type="button" class="primary" [disabled]="savingEdit()" (click)="saveEdit()">

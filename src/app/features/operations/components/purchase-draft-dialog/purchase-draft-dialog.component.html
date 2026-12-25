@@ -222,6 +222,13 @@
           <div><span>Subtotal</span><strong>{{ vm.money(totals.subtotal) }}</strong></div>
           <div><span>Taxable Amount</span><strong>{{ vm.money(totals.taxable) }}</strong></div>
           <div><span>Total GST (CGST + SGST)</span><strong>{{ vm.money(totals.tax) }}</strong></div>
+          <div>
+            <label style="display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;font-weight:500;">
+              <input type="checkbox" formControlName="roundOffEnabled" style="width:auto;margin:0;">
+              <span>Round off</span>
+            </label>
+            <strong>{{ totals.roundOffAmount > 0 ? '+' : '' }}{{ vm.money(totals.roundOffAmount) }}</strong>
+          </div>
           <div class="purchase-grand-total"><span>Grand Total</span><strong>{{ vm.money(totals.grandTotal) }}</strong></div>
         </div>
       }
@@ -249,6 +256,12 @@
             <span>GST</span>
             <strong>₹{{ totals.tax | number:'1.2-2' }}</strong>
           </div>
+          @if (totals.roundOffAmount !== 0) {
+            <div class="footer-summary-item">
+              <span>Round Off</span>
+              <strong>{{ totals.roundOffAmount > 0 ? '+' : '' }}₹{{ totals.roundOffAmount | number:'1.2-2' }}</strong>
+            </div>
+          }
           <div class="footer-summary-item is-grand-total">
             <span>Grand Total</span>
             <strong>₹{{ totals.grandTotal | number:'1.2-2' }}</strong>

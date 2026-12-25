@@ -8,19 +8,58 @@
       <button class="close" type="button" (click)="vm.selected.set(null)">×</button>
     </header>
     @if(purchase.products; as lines) {
-      <div class="detail-lines">
-        @for(line of lines; track line.uuid) {
-          <div>
-            <span>
-              {{ line.productCode }} · {{ line.productName }} × {{ line.quantity }} (GST {{ line.taxPercent }}%)
-              <small> · Purchase Price: {{ vm.money(line.purchasePrice) }} · MRP: {{ vm.money(vm.purchaseLineMrp(line)) }} · Purchase %: {{ (line.purchasePercentage ?? 0) | number:'1.2-2' }}% · Sales %: {{ (line.salesPercentage ?? 0) | number:'1.2-2' }}%</small>
+      <div class="table-scroll" style="margin: 0.75rem 0;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Code</th>
+              <th>Part No.</th>
+              <th>Product</th>
+              <th class="right">Qty</th>
+              <th class="right">Purchase Price</th>
+              <th class="right">MRP</th>
+              <th class="right">Purchase %</th>
+              <th class="right">Sales %</th>
+              <th class="right">GST %</th>
               @if (purchase.status === 'RECEIVED') {
-                <small> · Returned: {{ line.returnedQuantity ?? 0 }} · Remaining: {{ line.remainingQuantity ?? line.quantity }}</small>
+                <th class="right">Returned</th>
+                <th class="right">Remaining</th>
               }
-            </span>
-            <strong>{{ vm.money(line.lineTotal) }}</strong>
-          </div>
-        }
+              <th class="right">Line Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for(line of lines; let idx = $index; track line.uuid) {
+              <tr>
+                <td>{{ idx + 1 }}</td>
+                <td class="strong">{{ line.productCode }}</td>
+                <td>{{ line.partNo || '—' }}</td>
+                <td>{{ line.productName }}</td>
+                <td class="right strong">{{ line.quantity | number:'1.0-3' }}</td>
+                <td class="right">{{ vm.money(line.purchasePrice) }}</td>
+                <td class="right">{{ vm.money(vm.purchaseLineMrp(line)) }}</td>
+                <td class="right">{{ (line.purchasePercentage ?? 0) | number:'1.2-2' }}%</td>
+                <td class="right">{{ (line.salesPercentage ?? 0) | number:'1.2-2' }}%</td>
+                <td class="right">{{ (line.taxPercent ?? 0) | number:'1.2-2' }}%</td>
+                @if (purchase.status === 'RECEIVED') {
+                  <td class="right">{{ (line.returnedQuantity ?? 0) | number:'1.0-3' }}</td>
+                  <td class="right strong">{{ (line.remainingQuantity ?? line.quantity) | number:'1.0-3' }}</td>
+                }
+                <td class="right strong">{{ vm.money(line.lineTotal) }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="purchase.status === 'RECEIVED' ? 13 : 11" class="empty">No items in this purchase.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (purchase.roundOffAmount != null && purchase.roundOffAmount !== 0) {
+      <div class="detail-lines">
+        <div><span>Round off</span><strong>{{ purchase.roundOffAmount > 0 ? '+' : '' }}{{ vm.money(purchase.roundOffAmount) }}</strong></div>
       </div>
     }
     <div class="detail-total"><span>Grand total</span><strong>{{ vm.money(purchase.grandTotal) }}</strong></div>

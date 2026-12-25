@@ -4,8 +4,6 @@ import { CashRegisterDialogComponent } from '../../components/cash-register-dial
 import { CloseSessionDialogComponent } from '../../components/close-session-dialog/close-session-dialog.component';
 import { OpenSessionDialogComponent } from '../../components/open-session-dialog/open-session-dialog.component';
 import { PurchaseDetailsDialogComponent } from '../../components/purchase-details-dialog/purchase-details-dialog.component';
-import { StockAdjustmentDialogComponent } from '../../components/stock-adjustment-dialog/stock-adjustment-dialog.component';
-import { StockReconciliationDialogComponent } from '../../components/stock-reconciliation-dialog/stock-reconciliation-dialog.component';
 import { PurchaseDraftDialogComponent } from '../../components/purchase-draft-dialog/purchase-draft-dialog.component';
 import { NeededProductsTabComponent, RequirementItemDraft } from '../../components/needed-products-tab/needed-products-tab.component';
 import { MrpBatchesTabComponent, MrpBatchRow } from '../../components/mrp-batches-tab/mrp-batches-tab.component';
@@ -74,7 +72,7 @@ export interface PurchaseLineRateHint {
 @Component({
   selector: 'app-operations-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, StockAdjustmentDialogComponent, StockReconciliationDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, NewProductEnquiriesTabComponent, MrpBatchesTabComponent, StockAdjustmentTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, RouterLink, CashRegisterDialogComponent, CloseSessionDialogComponent, OpenSessionDialogComponent, PurchaseDetailsDialogComponent, PurchaseDraftDialogComponent, NeededProductsTabComponent, NewProductEnquiriesTabComponent, MrpBatchesTabComponent, StockAdjustmentTabComponent, AppFormValidationDirective, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent, MasterPageComponent, ProductCreatePageComponent],
   templateUrl: './operations-page.component.html',
   styleUrl: './operations-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -99,8 +97,6 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   private readonly searchInput$ = new Subject<string>();
   private activeListSub?: Subscription;
   readonly rows = signal<any[]>([]);
-  readonly stockOptions = signal<Stock[]>([]);
-  readonly stockOptionsLoading = signal(false);
   readonly products = signal<Product[]>([]);
   readonly suppliers = signal<Supplier[]>([]);
   readonly registers = signal<Register[]>([]);
@@ -111,11 +107,9 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   readonly totalElements = signal(0);
   readonly search = signal('');
   readonly showForm = signal(false);
-  readonly showAdjust = signal(false);
   readonly showRegisterForm = signal(false);
   readonly showOpenSession = signal(false);
   readonly showCloseSession = signal(false);
-  readonly showReconcile = signal(false);
   readonly selectedRegister = signal<Register | null>(null);
   readonly today = this.localDate();
 
@@ -192,12 +186,8 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
     supplierInvoiceNo: ['', [Validators.required, Validators.maxLength(100)]],
     purchaseDate: [this.today, Validators.required],
     notes: [''],
+    roundOffEnabled: [true],
     products: this.fb.array([this.purchaseLine()])
-  });
-  readonly adjustmentForm = this.fb.group({
-    quantityChange: [null as number | null, Validators.required],
-    reason: ['', [Validators.required, Validators.maxLength(250)]],
-    notes: ['', Validators.maxLength(500)]
   });
   readonly registerForm = this.fb.group({
     registerCode: ['', [Validators.required, Validators.maxLength(30)]],
@@ -227,11 +217,6 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
     denomination10: [0, [Validators.min(0)]],
     coinsAmount: [0, [Validators.min(0)]],
     differenceReason: ['', Validators.maxLength(500)]
-  });
-  readonly reconcileForm = this.fb.group({
-    physicalQuantity: [0, [Validators.required, Validators.min(0)]],
-    reason: ['', [Validators.required, Validators.maxLength(250)]],
-    notes: ['', Validators.maxLength(500)]
   });
   readonly manualMovementForm = this.fb.group({
     fundType: ['PETTY_CASH' as FundType, Validators.required],
@@ -330,7 +315,6 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
       }
       this.loadInventorySummary();
       this.loadStock();
-      this.loadStockOptions();
     }
     if (this.type() === 'cash-register') {
       this.loadRegisters();
@@ -770,7 +754,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
 
   openPurchaseForm(): void {
     this.editingPurchaseUuid.set(null);
-    this.purchaseForm.reset({ supplierId: null, supplierInvoiceNo: '', purchaseDate: this.today, notes: '' });
+    this.purchaseForm.reset({ supplierId: null, supplierInvoiceNo: '', purchaseDate: this.today, notes: '', roundOffEnabled: true });
     this.purchaseLines.clear();
     this.purchaseLineHints.set({});
     this.addPurchaseLine(1);
@@ -838,7 +822,9 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
           supplierId: purchase.supplierId,
           supplierInvoiceNo: purchase.supplierInvoiceNo,
           purchaseDate: purchase.purchaseDate,
-          notes: purchase.notes ?? ''
+          notes: purchase.notes ?? '',
+          roundOffEnabled: Math.abs(Number((purchase as any).roundOffAmount ?? 0)) > 0.001
+            || Number.isInteger(Number(purchase.grandTotal ?? 0))
         });
         this.purchaseLines.clear();
         for (const line of purchase.products ?? []) {
@@ -871,7 +857,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
       }
     });
   }
-  purchaseTotals() {
+  purchaseTotals(): { subtotal: number; discount: number; taxable: number; tax: number; roundOffAmount: number; grandTotal: number } {
     let subtotal = 0, discount = 0, taxable = 0, tax = 0;
     for (const line of this.purchaseLines.getRawValue()) {
       const gross = Math.round(((Number(line.quantity) || 0) * (Number(line.purchasePrice) || 0) + Number.EPSILON) * 100) / 100;
@@ -880,7 +866,11 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
       const tx = Math.round((txbl * (Number(line.taxPercent) || 0) / 100 + Number.EPSILON) * 100) / 100;
       subtotal += gross; discount += disc; taxable += txbl; tax += tx;
     }
-    return { subtotal, discount, taxable, tax, grandTotal: taxable + tax };
+    const exactGrandTotal = Math.round(((taxable + tax) + Number.EPSILON) * 100) / 100;
+    const roundOffEnabled = Boolean(this.purchaseForm.controls.roundOffEnabled.value);
+    const grandTotal = roundOffEnabled ? Math.round(exactGrandTotal) : exactGrandTotal;
+    const roundOffAmount = Math.round(((grandTotal - exactGrandTotal) + Number.EPSILON) * 100) / 100;
+    return { subtotal, discount, taxable, tax, roundOffAmount, grandTotal };
   }
   createPurchase(): void {
     if (this.saving()) return;
@@ -941,7 +931,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
       return;
     }
     const payload = { supplierId: Number(v.supplierId), supplierInvoiceNo: v.supplierInvoiceNo, purchaseDate: v.purchaseDate,
-      notes: v.notes || undefined, products: selectedLines.map(p => ({ productId: Number(p.productId), quantity: Number(p.quantity),
+      notes: v.notes || undefined, roundOffEnabled: Boolean(v.roundOffEnabled), products: selectedLines.map(p => ({ productId: Number(p.productId), quantity: Number(p.quantity),
         purchasePrice: Number(p.purchasePrice), mrp: Number(p.mrp),
         purchasePercentage: Number(p.purchasePercentage), salesPercentage: Number(p.salesPercentage),
         discountAmount: 0, taxPercent: Number(p.taxPercent) })) };
@@ -1189,80 +1179,15 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
       });
   }
 
-  adjustmentPreviewQty(): number {
-    const stock = this.selected() as Stock | null;
-    if (!stock) return 0;
-    return Math.round(((Number(stock.quantity) + (Number(this.adjustmentForm.controls.quantityChange.value) || 0)) + Number.EPSILON) * 1000) / 1000;
-  }
-
   openReconcile(row: Stock): void {
     this.stockAdjustmentContext.set({ productUuid: row.productUuid, mode: 'RECONCILE_BATCH' });
     this.inventoryTab.set('adjustment');
-  }
-
-  reconcileDifference(): number {
-    const stock = this.selected() as Stock | null;
-    if (!stock) return 0;
-    const counted = Number(this.reconcileForm.controls.physicalQuantity.value ?? 0);
-    return Math.round(((counted - Number(stock.quantity)) + Number.EPSILON) * 1000) / 1000;
-  }
-
-  submitReconcile(): void {
-    const stock = this.selected() as Stock | null;
-    if (!stock || this.reconcileForm.invalid || this.saving()) { this.reconcileForm.markAllAsTouched(); return; }
-    this.saving.set(true);
-    const v = this.reconcileForm.getRawValue();
-    this.http.post(`${this.base}/inventory/products/${stock.productUuid}/reconcile`, {
-      physicalQuantity: Number(v.physicalQuantity),
-      reason: v.reason,
-      notes: v.notes || undefined
-    }).pipe(finalize(() => this.saving.set(false)))
-      .subscribe({
-        next: () => {
-          this.showReconcile.set(false);
-          this.selected.set(null);
-          this.toast.success('Physical stock reconciliation recorded.');
-          this.loadInventorySummary();
-          this.loadStock();
-          this.loadStockOptions();
-        },
-        error: e => this.toast.error(e?.error?.message || 'Stock reconciliation failed.')
-      });
-  }
-  /**
-   * Load every active product's current stock for the Add stock selector.
-   * The API caps page size at 100, so fetch the remaining pages explicitly.
-   */
-  loadStockOptions(): void {
-    this.stockOptionsLoading.set(true);
-    const url = `${this.base}/inventory/stock/paged`;
-    const params = new HttpParams().set('page', '0').set('size', '100').set('sortBy', 'productName').set('sortDir', 'asc');
-    this.http.get<Page<Stock>>(url, { params }).subscribe({
-      next: first => {
-        const pages = Math.max(1, Number(first.totalPages ?? 1));
-        if (pages <= 1) {
-          this.stockOptions.set(first.content ?? []);
-          this.stockOptionsLoading.set(false);
-          return;
-        }
-        const requests = Array.from({ length: pages - 1 }, (_, index) => {
-          const pageParams = new HttpParams().set('page', String(index + 1)).set('size', '100').set('sortBy', 'productName').set('sortDir', 'asc');
-          return this.http.get<Page<Stock>>(url, { params: pageParams });
-        });
-        forkJoin(requests).pipe(finalize(() => this.stockOptionsLoading.set(false))).subscribe({
-          next: rest => this.stockOptions.set([...(first.content ?? []), ...rest.flatMap(page => page.content ?? [])]),
-          error: () => this.toast.error('Product stock options could not be loaded.')
-        });
-      },
-      error: () => { this.stockOptions.set([]); this.stockOptionsLoading.set(false); this.toast.error('Product stock options could not be loaded.'); }
-    });
   }
 
   onEmbeddedProductsSaved(): void {
     this.inventoryTab.set(this.canViewProducts ? 'products' : 'stock');
     this.loadInventorySummary();
     this.loadStock();
-    this.loadStockOptions();
   }
 
   openNewStockAdjustment(): void {
@@ -1284,18 +1209,6 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
       mode
     });
     this.inventoryTab.set('adjustment');
-  }
-  selectAdjustmentProduct(productUuid: string): void {
-    this.selected.set(this.stockOptions().find(item => item.productUuid === productUuid) ?? null);
-  }
-  adjustStock(): void {
-    const stock = this.selected() as Stock | null;
-    if (!stock) { this.toast.error('Select a product before adjusting stock.'); return; }
-    if (this.adjustmentForm.invalid || this.saving()) { this.adjustmentForm.markAllAsTouched(); return; }
-    const v = this.adjustmentForm.getRawValue(); this.saving.set(true);
-    this.http.post(`${this.base}/inventory/products/${stock.productUuid}/adjustments`, v).pipe(finalize(() => this.saving.set(false)))
-      .subscribe({ next: () => { this.showAdjust.set(false); this.selected.set(null); this.toast.success('Inventory adjustment saved.'); this.loadStock(); this.loadStockOptions(); },
-        error: () => this.toast.error('Stock adjustment failed. Verify the quantity and reason.') });
   }
 
   loadRegisters(): void {
@@ -1841,7 +1754,6 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   onMrpBatchStockChanged(): void {
     this.loadInventorySummary();
     this.loadStock();
-    this.loadStockOptions();
   }
 
   hasCashDifference(value: number | null | undefined): boolean { return Number(value ?? 0) !== 0; }
@@ -1850,7 +1762,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
     const next = this.page() + delta; if (next < 0 || next >= this.totalPages()) return;
     this.page.set(next);
     if (this.type() === 'purchases') this.loadPurchases();
-    if (this.type() === 'inventory') { this.loadStock(); this.loadStockOptions(); }
+    if (this.type() === 'inventory') { this.loadStock(); }
     if (this.type() === 'daily-closing') this.loadClosings();
   }
   selectedStockCount(): number {
