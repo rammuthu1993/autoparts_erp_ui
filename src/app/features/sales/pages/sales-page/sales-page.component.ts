@@ -5,7 +5,7 @@ import { SalesPaymentDialogComponent } from '../../components/sales-payment-dial
 import { SalesDetailsDialogComponent } from '../../components/sales-details-dialog/sales-details-dialog.component';
 import { SalesCreateDialogComponent } from '../../components/sales-create-dialog/sales-create-dialog.component';
 import { CommonModule, DatePipe } from '@angular/common';
-import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { catchError, finalize, forkJoin, map, Observable, of } from 'rxjs';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { Router } from '@angular/router';
@@ -32,7 +32,7 @@ interface SalesTaxPreview {
 }
 import { SalesService } from '../../services/sales.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
-import { SearchableSubOption } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
+import { AppSearchableSelectComponent, SearchableSubOption } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 import { BillConfirmDialogComponent, BillConfirmSummary } from '../../../../shared/components/bill-confirm-dialog/bill-confirm-dialog.component';
@@ -40,7 +40,7 @@ import { BillConfirmDialogComponent, BillConfirmSummary } from '../../../../shar
 @Component({
   selector: 'app-sales-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, SalesCancellationDialogComponent, SalesPaymentDialogComponent, SalesDetailsDialogComponent, SalesCreateDialogComponent, SkeletonComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, DatePipe, SalesCancellationDialogComponent, SalesPaymentDialogComponent, SalesDetailsDialogComponent, SalesCreateDialogComponent, SkeletonComponent, AppSearchableSelectComponent, AppIconComponent, AppTooltipDirective, BillConfirmDialogComponent],
   templateUrl: './sales-page.component.html',
   styleUrl: './sales-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -886,6 +886,23 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
       })
     );
   };
+
+  readonly searchBillingCustomers = (query: string): Observable<CustomerLookup[]> => {
+    return this.service.searchCustomers(query).pipe(
+      map(matches => {
+        const active = matches.filter(customer => customer.active);
+        const byUuid = new Map(this.customers().map(customer => [customer.uuid, customer]));
+        active.forEach(customer => byUuid.set(customer.uuid, customer));
+        this.customers.set([...byUuid.values()]);
+        return active;
+      })
+    );
+  };
+
+  readonly customerFilterValue = (customer: CustomerLookup) => customer?.uuid ?? '';
+  readonly customerFilterDisplay = (customer: CustomerLookup) => customer?.customerName ?? '';
+  readonly customerFilterDetail = (customer: CustomerLookup) =>
+    [customer?.customerCode, customer?.phone].filter(Boolean).join(' · ');
 
   retryStockLoad(): void { this.loadStock(); }
 

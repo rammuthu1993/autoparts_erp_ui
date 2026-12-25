@@ -3,8 +3,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { catchError, debounceTime, distinctUntilChanged, forkJoin, map, Observable, of, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, Observable, of, Subject, switchMap } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
+import { RemoteSearchService } from '../../../../core/services/remote-search.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppSearchableSelectComponent } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
@@ -50,6 +51,7 @@ export class MrpBatchesTabComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly remoteSearch = inject(RemoteSearchService);
   private readonly base = `${API_BASE_URL}/api/v1/inventory/mrp-batches`;
   private readonly apiBase = `${API_BASE_URL}/api/v1`;
 
@@ -221,22 +223,8 @@ export class MrpBatchesTabComponent implements OnInit {
     `MRP ₹${Number(product?.sellingPrice ?? 0).toLocaleString('en-IN')} · Sales disc ${Number(product?.salesPercentage ?? 0).toFixed(2)}% · Unit ${product?.unit || 'PCS'}`;
 
   readonly searchProducts = (query: string): Observable<ProductLookup[]> => {
-    const normalized = query.trim();
-    if (!normalized) return of([]);
-    const loadPage = (page: number) => this.http.get<PageResponse<ProductLookup>>(
-      `${this.apiBase}/products/search`,
-      { params: new HttpParams().set('q', normalized).set('page', String(page)).set('size', '100') }
-    );
-    return loadPage(0).pipe(
-      map(first => ({ first, pages: Math.max(1, Number(first.totalPages ?? 1)) })),
-      switchMap(({ first, pages }) => {
-        const remaining = Array.from({ length: pages - 1 }, (_, index) => loadPage(index + 1));
-        return remaining.length
-          ? forkJoin(remaining).pipe(map(rest => [...(first.content ?? []), ...rest.flatMap(p => p.content ?? [])]))
-          : of(first.content ?? []);
-      }),
-      map(matches => {
-        const active = matches.filter(p => p.active);
+    return this.remoteSearch.searchProducts<ProductLookup>(query).pipe(
+      map(active => {
         const byUuid = new Map(this.productOptions().map(p => [p.uuid, p]));
         active.forEach(p => byUuid.set(p.uuid, p));
         this.productOptions.set([...byUuid.values()]);

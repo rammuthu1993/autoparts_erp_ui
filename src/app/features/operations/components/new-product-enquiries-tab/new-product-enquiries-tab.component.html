@@ -112,7 +112,7 @@
   <section class="card">
     <header class="card-head">
       <h3>Saved New Product Enquiries</h3>
-      <input [ngModel]="search()" (ngModelChange)="search.set($event); page.set(0); loadEnquiries()" placeholder="Search product, brand, category, or ref #…">
+      <input [ngModel]="search()" (ngModelChange)="onSearchChange($event)" placeholder="Search product, part no, brand, category, or ref #…">
     </header>
 
     <div class="table-scroll">

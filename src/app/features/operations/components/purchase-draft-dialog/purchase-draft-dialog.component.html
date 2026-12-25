@@ -15,6 +15,7 @@
             placeholder="Search supplier"
             emptyText="No matching suppliers"
             [options]="vm.suppliers()"
+            [remoteSearchFn]="vm.remotePurchaseSupplierSearch"
             [valueFn]="supplierValue"
             [displayFn]="supplierDisplay"
             (selectionChange)="vm.onPurchaseSupplierSelected()"

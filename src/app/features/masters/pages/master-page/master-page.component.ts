@@ -9,7 +9,7 @@ import { PartyDetailsDialogComponent } from '../../components/party-details-dial
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, map, of, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, map, of, Subject, Subscription, switchMap } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import * as XLSX from 'xlsx';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
@@ -116,6 +116,7 @@ export class MasterPageComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly search$ = new Subject<string>();
   private readonly filterChange$ = new Subject<void>();
+  private activeLoadSub?: Subscription;
 
   readonly config = signal<MasterConfig>(this.buildConfig('products'));
   readonly rows = signal<MasterRecord[]>([]);
@@ -251,7 +252,7 @@ export class MasterPageComponent implements OnInit {
     if (type === 'categories') this.loadCategoryParentLookup();
 
     this.search$.pipe(
-      debounceTime(300),
+      debounceTime(250),
       distinctUntilChanged(),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(term => {
@@ -575,9 +576,10 @@ export class MasterPageComponent implements OnInit {
   }
 
   load(): void {
+    this.activeLoadSub?.unsubscribe();
     this.loading.set(true);
     this.loadError.set(null);
-    this.service.list<MasterRecord>(
+    this.activeLoadSub = this.service.list<MasterRecord>(
       this.config().type,
       this.page(),
       this.pageSize,

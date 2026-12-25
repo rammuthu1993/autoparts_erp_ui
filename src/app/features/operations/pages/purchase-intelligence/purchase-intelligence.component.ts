@@ -9,7 +9,9 @@ import * as XLSX from 'xlsx';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { RemoteSearchService } from '../../../../core/services/remote-search.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { AppSearchableSelectComponent } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
@@ -108,6 +110,7 @@ export interface SupplierOption {
     DatePipe,
     DecimalPipe,
     AppIconComponent,
+    AppSearchableSelectComponent,
     SkeletonComponent,
     AppTooltipDirective
   ],
@@ -121,6 +124,7 @@ export class PurchaseIntelligenceComponent implements OnInit {
   private readonly auth = inject(AuthStateService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly remoteSearch = inject(RemoteSearchService);
   private readonly base = `${API_BASE_URL}/api/v1`;
 
   private matrixRequest: Subscription | null = null;
@@ -212,9 +216,18 @@ export class PurchaseIntelligenceComponent implements OnInit {
     return list.filter(h => h.purchaseStatus === status);
   });
 
+  readonly searchProducts = (query: string) => this.remoteSearch.searchProducts<ProductOption & { active?: boolean }>(query);
+  readonly searchSuppliers = (query: string) => this.remoteSearch.searchSuppliers<SupplierOption & { active?: boolean }>(query);
+  readonly productValue = (p: ProductOption) => p?.uuid ?? '';
+  readonly productDisplay = (p: ProductOption) => p ? `${p.name} (${p.partNo || p.productCode})` : '';
+  readonly productDetail = (p: ProductOption) => [p?.productCode, p?.partNo ? `Part: ${p.partNo}` : null].filter(Boolean).join(' · ');
+  readonly supplierValue = (s: SupplierOption) => s?.uuid ?? '';
+  readonly supplierDisplay = (s: SupplierOption) => s?.supplierName ?? '';
+  readonly supplierDetail = (s: SupplierOption) => s?.supplierCode ?? '';
+
   ngOnInit(): void {
     this.searchInput$
-      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.page.set(0);
         this.loadMatrix();
@@ -224,18 +237,24 @@ export class PurchaseIntelligenceComponent implements OnInit {
   }
 
   private loadLookups(): void {
-    this.http.get<any>(`${this.base}/products/paged`, { params: { page: 0, size: 500, sortBy: 'name', sortDir: 'asc' } })
-      .pipe(catchError(() => of({ content: [] })))
-      .subscribe(r => this.products.set(r.content ?? []));
-    this.http.get<any>(`${this.base}/suppliers/paged`, { params: { page: 0, size: 200, sortBy: 'supplierName', sortDir: 'asc' } })
-      .pipe(catchError(() => of({ content: [] })))
-      .subscribe(r => this.suppliers.set(r.content ?? []));
     this.http.get<any>(`${this.base}/product-brands/paged`, { params: { page: 0, size: 200, sortBy: 'name', sortDir: 'asc' } })
       .pipe(catchError(() => of({ content: [] })))
       .subscribe(r => this.brands.set(r.content ?? []));
     this.http.get<any>(`${this.base}/product-categories/paged`, { params: { page: 0, size: 200, sortBy: 'name', sortDir: 'asc' } })
       .pipe(catchError(() => of({ content: [] })))
       .subscribe(r => this.categories.set(r.content ?? []));
+  }
+
+  onProductFilterChange(uuid: string | null): void {
+    this.productUuid.set(uuid || '');
+    this.page.set(0);
+    this.loadMatrix();
+  }
+
+  onSupplierFilterChange(uuid: string | null): void {
+    this.supplierUuid.set(uuid || '');
+    this.page.set(0);
+    this.loadMatrix();
   }
 
   switchView(view: PurchaseIntelView): void {

@@ -17,6 +17,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, fromEvent, of, Subject, Subscription, filter, map, switchMap, tap } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
+import { RemoteSearchService } from '../../../../core/services/remote-search.service';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { BillingFocusService } from '../../../../core/billing/billing-focus.service';
@@ -86,6 +87,7 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly billingFocus = inject(BillingFocusService);
+  private readonly remoteSearch = inject(RemoteSearchService);
   private readonly base = `${API_BASE_URL}/api/v1`;
 
   readonly type = signal<OperationType>('purchases');
@@ -441,23 +443,25 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
   /** Server-side product autocomplete for Purchase Entry. Searches every page
    * returned for the typed query; it never loads the product catalogue upfront. */
   readonly remotePurchaseProductSearch = (query: string) => this.searchPurchaseProducts(query);
+  readonly remotePurchaseSupplierSearch = (query: string) => this.searchPurchaseSuppliers(query);
+
+  private searchPurchaseSuppliers(query: string) {
+    return this.remoteSearch.searchSuppliers<Supplier>(query).pipe(
+      tap(suppliers => {
+        const byId = new Map(this.suppliers().map(s => [s.id, s]));
+        suppliers.forEach(s => byId.set(s.id, s));
+        this.suppliers.set([...byId.values()]);
+      })
+    );
+  }
 
   private searchPurchaseProducts(query: string) {
-    const normalized = query.trim();
-    if (!normalized) return of([] as Product[]);
-    const loadPage = (page: number) => this.http.get<Page<Product>>(`${this.base}/products/search`, {
-      params: new HttpParams().set('q', normalized).set('page', String(page)).set('size', '100')
-    });
-    return loadPage(0).pipe(
-      map(first => ({ first, pages: Math.max(1, Number(first.totalPages ?? 1)) })),
-      switchMap(({ first, pages }) => {
-        const remaining = Array.from({ length: pages - 1 }, (_, index) => loadPage(index + 1));
-        return remaining.length
-          ? forkJoin(remaining).pipe(map(rest => [...(first.content ?? []), ...rest.flatMap(page => page.content ?? [])]))
-          : of(first.content ?? []);
-      }),
-      map(products => products.filter(product => product.active)),
-      tap(products => this.products.set(products))
+    return this.remoteSearch.searchProducts<Product>(query).pipe(
+      tap(products => {
+        const byId = new Map(this.products().map(p => [p.id, p]));
+        products.forEach(p => byId.set(p.id, p));
+        this.products.set([...byId.values()]);
+      })
     );
   }
 
@@ -800,6 +804,33 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
           return;
         }
         this.editingPurchaseUuid.set(purchase.uuid);
+        if (purchase.supplierId && !this.suppliers().some(s => s.id === purchase.supplierId)) {
+          this.suppliers.set([
+            ...this.suppliers(),
+            { id: purchase.supplierId, uuid: '', supplierName: purchase.supplierName || `Supplier #${purchase.supplierId}`, active: true }
+          ]);
+        }
+        const seededProducts = new Map(this.products().map(p => [p.id, p]));
+        for (const line of purchase.products ?? []) {
+          if (line.productId && !seededProducts.has(line.productId)) {
+            seededProducts.set(line.productId, {
+              id: line.productId,
+              uuid: line.uuid ?? '',
+              productCode: line.productCode ?? '',
+              name: line.productName ?? '',
+              partNo: line.partNo ?? '',
+              purchasePrice: Number(line.purchasePrice ?? 0),
+              sellingPrice: Number(line.mrp ?? 0),
+              purchasePercentage: Number(line.purchasePercentage ?? 0),
+              salesPercentage: Number(line.salesPercentage ?? 0),
+              minimumStock: 0,
+              unit: 'PCS',
+              active: true
+            });
+          }
+        }
+        this.products.set([...seededProducts.values()]);
+
         this.purchaseForm.reset({
           supplierId: purchase.supplierId,
           supplierInvoiceNo: purchase.supplierInvoiceNo,
@@ -813,6 +844,9 @@ export class OperationsPageComponent implements OnInit, OnDestroy, BillingFocusD
             productId: line.productId,
             quantity: Number(line.quantity),
             purchasePrice: Number(line.purchasePrice),
+            mrp: Number(line.mrp ?? 0),
+            purchasePercentage: Number(line.purchasePercentage ?? 0),
+            salesPercentage: Number(line.salesPercentage ?? 0),
             discountAmount: Number(line.discountAmount ?? 0),
             taxPercent: Number(line.taxPercent ?? 0)
           });

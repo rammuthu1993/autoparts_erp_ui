@@ -3,9 +3,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, effect, HostListener, inject, input, OnInit, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { debounceTime, finalize, Subject } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, of, Subject, Subscription, switchMap } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { RemoteSearchService } from '../../../../core/services/remote-search.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 
@@ -46,6 +47,7 @@ interface ProductSearchHit {
   unit?: string;
   qty?: number;
   minimumStock?: number;
+  active?: boolean;
 }
 
 @Component({
@@ -86,6 +88,9 @@ export class NeededProductsTabComponent implements OnInit {
   } | null>(null);
   private activeSearchInput: HTMLInputElement | null = null;
   private readonly search$ = new Subject<string>();
+  private readonly savedSearch$ = new Subject<string>();
+  private readonly remoteSearch = inject(RemoteSearchService);
+  private savedListsSub?: Subscription;
 
   // Saved lists
   readonly savedLists = signal<SavedRequirementList[]>([]);
@@ -126,8 +131,31 @@ export class NeededProductsTabComponent implements OnInit {
   ngOnInit(): void {
     this.loadSavedLists();
     this.search$
-      .pipe(debounceTime(260), takeUntilDestroyed(this.destroyRef))
-      .subscribe(q => this.fetchProducts(q));
+      .pipe(
+        debounceTime(250),
+        distinctUntilChanged(),
+        switchMap(q => {
+          this.searchingProducts.set(true);
+          return this.remoteSearch.searchProducts<ProductSearchHit>(q).pipe(
+            catchError(() => of([] as ProductSearchHit[])),
+            finalize(() => this.searchingProducts.set(false))
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(list => this.productResults.set(list));
+
+    this.savedSearch$
+      .pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.savedPage.set(0);
+        this.loadSavedLists();
+      });
+  }
+
+  onSavedSearchChange(value: string): void {
+    this.savedSearch.set(value);
+    this.savedSearch$.next(value);
   }
 
   onRowNameChange(index: number, value: string, inputEl?: HTMLInputElement): void {
@@ -285,18 +313,10 @@ export class NeededProductsTabComponent implements OnInit {
 
   private fetchProducts(q: string): void {
     this.searchingProducts.set(true);
-    const params = new HttpParams().set('q', q).set('page', '0').set('size', '15');
-    this.http
-      .get<ProductSearchHit[] | { content?: ProductSearchHit[]; items?: ProductSearchHit[] }>(
-        `${API_BASE_URL}/api/v1/products/search`,
-        { params }
-      )
+    this.remoteSearch.searchProducts<ProductSearchHit>(q)
       .pipe(finalize(() => this.searchingProducts.set(false)))
       .subscribe({
-        next: res => {
-          const list = Array.isArray(res) ? res : (res?.content ?? res?.items ?? []);
-          this.productResults.set(list);
-        },
+        next: list => this.productResults.set(list),
         error: () => this.productResults.set([]),
       });
   }
@@ -386,6 +406,7 @@ export class NeededProductsTabComponent implements OnInit {
   }
 
   loadSavedLists(): void {
+    this.savedListsSub?.unsubscribe();
     this.loadingLists.set(true);
     let params = new HttpParams()
       .set('page', String(this.savedPage()))
@@ -393,7 +414,7 @@ export class NeededProductsTabComponent implements OnInit {
     if (this.savedStatusFilter()) params = params.set('status', this.savedStatusFilter());
     if (this.savedSearch().trim()) params = params.set('search', this.savedSearch().trim());
 
-    this.http
+    this.savedListsSub = this.http
       .get<{ content: SavedRequirementList[]; totalPages: number }>(`${this.base}/paged`, { params })
       .pipe(finalize(() => this.loadingLists.set(false)))
       .subscribe({

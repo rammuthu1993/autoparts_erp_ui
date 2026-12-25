@@ -95,7 +95,7 @@
     <header class="card-head">
       <h3>Previous Saved Purchase Orders</h3>
       <div class="filter-row">
-        <input [ngModel]="savedSearch()" (ngModelChange)="savedSearch.set($event); savedPage.set(0); loadSavedLists()" placeholder="Search saved purchase orders…">
+        <input [ngModel]="savedSearch()" (ngModelChange)="onSavedSearchChange($event)" placeholder="Search saved purchase orders…">
       </div>
     </header>
 

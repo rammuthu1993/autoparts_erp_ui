@@ -42,15 +42,19 @@
       <span>To date</span>
       <input type="date" [value]="toDateFilter()" (change)="toDateFilter.set($any($event.target).value)" />
     </label>
-    <label class="filter-field">
+    <div class="filter-field">
       <span>Customer</span>
-      <select [value]="customerFilter()" (change)="customerFilter.set($any($event.target).value)">
-        <option value="">All customers</option>
-        @for (customer of customers(); track customer.uuid) {
-          <option [value]="customer.uuid">{{ customer.customerName }}</option>
-        }
-      </select>
-    </label>
+      <app-searchable-select
+        [ngModel]="customerFilter() || null"
+        (ngModelChange)="customerFilter.set($event || ''); page.set(0); load()"
+        [options]="customers()"
+        [remoteSearchFn]="searchBillingCustomers"
+        [valueFn]="customerFilterValue"
+        [displayFn]="customerFilterDisplay"
+        [detailFn]="customerFilterDetail"
+        placeholder="Search customer…"
+        emptyText="No matching customers" />
+    </div>
     <label class="filter-field">
       <span>Payment method</span>
       <select [value]="paymentMethodFilter()" (change)="paymentMethodFilter.set($any($event.target).value)">

@@ -51,24 +51,30 @@
         <span>To date</span>
         <input type="date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event); periodPreset.set('CUSTOM'); page.set(0); loadMatrix()">
       </label>
-      <label class="control-field">
+      <div class="control-field">
         <span>Product</span>
-        <select [ngModel]="productUuid()" (ngModelChange)="productUuid.set($event); page.set(0); loadMatrix()">
-          <option value="">All products</option>
-          @for (p of products(); track p.uuid) {
-            <option [value]="p.uuid">{{ p.name }} ({{ p.partNo || p.productCode }})</option>
-          }
-        </select>
-      </label>
-      <label class="control-field">
+        <app-searchable-select
+          [ngModel]="productUuid() || null"
+          (ngModelChange)="onProductFilterChange($event)"
+          [remoteSearchFn]="searchProducts"
+          [valueFn]="productValue"
+          [displayFn]="productDisplay"
+          [detailFn]="productDetail"
+          placeholder="Search product, part no, barcode…"
+          emptyText="No matching products" />
+      </div>
+      <div class="control-field">
         <span>Supplier</span>
-        <select [ngModel]="supplierUuid()" (ngModelChange)="supplierUuid.set($event); page.set(0); loadMatrix()">
-          <option value="">All suppliers</option>
-          @for (s of suppliers(); track s.uuid) {
-            <option [value]="s.uuid">{{ s.supplierName }}</option>
-          }
-        </select>
-      </label>
+        <app-searchable-select
+          [ngModel]="supplierUuid() || null"
+          (ngModelChange)="onSupplierFilterChange($event)"
+          [remoteSearchFn]="searchSuppliers"
+          [valueFn]="supplierValue"
+          [displayFn]="supplierDisplay"
+          [detailFn]="supplierDetail"
+          placeholder="Search supplier…"
+          emptyText="No matching suppliers" />
+      </div>
       <label class="control-field">
         <span>Brand</span>
         <select [ngModel]="brandUuid()" (ngModelChange)="brandUuid.set($event); page.set(0); loadMatrix()">

@@ -1,8 +1,9 @@
 import { CommonModule, DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Component, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
@@ -54,7 +55,10 @@ export interface NewProductEnquiry {
 export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly base = `${API_BASE_URL}/api/v1/inventory/new-product-enquiries`;
+  private readonly search$ = new Subject<string>();
+  private enquiriesSub?: Subscription;
 
   readonly editingUuid = signal<string | null>(null);
   readonly activeRefNumber = signal<string>('');
@@ -82,7 +86,18 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
   private cameraStream: MediaStream | null = null;
 
   ngOnInit(): void {
+    this.search$
+      .pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.page.set(0);
+        this.loadEnquiries();
+      });
     this.loadEnquiries();
+  }
+
+  onSearchChange(value: string): void {
+    this.search.set(value);
+    this.search$.next(value);
   }
 
   ngOnDestroy(): void {
@@ -352,11 +367,12 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
   }
 
   loadEnquiries(): void {
+    this.enquiriesSub?.unsubscribe();
     this.loading.set(true);
     let params = new HttpParams().set('page', String(this.page())).set('size', '20');
     if (this.search().trim()) params = params.set('search', this.search().trim());
 
-    this.http
+    this.enquiriesSub = this.http
       .get<{ content: NewProductEnquiry[]; totalPages: number }>(`${this.base}/paged`, { params })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
