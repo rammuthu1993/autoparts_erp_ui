@@ -1,12 +1,19 @@
 <div class="backdrop" (click)="$event.target === $event.currentTarget && vm.showOpenSession.set(false)">
-  <section class="modal" (click)="$event.stopPropagation()">
+  <section class="modal wide" (click)="$event.stopPropagation()">
     <header>
       <div>
-        <h2>Open cash session</h2>
+        <h2>Open {{ vm.fundLabel(vm.openingForm.controls.fundType.value ?? 'PETTY_CASH') }} session &amp; reconcile</h2>
         <p>{{ register.registerCode }} · {{ register.name }}</p>
       </div>
       <button class="close" type="button" (click)="vm.showOpenSession.set(false)">×</button>
     </header>
+    @if (vm.openingPreview(); as prev) {
+      <div class="detail-lines" style="margin-bottom: 0.75rem;">
+        <div><span>Previous verified closing</span><strong>{{ vm.money(prev.previousClosingBalance ?? 0) }}</strong></div>
+        <div><span>Expected opening balance</span><strong>{{ vm.money(prev.expectedOpeningBalance ?? 0) }}</strong></div>
+        <div><span>Variance tolerance</span><strong>±{{ vm.money(prev.toleranceAmount ?? 0) }}</strong></div>
+      </div>
+    }
     <form [formGroup]="vm.openingForm" (ngSubmit)="vm.confirmOpenSession()" class="form-grid" appFormValidation>
       <label class="wide-field">Fund type *
         <select formControlName="fundType">
@@ -14,12 +21,24 @@
           <option value="ACCOUNT">Account (Bank / UPI / Card)</option>
         </select>
       </label>
-      <label class="wide-field">Opening {{ vm.openingForm.controls.fundType.value === 'ACCOUNT' ? 'account' : 'cash' }} balance (₹) *
+      <label class="wide-field">Actual opening {{ vm.openingForm.controls.fundType.value === 'ACCOUNT' ? 'account' : 'cash' }} balance (₹) *
         <input type="number" min="0" step="0.01" formControlName="openingBalance">
         @if (vm.openingForm.controls.openingBalance.invalid && (vm.openingForm.controls.openingBalance.dirty || vm.openingForm.controls.openingBalance.touched)) {
           <small class="field-error">Enter a valid non-negative opening balance.</small>
         }
       </label>
+      @if (vm.openingVariance() !== 0) {
+        <div class="wide-field detail-total">
+          <span>Opening variance (Actual − Expected)</span>
+          <strong class="warn">{{ vm.money(vm.openingVariance()) }} ({{ vm.openingVariance() > 0 ? 'Excess' : 'Shortage' }})</strong>
+        </div>
+        <label class="wide-field">Variance reason (min 5 characters) *
+          <textarea rows="2" maxlength="500" formControlName="explanation" placeholder="Enter reason for opening variance (at least 5 characters)"></textarea>
+          @if ((vm.openingForm.controls.explanation.value?.trim()?.length ?? 0) < 5 && (vm.openingForm.controls.explanation.dirty || vm.openingForm.controls.explanation.touched)) {
+            <small class="field-error">Enter at least 5 characters explaining the variance.</small>
+          }
+        </label>
+      }
       <label class="wide-field">Opening notes
         <textarea rows="2" maxlength="500" formControlName="openingNotes" placeholder="Optional shift handover notes"></textarea>
         @if (vm.openingForm.controls.openingNotes.hasError('maxlength')) {
@@ -28,7 +47,7 @@
       </label>
       <footer class="wide-field">
         <button type="button" class="secondary" (click)="vm.showOpenSession.set(false)">Cancel</button>
-        <button type="submit" class="primary" [disabled]="vm.saving() || vm.openingForm.invalid">{{ vm.saving() ? 'Opening…' : 'Open session' }}</button>
+        <button type="submit" class="primary" [disabled]="vm.saving() || vm.openingForm.invalid">{{ vm.saving() ? 'Opening…' : 'Confirm & open session' }}</button>
       </footer>
     </form>
   </section>

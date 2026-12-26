@@ -94,9 +94,9 @@
     <div class="toolbar">
       <button type="button" [class]="cashTab() === 'registers' ? 'primary' : 'secondary'" (click)="cashTab.set('registers'); loadRegisters()">Registers</button>
       <button type="button" [class]="cashTab() === 'sessions' ? 'primary' : 'secondary'" (click)="cashTab.set('sessions'); loadSessionHistory()">Session history</button>
+      <button type="button" [class]="cashTab() === 'movements' ? 'primary' : 'secondary'" (click)="openDefaultMovementsTab()">Cash movements</button>
       @if (myActiveCashSession(); as activeSess) {
         <span class="pill">Active session: {{ activeSess.registerName }} ({{ money(activeSess.expectedClosingBalance) }})</span>
-        <button type="button" class="secondary" (click)="openMovementsTab(activeSess.uuid)">Cash movements</button>
       } @else {
         <span class="pill warning">No active cash session open for your user</span>
       }
@@ -266,7 +266,15 @@
             <div><span><strong>Petty Cash</strong></span><span class="pill" [class.warning]="registerFundSessions()[r.uuid]?.PETTY_CASH?.status === 'OPEN'">{{ registerFundSessions()[r.uuid]?.PETTY_CASH?.status || 'NO SESSION' }}</span></div>
             @if (registerFundSessions()[r.uuid]?.PETTY_CASH; as petty) {
               <div><span>Opening</span><strong>{{ money(petty.openingBalance) }}</strong></div>
-              <div><span>Expected</span><strong>{{ money(petty.expectedClosingBalance) }}</strong></div>
+              <div><span>Cash IN / OUT</span><strong>{{ money(petty.totalCashIn) }} / {{ money(petty.totalCashOut) }}</strong></div>
+              <div><span>Expected balance</span><strong>{{ money(petty.expectedClosingBalance) }}</strong></div>
+              @if (petty.status === 'CLOSED') {
+                <div><span>Last verified actual</span><strong>{{ petty.actualClosingBalance !== null && petty.actualClosingBalance !== undefined ? money(petty.actualClosingBalance) : '—' }}</strong></div>
+                <div><span>Latest variance</span><strong [class.warning-text]="hasCashDifference(petty.difference)">{{ petty.difference !== null && petty.difference !== undefined ? money(petty.difference) : '—' }}</strong></div>
+              }
+              @if (petty.lastTransactionAt) {
+                <div><span>Last transaction</span><small>{{ petty.lastTransactionAt | date:'dd MMM, h:mm a' }}</small></div>
+              }
             }
             <div class="register-actions" style="margin-top: 0.5rem;">
               @if (registerFundSessions()[r.uuid]?.PETTY_CASH?.status === 'OPEN') {
@@ -281,7 +289,15 @@
             <div><span><strong>Account (Bank)</strong></span><span class="pill" [class.warning]="registerFundSessions()[r.uuid]?.ACCOUNT?.status === 'OPEN'">{{ registerFundSessions()[r.uuid]?.ACCOUNT?.status || 'NO SESSION' }}</span></div>
             @if (registerFundSessions()[r.uuid]?.ACCOUNT; as acct) {
               <div><span>Opening</span><strong>{{ money(acct.openingBalance) }}</strong></div>
-              <div><span>Expected</span><strong>{{ money(acct.expectedClosingBalance) }}</strong></div>
+              <div><span>Funds IN / OUT</span><strong>{{ money(acct.totalCashIn) }} / {{ money(acct.totalCashOut) }}</strong></div>
+              <div><span>Expected balance</span><strong>{{ money(acct.expectedClosingBalance) }}</strong></div>
+              @if (acct.status === 'CLOSED') {
+                <div><span>Last verified actual</span><strong>{{ acct.actualClosingBalance !== null && acct.actualClosingBalance !== undefined ? money(acct.actualClosingBalance) : '—' }}</strong></div>
+                <div><span>Latest variance</span><strong [class.warning-text]="hasCashDifference(acct.difference)">{{ acct.difference !== null && acct.difference !== undefined ? money(acct.difference) : '—' }}</strong></div>
+              }
+              @if (acct.lastTransactionAt) {
+                <div><span>Last transaction</span><small>{{ acct.lastTransactionAt | date:'dd MMM, h:mm a' }}</small></div>
+              }
             }
             <div class="register-actions" style="margin-top: 0.5rem;">
               @if (registerFundSessions()[r.uuid]?.ACCOUNT?.status === 'OPEN') {
@@ -295,6 +311,44 @@
         </article>
       } @empty { <div class="empty-card">No cash registers configured.</div> }
     </div>
+
+    @if (pendingOpeningReconciliations().length > 0) {
+      <section class="table-card" style="margin-top: 1.25rem;">
+        <div class="open-session-heading" style="padding: 12px 16px;">
+          <div>
+            <strong>Pending Opening Balance Reconciliations ({{ pendingOpeningReconciliations().length }})</strong>
+            <p>Opening variances exceeding tolerance require manager approval before the session can open.</p>
+          </div>
+        </div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Date</th><th>Register</th><th>Fund</th><th class="right">Expected</th><th class="right">Actual</th><th class="right">Variance</th><th>Reason</th><th>Submitted By</th><th>Actions</th></tr></thead>
+          <tbody>
+            @for (rec of pendingOpeningReconciliations(); track rec.uuid) {
+              <tr>
+                <td>{{ rec.businessDate }}</td>
+                <td class="strong">{{ rec.registerName }}</td>
+                <td><span class="pill">{{ fundLabel(rec.fundType) }}</span></td>
+                <td class="right">{{ money(rec.expectedOpeningBalance) }}</td>
+                <td class="right">{{ money(rec.actualOpeningBalance) }}</td>
+                <td class="right warning-text">{{ money(rec.differenceAmount) }}</td>
+                <td>{{ rec.reasonCode }} — {{ rec.explanation }}</td>
+                <td>{{ rec.submittedByUsername }}</td>
+                <td>
+                  @if (canApproveCashVariance) {
+                    <div class="erp-action-group">
+                      <button type="button" class="primary" (click)="approveOpeningReconciliation(rec.uuid)" [disabled]="saving()">Approve</button>
+                      <button type="button" class="secondary" (click)="rejectOpeningReconciliation(rec.uuid)" [disabled]="saving()">Reject</button>
+                    </div>
+                  } @else {
+                    <span class="pill warning">Pending Manager</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      </section>
+    }
   }
 
   @if (!loading() && type() === 'cash-register' && cashTab() === 'sessions') {
@@ -340,7 +394,7 @@
 
   @if (!loading() && type() === 'cash-register' && cashTab() === 'movements') {
     <section class="closing-action">
-      <div><strong>External cash movement</strong><p>Record money brought into the active cash session from outside the business, or money withdrawn from the session for an external purpose. This is not a transfer between Petty Cash and Account.</p></div>
+      <div><strong>External cash movement</strong><p>Record money brought into the active cash session from outside the business, or money withdrawn from the session for an external purpose. Posted movements cannot be edited or deleted—use Reversal to correct mistakes.</p></div>
       <form [formGroup]="manualMovementForm" (ngSubmit)="createManualMovement()" class="closing-form" appFormValidation>
         <select formControlName="fundType" aria-label="Destination or source fund" (change)="onExternalMovementFundChange()">
           <option value="PETTY_CASH">Petty Cash</option>
@@ -350,35 +404,105 @@
           <option value="IN">External money IN</option>
           <option value="OUT">External money OUT</option>
         </select>
+        <select formControlName="categoryId" aria-label="Movement category">
+          <option [ngValue]="null">Select category…</option>
+          @for (cat of movementCategories(); track cat.id) {
+            <option [ngValue]="cat.id">{{ cat.name }} ({{ cat.direction }})</option>
+          }
+        </select>
+        <input type="date" formControlName="transactionDate" aria-label="Transaction date">
         <input type="number" min="0.01" step="0.01" formControlName="amount" placeholder="Amount (₹)">
         <input formControlName="referenceNumber" maxlength="100" placeholder="Reference / voucher #">
-        <input formControlName="description" maxlength="300" placeholder="Category and reason (required)">
+        <input formControlName="description" maxlength="300" placeholder="Reason / narration (required)">
         <button class="primary" type="submit" [disabled]="saving() || manualMovementForm.invalid">Record external movement</button>
       </form>
     </section>
     <div class="toolbar">
-      <input type="date" aria-label="Movement from date" [value]="movementFromDate()" (change)="movementFromDate.set($any($event.target).value); loadSessionMovements(activeMovementSessionUuid())" />
-      <input type="date" aria-label="Movement to date" [value]="movementToDate()" (change)="movementToDate.set($any($event.target).value); loadSessionMovements(activeMovementSessionUuid())" />
-      @if (movementFromDate() || movementToDate()) {
-        <button type="button" class="secondary" (click)="movementFromDate.set(''); movementToDate.set(''); loadSessionMovements(activeMovementSessionUuid())">Clear dates</button>
+      <input type="date" aria-label="Movement from date" [value]="movementFromDate()" (change)="onMovementDateFilterChange('from', $any($event.target).value)" />
+      <input type="date" aria-label="Movement to date" [value]="movementToDate()" (change)="onMovementDateFilterChange('to', $any($event.target).value)" />
+      <select aria-label="Filter movement type" [value]="movementLedgerTypeFilter()" (change)="movementLedgerTypeFilter.set($any($event.target).value)">
+        <option value="">All types</option>
+        <option value="IN">IN</option>
+        <option value="OUT">OUT</option>
+      </select>
+      <select aria-label="Filter category" [value]="movementCategoryFilter()" (change)="movementCategoryFilter.set($any($event.target).value)">
+        <option value="">All categories</option>
+        @for (cat of movementCategories(); track cat.id) {
+          <option [value]="cat.id">{{ cat.name }}</option>
+        }
+      </select>
+      <select aria-label="Filter reversal status" [value]="movementReversalFilter()" (change)="movementReversalFilter.set($any($event.target).value)">
+        <option value="">All statuses</option>
+        <option value="ACTIVE">Active only</option>
+        <option value="REVERSED">Reversed</option>
+        <option value="REVERSAL">Reversal entries</option>
+      </select>
+      <input type="text" placeholder="Filter reference #" [value]="movementReferenceFilter()" (input)="movementReferenceFilter.set($any($event.target).value)" (keyup.enter)="searchCashMovements()" />
+      <button type="button" class="primary" (click)="searchCashMovements()">Search Movements</button>
+      @if (movementFromDate() !== today || movementToDate() !== today || movementLedgerTypeFilter() || movementCategoryFilter() || movementReversalFilter() || movementReferenceFilter()) {
+        <button type="button" class="secondary" (click)="resetCashMovementFilters()">Reset to Today</button>
       }
     </div>
     <div class="table-card"><div class="table-scroll"><table>
-      <thead><tr><th>Date/Time</th><th>Fund</th><th>Type</th><th>Source</th><th>Reference</th><th class="right">Amount</th><th>Description</th></tr></thead>
+      <thead><tr><th>Tx Date / Created</th><th>Fund</th><th>Type</th><th>Category</th><th>Source</th><th>Reference</th><th class="right">Amount</th><th>Description</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>
         @for (m of sessionMovements(); track m.uuid) {
           <tr>
-            <td>{{ m.createdAt | date:'dd MMM yyyy, h:mm a' }}</td>
+            <td>
+              <div>{{ m.transactionDate || (m.createdAt | date:'yyyy-MM-dd') }}</div>
+              <small style="color:var(--muted)">{{ m.createdAt | date:'dd MMM, h:mm a' }}{{ m.createdByUsername ? ' · ' + m.createdByUsername : '' }}</small>
+            </td>
             <td><span class="pill">{{ fundLabel(m.fundType ?? 'PETTY_CASH') }}</span></td>
             <td><span class="pill" [class.danger]="m.movementType === 'OUT'">{{ m.movementType }}</span></td>
+            <td>{{ m.categoryName || '—' }}</td>
             <td>{{ m.sourceType }}</td>
             <td>{{ m.referenceNumber || m.transferReference || '—' }}</td>
             <td class="right strong">{{ money(m.amount) }}</td>
             <td>{{ m.description || '—' }}</td>
+            <td>
+              @if (m.reversed) {
+                <span class="pill warning" [title]="m.reversalReason || 'Reversed'">REVERSED</span>
+              } @else if (m.reversalOfUuid) {
+                <span class="pill">REVERSAL</span>
+              } @else {
+                <span class="pill">POSTED</span>
+              }
+            </td>
+            <td>
+              @if (!m.reversed && !m.reversalOfUuid && canCloseRegister) {
+                <button type="button" class="secondary" (click)="openReverseMovementModal(m)">Reverse</button>
+              } @else {
+                <span>—</span>
+              }
+            </td>
           </tr>
-        } @empty { <tr><td colspan="7" class="empty">No movements recorded for this session.</td></tr> }
+        } @empty { <tr><td colspan="10" class="empty">No movements recorded for this session.</td></tr> }
       </tbody>
-    </table></div></div>
+    </table></div>
+    <footer class="table-footer"><span>Page {{ sessionMovementPage()+1 }} of {{ sessionMovementTotalPages() || 1 }}</span><div><button class="secondary" [disabled]="sessionMovementPage()===0" (click)="sessionMovementPage.set(sessionMovementPage()-1); loadSessionMovements(activeMovementSessionUuid())">Previous</button><button class="secondary" [disabled]="sessionMovementPage()+1>=sessionMovementTotalPages()" (click)="sessionMovementPage.set(sessionMovementPage()+1); loadSessionMovements(activeMovementSessionUuid())">Next</button></div></footer></div>
+  }
+
+  @if (reversingMovement(); as revMov) {
+    <div class="backdrop" (click)="$event.target === $event.currentTarget && reversingMovement.set(null)">
+      <section class="modal" (click)="$event.stopPropagation()">
+        <header>
+          <div>
+            <h2>Reverse Cash Movement</h2>
+            <p>Creates an opposite-direction {{ revMov.movementType === 'IN' ? 'OUT' : 'IN' }} entry for {{ money(revMov.amount) }}. Original entry remains in the audit trail.</p>
+          </div>
+          <button class="close" type="button" (click)="reversingMovement.set(null)">×</button>
+        </header>
+        <div class="form-grid">
+          <label class="wide-field">Reversal reason (mandatory) *
+            <textarea rows="3" maxlength="500" [value]="reverseMovementReason()" (input)="reverseMovementReason.set($any($event.target).value)" placeholder="Explain why this movement is being reversed"></textarea>
+          </label>
+          <footer class="wide-field">
+            <button type="button" class="secondary" (click)="reversingMovement.set(null)">Cancel</button>
+            <button type="button" class="primary" [disabled]="saving() || reverseMovementReason().trim().length < 3" (click)="confirmReverseMovement()">{{ saving() ? 'Reversing…' : 'Confirm reversal' }}</button>
+          </footer>
+        </div>
+      </section>
+    </div>
   }
 
   @if (!loading() && type() === 'daily-closing') {
@@ -398,18 +522,20 @@
       </form>
     </section>
 
-    <!-- Closing Workflow Progress Steps -->
+    <!-- Closing Workflow Progress Steps (Backend-Validated) -->
     <section class="table-card" style="padding:12px 16px;margin-bottom:12px;">
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;">
         <span class="pill" [class.warning]="openSessionsForSelectedDate().length > 0">
-          1. Reconcile cash sessions ({{ openSessionsForSelectedDate().length === 0 ? 'Done' : openSessionsForSelectedDate().length + ' Open' }})
+          1. Cash sessions ({{ openSessionsForSelectedDate().length === 0 ? 'Done' : openSessionsForSelectedDate().length + ' Open' }})
         </span>
-        <span class="pill">2. Review cash inflows &amp; outflows</span>
-        <span class="pill">3. Reconcile payment methods</span>
-        <span class="pill">4. Review shortages &amp; excesses</span>
-        <span class="pill" [class.warning]="!dailyPreview()">5. Preview daily closing</span>
+        <span class="pill" [class.warning]="(dailyPreview()?.completenessIssues?.length ?? 0) > 0">
+          2. Completeness &amp; Approvals ({{ (dailyPreview()?.completenessIssues?.length ?? 0) === 0 ? 'Verified' : dailyPreview().completenessIssues.length + ' Issues' }})
+        </span>
+        <span class="pill">3. Sales, Purchases &amp; Expenses</span>
+        <span class="pill">4. Payment Methods</span>
+        <span class="pill">5. Fund Reconciliation</span>
         <span class="pill" [class.warning]="!dailyPreview()?.alreadyClosed && !dailyPreview()?.canClose">
-          6. Finalize daily closing ({{ dailyPreview()?.alreadyClosed ? 'Completed' : (dailyPreview()?.canClose ? 'Ready' : 'Blocked') }})
+          6. Finalize ({{ dailyPreview()?.alreadyClosed ? 'Finalized (Immutable)' : (dailyPreview()?.canClose ? 'Ready' : 'Blocked') }})
         </span>
       </div>
     </section>
@@ -579,8 +705,58 @@
             <button type="button" class="secondary" (click)="loadDailyTransactions()" style="margin-left:12px;">
               View transactions for {{ prev.businessDate | date:'dd MMM yyyy' }}
             </button>
+            @if (prev.alreadyClosed) {
+              <button type="button" class="primary" (click)="printDailyClosing()" style="margin-left:8px;">Print / Export PDF</button>
+              @if (prev.savedClosing?.snapshotHash) {
+                <small style="margin-left:12px;color:var(--muted);">Snapshot SHA-256: {{ prev.savedClosing.snapshotHash.slice(0, 12) }}…</small>
+              }
+            }
           </div>
         </div>
+
+        @if (prev.completenessIssues?.length) {
+          <div class="validation-list" style="margin-top:12px;">
+            <strong>Financial Transaction Completeness &amp; Approval Exceptions ({{ prev.completenessIssues.length }})</strong>
+            <div class="table-scroll" style="margin-top:6px;"><table>
+              <thead><tr><th>Severity</th><th>Code</th><th>Source</th><th>Reference</th><th>Fund</th><th class="right">Amount</th><th>Details</th></tr></thead>
+              <tbody>
+                @for (issue of prev.completenessIssues; track $index) {
+                  <tr>
+                    <td><span class="pill danger">{{ issue.severity }}</span></td>
+                    <td>{{ issue.code }}</td>
+                    <td>{{ issue.sourceType }}</td>
+                    <td>{{ issue.sourceReference || '—' }}</td>
+                    <td>{{ issue.fundType || '—' }}</td>
+                    <td class="right">{{ issue.amount !== null && issue.amount !== undefined ? money(issue.amount) : '—' }}</td>
+                    <td>{{ issue.message }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table></div>
+          </div>
+        }
+
+        @if (prev.paymentReconciliations?.length) {
+          <div style="margin-top:12px;">
+            <strong>Payment Method Summary (System-Reported)</strong>
+            <div class="table-scroll" style="margin-top:6px;"><table>
+              <thead><tr><th>Method</th><th class="right">Sales Collected</th><th class="right">Refunds Paid</th><th class="right">Purchases &amp; Expenses</th><th class="right">Net System-Reported</th><th class="right">Pending Settlement</th><th>Status</th></tr></thead>
+              <tbody>
+                @for (pm of prev.paymentReconciliations; track pm.paymentMethod) {
+                  <tr>
+                    <td class="strong">{{ pm.paymentMethod }}</td>
+                    <td class="right">{{ money(pm.salesCollected) }}</td>
+                    <td class="right">{{ money(pm.refundsPaid) }}</td>
+                    <td class="right">{{ money(pm.purchaseAndExpensePaid) }}</td>
+                    <td class="right strong">{{ money(pm.netSystemReported) }}</td>
+                    <td class="right">{{ money(pm.pendingSettlement) }}</td>
+                    <td><span class="pill" [class.warning]="pm.settlementStatus === 'PENDING_BANK_SETTLEMENT'">{{ pm.settlementStatus }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table></div>
+          </div>
+        }
       </section>
     }
 
