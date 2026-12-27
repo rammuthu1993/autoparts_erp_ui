@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import type { OperationsPageComponent } from '../../pages/operations-page/operations-page.component';
+import type { PurchaseEntryComponent } from '../../pages/purchase-entry/purchase-entry.component';
 import { AppSearchableSelectComponent } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 
 /**
- * Modal view child for OperationsPageComponent. The parent owns data loading, permissions, API calls,
+ * Modal view child for PurchaseEntryComponent. The parent owns data loading, permissions, API calls,
  * and modal visibility; this component owns the modal's HTML template.
  */
 @Component({
@@ -14,13 +14,13 @@ import { AppFormValidationDirective } from '../../../../shared/directives/app-fo
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, AppSearchableSelectComponent, AppFormValidationDirective],
   templateUrl: './purchase-draft-dialog.component.html',
-  styleUrls: ['../../pages/operations-page/operations-page.component.scss', './purchase-draft-dialog.component.scss'],
+  styleUrls: ['../../styles/operations-shared.scss', './purchase-draft-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PurchaseDraftDialogComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  @Input({ required: true }) vm!: OperationsPageComponent;
+  @Input({ required: true }) vm!: PurchaseEntryComponent;
 
   barcodeInput = '';
   scanBarcode(): void {

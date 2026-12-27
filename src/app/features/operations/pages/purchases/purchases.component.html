@@ -1,0 +1,108 @@
+<section class="operations-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">OPERATIONS / ERP WORKSPACE</div>
+      <h1>Purchases</h1>
+      <p>Review purchase records, receive stock and track supplier payments.</p>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <input aria-label="Search purchases" [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Search purchase no., supplier, or invoice">
+    <select aria-label="Purchase status" [value]="purchaseStatusFilter()" (change)="purchaseStatusFilter.set($any($event.target).value); page.set(0); loadPurchases()">
+      <option value="">All statuses</option>
+      <option value="DRAFT">Draft</option>
+      <option value="RECEIVED">Received</option>
+      <option value="CANCELLED">Cancelled</option>
+    </select>
+    <select aria-label="Payment status" [value]="purchasePaymentFilter()" (change)="purchasePaymentFilter.set($any($event.target).value); page.set(0); loadPurchases()">
+      <option value="">All payment statuses</option>
+      <option value="UNPAID">Unpaid</option>
+      <option value="PARTIALLY_PAID">Partially paid</option>
+      <option value="PAID">Paid</option>
+    </select>
+    <input class="purchase-date-filter" type="date" aria-label="From date" [value]="purchaseFromDate()" (change)="purchaseFromDate.set($any($event.target).value); page.set(0); loadPurchases()">
+    <input class="purchase-date-filter" type="date" aria-label="To date" [value]="purchaseToDate()" (change)="purchaseToDate.set($any($event.target).value); page.set(0); loadPurchases()">
+    <button type="button" class="secondary" (click)="loadPurchases()">Refresh</button>
+    <span class="record-count">{{ totalElements() }} records</span>
+  </div>
+
+  @if (loading() && !hasLoadedOnce()) {
+    <app-skeleton variant="table" [rows]="6" [columns]="6" />
+  }
+
+  @if (!loading() || hasLoadedOnce()) {
+    <div class="table-card" [class.is-loading]="loading()">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Purchase No.</th>
+              <th>Supplier</th>
+              <th>Supplier Invoice No.</th>
+              <th>Purchase Date</th>
+              <th>Status</th>
+              <th>Return Status</th>
+              <th class="right">Grand Total (₹)</th>
+              <th class="right">Paid Amount (₹)</th>
+              <th class="right">Balance (₹)</th>
+              <th>Payment Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of rows(); track p.uuid) {
+              <tr>
+                <td class="strong">{{ p.purchaseNumber }}</td>
+                <td>{{ p.supplierName }}</td>
+                <td>{{ p.supplierInvoiceNo }}</td>
+                <td>{{ p.purchaseDate | date:'dd MMM yyyy' }}</td>
+                <td><span class="pill" [class.warning]="p.status === 'DRAFT'" [class.danger]="p.status === 'CANCELLED'">{{ p.status }}</span></td>
+                <td><span class="pill" [class.warning]="p.returnStatus === 'PARTIALLY_RETURNED'" [class.danger]="p.returnStatus === 'FULLY_RETURNED'">{{ formatPurchaseReturnStatus(p.returnStatus) }}</span></td>
+                <td class="right strong">{{ money(p.grandTotal) }}</td>
+                <td class="right">{{ money(p.paidAmount ?? 0) }}</td>
+                <td class="right" [class.strong]="(p.balanceAmount ?? 0) > 0">{{ money(p.balanceAmount ?? 0) }}</td>
+                <td><span class="pill" [class.warning]="p.paymentStatus === 'PARTIALLY_PAID'" [class.danger]="p.paymentStatus === 'UNPAID' && p.status === 'RECEIVED'">{{ p.paymentStatus === 'PARTIALLY_PAID' ? 'Partially Paid' : p.paymentStatus === 'PAID' ? 'Paid' : 'Unpaid' }}</span></td>
+                <td class="actions">
+                  <div class="erp-action-group">
+                    <button class="erp-icon-btn" type="button" appTooltip="View purchase" aria-label="View purchase" (click)="openPurchaseDetails(p)">
+                      <app-icon name="eye" [size]="15" />
+                    </button>
+                    @if (canUpdatePurchase && p.status === 'DRAFT') {
+                      <button type="button" class="erp-icon-btn" appTooltip="Edit draft" aria-label="Edit draft" (click)="editPurchaseDraft(p)">
+                        <app-icon name="edit" [size]="15" />
+                      </button>
+                    }
+                    @if (p.status === 'DRAFT' && canReceivePurchase) {
+                      <button type="button" class="erp-icon-btn success" appTooltip="Receive into inventory" aria-label="Receive into inventory" (click)="receivePurchase(p)">
+                        <app-icon name="check-circle" [size]="15" />
+                      </button>
+                    }
+                    @if (p.status === 'RECEIVED' && canRecordPurchasePayment) {
+                      <button type="button" class="erp-icon-btn" appTooltip="Record payment" aria-label="Record payment" (click)="openPurchasePayment(p)">
+                        <app-icon name="wallet" [size]="15" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="11" class="empty">No purchase records found.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer">
+        <span>Page {{ page() + 1 }} of {{ totalPages() || 1 }}</span>
+        <div>
+          <button class="secondary" [disabled]="page() === 0" (click)="changePage(-1)">Previous</button>
+          <button class="secondary" [disabled]="page() + 1 >= totalPages()" (click)="changePage(1)">Next</button>
+        </div>
+      </footer>
+    </div>
+  }
+</section>
+
+@if (selected(); as purchase) {
+  <app-purchase-details-dialog [vm]="this" [purchase]="purchase" />
+}

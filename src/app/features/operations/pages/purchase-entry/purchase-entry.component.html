@@ -1,0 +1,21 @@
+<section class="operations-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">OPERATIONS / ERP WORKSPACE</div>
+      <h1>Purchase Entry</h1>
+      <p>Create or edit a supplier purchase draft and capture invoice line items.</p>
+    </div>
+  </header>
+</section>
+
+@if (showForm()) {
+  <app-purchase-draft-dialog [vm]="this" />
+}
+
+@if (pendingBillConfirm(); as pending) {
+  <app-bill-confirm-dialog
+    [summary]="pending.summary"
+    [busy]="saving()"
+    (confirmed)="confirmPendingBill()"
+    (cancelled)="cancelPendingBill()" />
+}

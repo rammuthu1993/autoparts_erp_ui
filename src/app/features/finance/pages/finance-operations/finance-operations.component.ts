@@ -8,11 +8,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AppSearchableSelectComponent } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
-import { catchError, finalize, of } from 'rxjs';
+import { catchError, finalize, map, Observable, of } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
+import { RemoteSearchService } from '../../../../core/services/remote-search.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
@@ -28,7 +29,7 @@ type Section = 'sales-returns' | 'purchase-returns' | 'expenses' | 'ledgers' | '
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FinanceOperationsComponent {
-  private readonly route=inject(ActivatedRoute); private readonly http=inject(HttpClient); private readonly auth=inject(AuthStateService); private readonly toast=inject(ToastService);
+  private readonly route=inject(ActivatedRoute); private readonly http=inject(HttpClient); private readonly auth=inject(AuthStateService); private readonly toast=inject(ToastService); private readonly remoteSearch=inject(RemoteSearchService);
   readonly section=signal<Section>('sales-returns'); readonly showSalesReturnModal=signal(false); readonly loading=signal(false); readonly saving=signal(false);
   readonly sales=signal<any[]>([]); readonly purchases=signal<any[]>([]); readonly selectedSale=signal<any>(null); readonly selectedPurchase=signal<any>(null);
   readonly salesReturns=signal<any[]>([]); readonly salesReturnDetail=signal<any>(null); readonly purchaseReturnDetail=signal<any>(null);
@@ -63,6 +64,24 @@ export class FinanceOperationsComponent {
   readonly purchaseDisplay = (purchase: any) => purchase?.purchaseNumber || purchase?.supplierInvoiceNo || 'Unknown purchase';
   readonly purchaseDetail = (purchase: any) => purchase?.supplierName || '';
   readonly purchaseMeta = (purchase: any) => `₹${Number(purchase?.grandTotal ?? 0).toLocaleString('en-IN')}`;
+  readonly searchReturnSales = (query: string): Observable<any[]> =>
+    this.remoteSearch.searchSales<any>(query).pipe(
+      map(matches => {
+        const byUuid = new Map(this.sales().map(sale => [sale.uuid, sale]));
+        matches.forEach(sale => byUuid.set(sale.uuid, sale));
+        this.sales.set([...byUuid.values()]);
+        return matches;
+      })
+    );
+  readonly searchReturnPurchases = (query: string): Observable<any[]> =>
+    this.remoteSearch.searchPurchases<any>(query).pipe(
+      map(matches => {
+        const byUuid = new Map(this.purchases().map(purchase => [purchase.uuid, purchase]));
+        matches.forEach(purchase => byUuid.set(purchase.uuid, purchase));
+        this.purchases.set([...byUuid.values()]);
+        return matches;
+      })
+    );
   readonly eligiblePurchaseValue = (purchase: any) => purchase?.uuid ?? '';
   readonly eligiblePurchaseDisplay = (purchase: any) => purchase?.purchaseNumber || 'Unknown purchase';
   readonly eligiblePurchaseDetail = (purchase: any) => purchase?.supplierInvoiceNo ? `Invoice ${purchase.supplierInvoiceNo}` : '';

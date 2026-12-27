@@ -7,7 +7,7 @@
       </div>
       <div class="head-btns">
         <button type="button" class="secondary" appTooltip="Start a new blank purchase order" (click)="newRequirementList()">+ New List</button>
-        <button type="button" class="secondary" appTooltip="View PDF without saving or downloading" [disabled]="busy()" (click)="viewPdfForCurrent()">
+        <button type="button" class="secondary" appTooltip="Save and view PDF" [disabled]="busy()" (click)="viewPdfForCurrent()">
           <app-icon name="eye" [size]="15" /> View PDF
         </button>
         <button type="button" class="secondary" appTooltip="Download PDF" [disabled]="busy()" (click)="generatePdfForCurrent()">

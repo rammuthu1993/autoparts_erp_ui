@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize, map, Observable, Subject, Subscription, switchMap, tap } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
@@ -312,21 +312,28 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
     return fd;
   }
 
-  saveEnquiry(): void {
+  private persistCurrentEnquiry(): Observable<NewProductEnquiry> | null {
     const fd = this.buildFormData();
-    if (!fd) return;
-    this.busy.set(true);
+    if (!fd) return null;
     const uuid = this.editingUuid();
     const req$ = uuid
       ? this.http.put<NewProductEnquiry>(`${this.base}/${uuid}`, fd)
       : this.http.post<NewProductEnquiry>(this.base, fd);
 
-    req$.pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: saved => {
+    return req$.pipe(
+      tap(saved => {
         this.applySavedEnquiry(saved);
-        this.toast.success(`Saved enquiry ${saved.referenceNumber}.`);
         this.loadEnquiries();
-      },
+      })
+    );
+  }
+
+  saveEnquiry(): void {
+    const save$ = this.persistCurrentEnquiry();
+    if (!save$) return;
+    this.busy.set(true);
+    save$.pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: saved => this.toast.success(`Saved enquiry ${saved.referenceNumber}.`),
       error: e => this.toast.error(e?.error?.message || 'Could not save new product enquiry.'),
     });
   }
@@ -407,49 +414,69 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
   }
 
   viewPdfForCurrent(): void {
-    const fd = this.buildFormData();
-    if (!fd) return;
-    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'new-product-enquiry.pdf';
+    const save$ = this.persistCurrentEnquiry();
+    if (!save$) return;
     this.busy.set(true);
-    this.http
-      .post(`${this.base}/preview-pdf?inline=true`, fd, { responseType: 'blob' })
-      .pipe(finalize(() => this.busy.set(false)))
+    save$
+      .pipe(
+        switchMap(saved =>
+          this.http
+            .get(`${this.base}/${saved.uuid}/pdf?inline=true`, { responseType: 'blob' })
+            .pipe(map(blob => ({ blob, saved })))
+        ),
+        finalize(() => this.busy.set(false))
+      )
       .subscribe({
-        next: blob => void this.openPdfPreview(blob, filename),
-        error: () => this.toast.error('Could not preview PDF.'),
+        next: ({ blob, saved }) => void this.openPdfPreview(blob, `${saved.referenceNumber}.pdf`),
+        error: e => this.toast.error(e?.error?.message || 'Could not save or preview PDF.'),
       });
   }
 
   downloadPdfForCurrent(): void {
-    const fd = this.buildFormData();
-    if (!fd) return;
-    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'new-product-enquiry.pdf';
+    const save$ = this.persistCurrentEnquiry();
+    if (!save$) return;
     this.busy.set(true);
-    this.http
-      .post(`${this.base}/preview-pdf?inline=false`, fd, { responseType: 'blob' })
-      .pipe(finalize(() => this.busy.set(false)))
+    save$
+      .pipe(
+        switchMap(saved =>
+          this.http
+            .get(`${this.base}/${saved.uuid}/pdf?inline=false`, { responseType: 'blob' })
+            .pipe(map(blob => ({ blob, saved })))
+        ),
+        finalize(() => this.busy.set(false))
+      )
       .subscribe({
-        next: blob => {
+        next: ({ blob, saved }) => {
+          const filename = `${saved.referenceNumber}.pdf`;
           this.triggerDownload(blob, filename);
-          this.toast.success(`Downloaded ${filename}`);
+          this.toast.success(`Saved & downloaded ${filename}`);
         },
-        error: () => this.toast.error('Could not generate PDF.'),
+        error: e => this.toast.error(e?.error?.message || 'Could not save or generate PDF.'),
       });
   }
 
   shareCurrent(): void {
-    const fd = this.buildFormData();
-    if (!fd) return;
-    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'new-product-enquiry.pdf';
+    const save$ = this.persistCurrentEnquiry();
+    if (!save$) return;
     this.busy.set(true);
-    this.http
-      .post(`${this.base}/preview-pdf?inline=false`, fd, { responseType: 'blob' })
-      .pipe(finalize(() => this.busy.set(false)))
+    save$
+      .pipe(
+        switchMap(saved =>
+          this.http
+            .get(`${this.base}/${saved.uuid}/pdf?inline=false`, { responseType: 'blob' })
+            .pipe(map(blob => ({ blob, saved })))
+        ),
+        finalize(() => this.busy.set(false))
+      )
       .subscribe({
-        next: async blob => {
-          await this.shareOrDownload(blob, filename, this.enquiryTitle() || 'New Product Enquiry');
+        next: async ({ blob, saved }) => {
+          await this.shareOrDownload(
+            blob,
+            `${saved.referenceNumber}.pdf`,
+            saved.title || this.enquiryTitle() || 'New Product Enquiry'
+          );
         },
-        error: () => this.toast.error('Could not prepare PDF for sharing.'),
+        error: e => this.toast.error(e?.error?.message || 'Could not save or prepare PDF for sharing.'),
       });
   }
 

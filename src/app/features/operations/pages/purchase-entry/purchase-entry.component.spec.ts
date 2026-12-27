@@ -1,16 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { OperationsPageComponent } from './operations-page.component';
+import { PurchaseEntryComponent } from './purchase-entry.component';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 
-describe('OperationsPageComponent - Daily Closing Preview', () => {
-  let fixture: ComponentFixture<OperationsPageComponent>;
-  let component: OperationsPageComponent;
+describe('PurchaseEntryComponent', () => {
+  let fixture: ComponentFixture<PurchaseEntryComponent>;
+  let component: PurchaseEntryComponent;
   let httpMock: HttpTestingController;
 
   const mockAuth = {
@@ -25,54 +25,24 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     await TestBed.configureTestingModule({
-      imports: [OperationsPageComponent],
+      imports: [PurchaseEntryComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { snapshot: { data: { operationType: 'daily-closing' } } } },
+        provideRouter([{ path: 'operations/purchases', component: PurchaseEntryComponent }]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: new Map() } } },
         { provide: AuthStateService, useValue: mockAuth },
         { provide: ToastService, useValue: mockToast }
       ]
     }).compileComponents();
 
-    fixture = TestBed.createComponent(OperationsPageComponent);
+    fixture = TestBed.createComponent(PurchaseEntryComponent);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
 
-    // Flush initial ngOnInit requests
-    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers/sessions/active`).forEach(r => r.flush([]));
-    httpMock.match(r => r.url.includes('/api/v1/daily-closings/paged')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
-    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers`).forEach(r => r.flush([]));
-    httpMock.match(r => r.url.includes('/api/v1/cash-registers/sessions/paged')).forEach(r => r.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }));
-    httpMock.match(r => r.url.includes('/api/v1/daily-closings/preview')).forEach(r => r.flush({
-      businessDate: component.today,
-      alreadyClosed: false,
-      canClose: true,
-      hasOpenSessions: false,
-      openSessionCount: 0,
-      summary: {
-        salesCount: 3, salesTotal: 5000, salesPaidTotal: 4000, salesBalanceTotal: 1000,
-        salesCashTotal: 2000, salesUpiTotal: 2000, salesCardTotal: 0, salesBankTotal: 0, salesCreditTotal: 1000,
-        salesReturnCount: 0, salesReturnTotal: 0, salesRefundTotal: 0,
-        purchaseCount: 1, purchaseTotal: 1500, expenseCount: 1, expenseTotal: 200,
-        registerCount: 1, cashExpectedTotal: 3000, cashActualTotal: 3000, cashDifferenceTotal: 0
-      },
-      cashRegisters: [],
-      validationErrors: []
-    }));
+    httpMock.match(r => r.url.includes('/api/v1/suppliers/paged')).forEach(r => r.flush({ content: [], page: 0, size: 200, totalElements: 0, totalPages: 0 }));
     fixture.detectChanges();
-  });
-
-  it('loads the closing preview automatically without a manual refresh button', () => {
-    const refreshButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
-      .find((button: any) => button.textContent?.trim() === 'Refresh Preview');
-    expect(refreshButton).toBeUndefined();
-
-    const previewCard = fixture.nativeElement.querySelector('.preview-card');
-    expect(previewCard).toBeTruthy();
-    expect(previewCard.textContent).toContain('3 invoices');
-    expect(component.previewUpdatedAt()).toBeInstanceOf(Date);
   });
 
   it('computes purchase line taxable, GST and line total dynamically based on quantity', () => {
@@ -106,34 +76,6 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     expect(component.purchaseLineTotal(0)).toBe(1770);
     expect(component.selectedPurchaseLinesCount()).toBe(1);
     expect(component.totalPurchaseQuantity()).toBe(4);
-  });
-
-  it('submits dual-fund transfer between ACCOUNT and PETTY_CASH', () => {
-    component.transferForm.setValue({
-      fromFund: 'ACCOUNT',
-      toFund: 'PETTY_CASH',
-      amount: 2500,
-      referenceNumber: 'ATM-101',
-      description: 'Cash withdrawal for counter'
-    });
-    component.confirmTransfer();
-
-    const transferReq = httpMock.expectOne(`${API_BASE_URL}/api/v1/cash-registers/transfers`);
-    expect(transferReq.request.method).toBe('POST');
-    expect(transferReq.request.body).toEqual({
-      fromFund: 'ACCOUNT',
-      toFund: 'PETTY_CASH',
-      amount: 2500,
-      referenceNumber: 'ATM-101',
-      description: 'Cash withdrawal for counter'
-    });
-    transferReq.flush({ transferReference: 'TRF-1' });
-
-    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers`).forEach(r => r.flush([]));
-    httpMock.match(`${API_BASE_URL}/api/v1/cash-registers/sessions/active`).forEach(r => r.flush([]));
-    httpMock.match(r => r.url.includes('/api/v1/cash-registers/sessions/paged')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
-
-    expect(mockToast.success).toHaveBeenCalled();
   });
 
   it('prefills supplier-specific historical rate on Purchase Entry and preserves manual edits on supplier switch', () => {
@@ -214,29 +156,7 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     expect(component.purchaseLineHints()[0].manualOverride).toBe(true);
   });
 
-  it('displays clear Step 1 open-session warning and Go to Cash Register action on Daily Closing', () => {
-    component.openDailySessions.set([
-      {
-        uuid: 'sess-1',
-        registerUuid: 'reg-1',
-        registerName: 'Main Billing Counter',
-        fundType: 'PETTY_CASH',
-        openingBalance: 3000,
-        expectedClosingBalance: 4200,
-        status: 'OPEN',
-        openedAt: `${component.dailyForm.controls.businessDate.value}T09:00:00Z`
-      }
-    ]);
-    fixture.detectChanges();
-
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Step 1 · Reconcile and close cash sessions');
-    expect(text).toContain('Go to Cash Register');
-    expect(text).toContain('Close in Cash Register');
-    expect(text).not.toContain('Open / Close from Cash Register');
-  });
-
-  it('requires review confirmation checkpoint before creating a purchase draft or receiving stock', () => {
+  it('requires review confirmation checkpoint before creating a purchase draft', () => {
     component.suppliers.set([{ id: 1, uuid: 'sup-1', supplierName: 'Bosch India', active: true }]);
     component.products.set([
       {
@@ -268,7 +188,7 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
       taxPercent: 18
     });
 
-    // 1. Draft creation opens checkpoint first without posting
+    // Draft creation opens checkpoint first without posting
     component.createPurchase();
     expect(component.pendingBillConfirm()).not.toBeNull();
     expect(component.pendingBillConfirm()!.summary.badgeTone).toBe('draft');
@@ -283,24 +203,5 @@ describe('OperationsPageComponent - Daily Closing Preview', () => {
     component.confirmPendingBill();
     const createReq = httpMock.expectOne(r => r.url.endsWith('/api/v1/purchases') && r.method === 'POST');
     createReq.flush({ id: 1, uuid: 'pur-1', purchaseNumber: 'PO-001', status: 'DRAFT', grandTotal: 590, products: [] });
-
-    // 2. Receiving an existing draft purchase executes directly without confirm dialog
-    const draftPurchase = {
-      id: 1,
-      uuid: 'pur-1',
-      purchaseNumber: 'PO-001',
-      supplierId: 1,
-      supplierName: 'Bosch India',
-      supplierInvoiceNo: 'SUP-INV-99',
-      purchaseDate: '2026-12-07',
-      status: 'DRAFT',
-      grandTotal: 590,
-      products: [{ quantity: 2 }]
-    };
-    component.receivePurchase(draftPurchase);
-    expect(component.pendingBillConfirm()).toBeNull();
-    const receiveReq = httpMock.expectOne(r => r.url.endsWith('/api/v1/purchases/pur-1/receive') && r.method === 'POST');
-    receiveReq.flush({ ...draftPurchase, status: 'RECEIVED' });
-    httpMock.match(r => r.url.includes('/api/v1/purchases')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
   });
 });

@@ -61,7 +61,19 @@ export class MrpBatchesTabComponent implements OnInit {
   readonly adjustBatchRequested = output<MrpBatchRow>();
   readonly reconcileBatchRequested = output<MrpBatchRow>();
 
+  toggleActiveMrpValue(): void {
+    const next = !this.showActiveMrpValue();
+    this.showActiveMrpValue.set(next);
+    if (!next) this.revealActiveMrpValue.set(false);
+  }
+
+  toggleRevealActiveMrpValue(): void {
+    this.revealActiveMrpValue.update(v => !v);
+  }
+
   readonly summary = signal<MrpBatchSummary | null>(null);
+  readonly showActiveMrpValue = signal(false);
+  readonly revealActiveMrpValue = signal(false);
   readonly rows = signal<MrpBatchRow[]>([]);
   readonly loading = signal(false);
   readonly hasLoadedOnce = signal(false);

@@ -1,0 +1,346 @@
+<section class="operations-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">OPERATIONS / ERP WORKSPACE</div>
+      <h1>Daily Closing</h1>
+      <p>Preview business-day summaries, reconcile cash, and close the day.</p>
+    </div>
+  </header>
+
+  @if (loading() && !hasLoadedOnce()) {
+    <app-skeleton variant="table" [rows]="6" [columns]="6" />
+  }
+
+  @if (!loading() || hasLoadedOnce()) {
+    <section class="closing-action">
+      <div>
+        <strong>Close business day</strong>
+        <p>Close and count each cash session first. Petty cash actual balance comes from its closed session; enter only the verified bank balance below. Preview updates automatically.</p>
+        @if (previewUpdatedAt(); as updatedAt) {
+          <small class="preview-updated-at">Preview updated {{ updatedAt | date:'dd MMM yyyy, h:mm:ss a' }}</small>
+        }
+      </div>
+      <form [formGroup]="dailyForm" (ngSubmit)="performClosing()" class="closing-form" appFormValidation>
+        <input type="date" formControlName="businessDate">
+        <input type="number" min="0" step="0.01" formControlName="accountActualBalance" placeholder="Verified bank balance (₹)">
+        <input formControlName="accountReconciliationNotes" maxlength="1000" placeholder="Account reconciliation notes">
+        <input formControlName="notes" maxlength="1000" placeholder="Closing notes (optional)">
+        @if (canPerformClosing && !dailyPreview()?.alreadyClosed) {
+          <button class="primary" type="submit" [disabled]="saving() || previewLoading() || !!previewError() || openSessionsForSelectedDate().length > 0 || !dailyPreview() || dailyPreview().alreadyClosed || dailyPreview().businessDate !== dailyForm.controls.businessDate.value || !dailyPreview().canClose" [title]="openSessionsForSelectedDate().length > 0 ? 'Reconcile and close all open cash sessions for this date first.' : (!dailyPreview()?.canClose ? 'Generate a valid preview first.' : 'Finalize this business day')">{{ saving() ? 'Finalizing…' : 'Finalize Business Day' }}</button>
+        }
+      </form>
+    </section>
+
+    <!-- Closing Workflow Progress Steps (Backend-Validated) -->
+    <section class="table-card" style="padding:12px 16px;margin-bottom:12px;">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;">
+        <span class="pill" [class.warning]="openSessionsForSelectedDate().length > 0">
+          1. Cash sessions ({{ openSessionsForSelectedDate().length === 0 ? 'Done' : openSessionsForSelectedDate().length + ' Open' }})
+        </span>
+        <span class="pill" [class.warning]="(dailyPreview()?.completenessIssues?.length ?? 0) > 0">
+          2. Completeness &amp; Approvals ({{ (dailyPreview()?.completenessIssues?.length ?? 0) === 0 ? 'Verified' : dailyPreview().completenessIssues.length + ' Issues' }})
+        </span>
+        <span class="pill">3. Sales, Purchases &amp; Expenses</span>
+        <span class="pill">4. Payment Methods</span>
+        <span class="pill">5. Fund Reconciliation</span>
+        <span class="pill" [class.warning]="!dailyPreview()?.alreadyClosed && !dailyPreview()?.canClose">
+          6. Finalize ({{ dailyPreview()?.alreadyClosed ? 'Finalized (Immutable)' : (dailyPreview()?.canClose ? 'Ready' : 'Blocked') }})
+        </span>
+      </div>
+    </section>
+
+    <!-- Step 1: Reconcile and close cash sessions -->
+    @if (openDailySessionsLoading()) {
+      <section class="table-card open-session-warning">
+        <p>Checking open cash register sessions…</p>
+      </section>
+    } @else if (openDailySessionsLoadError()) {
+      <section class="table-card open-session-warning">
+        <strong>Could not verify open cash sessions.</strong>
+        <p>Daily closing is blocked until the cash-session list can be checked. Refresh the session list or ask an administrator to verify CASH_REGISTER.VIEW access.</p>
+        <button type="button" class="secondary" (click)="loadOpenSessionsForDailyClosing()">Retry</button>
+      </section>
+    } @else if (openSessionsForSelectedDate().length > 0) {
+      <section class="table-card open-session-warning">
+        <div class="open-session-heading">
+          <div>
+            <strong>Step 1 · Reconcile and close cash sessions ({{ openSessionsForSelectedDate().length }} open for {{ dailyForm.controls.businessDate.value | date:'dd MMM yyyy' }})</strong>
+            <p>One or more cash sessions remain open for this business date. Count the physical cash and complete session reconciliation from Cash Register before proceeding with Daily Closing.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="warning-pill">Action required</span>
+            <a class="primary" routerLink="/operations/cash-register" style="text-decoration:none;padding:6px 12px;border-radius:6px;">Go to Cash Register →</a>
+          </div>
+        </div>
+        <div class="open-session-list">
+          @for (session of openSessionsForSelectedDate(); track session.uuid) {
+            <div class="open-session-row">
+              <div class="open-session-info">
+                <strong>{{ session.registerName }} · {{ fundLabel(session.fundType ?? 'PETTY_CASH') }}</strong>
+                <span>Status: <strong>OPEN</strong> · Opened {{ session.openedAt | date:'dd MMM yyyy, h:mm a' }}</span>
+              </div>
+              <div class="open-session-cash">
+                <span>Expected cash</span>
+                <strong>{{ money(session.expectedClosingBalance) }}</strong>
+              </div>
+              <span class="session-action-hint">
+                Action: Close in Cash Register
+              </span>
+            </div>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="table-card open-session-clear">
+        <strong>Step 1 · Cash sessions reconciled</strong>
+        <span>All cash sessions for {{ dailyForm.controls.businessDate.value | date:'dd MMM yyyy' }} are closed.</span>
+      </section>
+    }
+
+    @if (previewError()) {
+      <section class="table-card preview-error" role="alert">
+        <strong>Daily-closing preview could not be loaded</strong>
+        <p>{{ previewError() }}</p>
+        <button type="button" class="secondary" (click)="previewDailyClosing()" [disabled]="previewLoading()">Retry preview</button>
+      </section>
+    } @else if (previewLoading() && !dailyPreview()) {
+      <section class="table-card preview-loading" aria-live="polite">Generating daily-closing preview…</section>
+    }
+
+    @if (dailyPreview(); as prev) {
+      <section class="table-card preview-card">
+        <div class="open-session-heading">
+          <div>
+            <strong>{{ prev.alreadyClosed ? 'Saved Daily Closing Report — ' : 'Step 2 · Review Daily Summary — ' }}{{ prev.businessDate | date:'dd MMM yyyy' }}</strong>
+            <p>{{ prev.alreadyClosed ? 'This business date is already finalized. Showing the saved immutable closing report.' : 'Review cash inflows, outflows, payment methods, and reconciliations before finalizing.' }}</p>
+            @if (previewLoading()) { <small class="preview-refreshing" aria-live="polite">Updating preview…</small> }
+          </div>
+          <span class="pill" [class.warning]="!prev.canClose && !prev.alreadyClosed">{{ prev.alreadyClosed ? 'ALREADY CLOSED' : (prev.canClose ? 'READY TO FINALIZE' : 'BLOCKED') }}</span>
+        </div>
+        @if (prev.validationErrors?.length) {
+          <div class="validation-list">
+            <strong>Closing is blocked until these issues are resolved</strong>
+            @for (err of prev.validationErrors; track err) { <p class="field-error">{{ err }}</p> }
+          </div>
+        } @else if (!prev.canClose) {
+          <p class="field-error">This business date is not eligible for closing yet. Refresh the preview after resolving the blocking conditions.</p>
+        } @else {
+          <p class="success-hint">Preview is valid. You can perform daily closing.</p>
+        }
+
+        <div class="closing-reconciliation-grid" style="margin-bottom:12px;">
+          <article class="closing-reconciliation-card">
+            <header><div><strong>Cash Inflows</strong><small>Physical &amp; register cash inflows</small></div></header>
+            <dl>
+              <div><dt>Opening cash</dt><dd>{{ money(prev.summary.cashOpeningTotal) }}</dd></div>
+              <div><dt>Cash sales</dt><dd>{{ money(prev.summary.salesCashTotal) }}</dd></div>
+              <div><dt>Total cash in</dt><dd>{{ money(prev.summary.cashInTotal) }}</dd></div>
+            </dl>
+          </article>
+          <article class="closing-reconciliation-card">
+            <header><div><strong>Cash Outflows</strong><small>Payments, refunds &amp; expenses</small></div></header>
+            <dl>
+              <div><dt>Total cash out</dt><dd>{{ money(prev.summary.cashOutTotal) }}</dd></div>
+              <div><dt>Purchases ({{ prev.summary.purchaseCount }})</dt><dd>{{ money(prev.summary.purchaseTotal) }}</dd></div>
+              <div><dt>Expenses ({{ prev.summary.expenseCount }})</dt><dd>{{ money(prev.summary.expenseTotal) }}</dd></div>
+              <div><dt>Sales returns / refunds</dt><dd>{{ money(prev.summary.salesRefundTotal) }}</dd></div>
+            </dl>
+          </article>
+          <article class="closing-reconciliation-card">
+            <header><div><strong>Non-Cash Payments</strong><small>Digital &amp; credit settlement</small></div></header>
+            <dl>
+              <div><dt>UPI</dt><dd>{{ money(prev.summary.salesUpiTotal) }}</dd></div>
+              <div><dt>Card</dt><dd>{{ money(prev.summary.salesCardTotal) }}</dd></div>
+              <div><dt>Bank transfers</dt><dd>{{ money(prev.summary.salesBankTotal) }}</dd></div>
+              <div><dt>Sales ({{ prev.summary.salesCount }} invoices)</dt><dd>{{ money(prev.summary.salesTotal) }} (Paid: {{ money(prev.summary.salesPaidTotal) }})</dd></div>
+            </dl>
+          </article>
+        </div>
+
+        <div class="detail-lines">
+          <div class="closing-reconciliation-grid">
+            <article class="closing-reconciliation-card">
+              <header>
+                <div><strong>Closing Cash Summary (All Registers)</strong><small>Based on closed cash-register sessions</small></div>
+                <span class="reconciliation-status" [class.reconciled]="!hasCashDifference(prev.summary.cashDifferenceTotal)" [class.has-difference]="hasCashDifference(prev.summary.cashDifferenceTotal)">
+                  {{ hasCashDifference(prev.summary.cashDifferenceTotal) ? 'Difference' : 'Reconciled' }}
+                </span>
+              </header>
+              <dl>
+                <div><dt>Expected cash</dt><dd>{{ money(prev.summary.cashExpectedTotal) }}</dd></div>
+                <div><dt>Actual cash</dt><dd>{{ money(prev.summary.cashActualTotal) }}</dd></div>
+                <div><dt>Shortage</dt><dd>{{ (prev.summary.cashDifferenceTotal ?? 0) < 0 ? money(-(prev.summary.cashDifferenceTotal ?? 0)) : money(0) }}</dd></div>
+                <div><dt>Excess</dt><dd>{{ (prev.summary.cashDifferenceTotal ?? 0) > 0 ? money(prev.summary.cashDifferenceTotal) : money(0) }}</dd></div>
+                <div class="difference"><dt>Final closing balance</dt><dd>{{ money(prev.summary.cashActualTotal) }}</dd></div>
+              </dl>
+            </article>
+
+            <article class="closing-reconciliation-card">
+              <header>
+                <div><strong>Petty Cash Reconciliation</strong><small>Actual amount is recorded when the Petty Cash session is closed</small></div>
+                <span class="reconciliation-status" [class.reconciled]="!hasCashDifference(prev.summary.pettyCashDifferenceTotal)" [class.has-difference]="hasCashDifference(prev.summary.pettyCashDifferenceTotal)">
+                  {{ hasCashDifference(prev.summary.pettyCashDifferenceTotal) ? 'Difference' : 'Reconciled' }}
+                </span>
+              </header>
+              <dl>
+                <div><dt>Opening balance</dt><dd>{{ money(prev.summary.pettyCashOpeningTotal) }}</dd></div>
+                <div><dt>Cash in</dt><dd>{{ money(prev.summary.pettyCashInTotal) }}</dd></div>
+                <div><dt>Cash out</dt><dd>{{ money(prev.summary.pettyCashOutTotal) }}</dd></div>
+                <div><dt>Expected balance</dt><dd>{{ money(prev.summary.pettyCashExpectedTotal) }}</dd></div>
+                <div><dt>Actual counted</dt><dd>{{ money(prev.summary.pettyCashActualTotal) }}</dd></div>
+                <div class="difference"><dt>Difference</dt><dd>{{ money(prev.summary.pettyCashDifferenceTotal) }}</dd></div>
+              </dl>
+            </article>
+
+            <article class="closing-reconciliation-card">
+              <header>
+                <div><strong>Bank / Account Reconciliation</strong><small>Verified bank balance entered above</small></div>
+                <span class="reconciliation-status" [class.reconciled]="!hasCashDifference(prev.summary.accountDifferenceTotal)" [class.has-difference]="hasCashDifference(prev.summary.accountDifferenceTotal)">
+                  {{ hasCashDifference(prev.summary.accountDifferenceTotal) ? 'Difference' : 'Reconciled' }}
+                </span>
+              </header>
+              <dl>
+                <div><dt>Opening balance</dt><dd>{{ money(prev.summary.accountOpeningTotal) }}</dd></div>
+                <div><dt>Funds in</dt><dd>{{ money(prev.summary.accountInTotal) }}</dd></div>
+                <div><dt>Funds out</dt><dd>{{ money(prev.summary.accountOutTotal) }}</dd></div>
+                <div><dt>Expected balance</dt><dd>{{ money(prev.summary.accountExpectedTotal) }}</dd></div>
+                <div><dt>Verified balance</dt><dd>{{ money(prev.summary.accountActualTotal) }}</dd></div>
+                <div class="difference"><dt>Difference</dt><dd>{{ money(prev.summary.accountDifferenceTotal) }}</dd></div>
+              </dl>
+            </article>
+          </div>
+          <div class="closing-fund-transfer">
+            <span>Internal fund transfers: <strong>{{ money(prev.summary.fundTransferTotal) }}</strong></span>
+            <button type="button" class="secondary" (click)="loadDailyTransactions()" style="margin-left:12px;">
+              View transactions for {{ prev.businessDate | date:'dd MMM yyyy' }}
+            </button>
+            @if (prev.alreadyClosed) {
+              <button type="button" class="primary" (click)="printDailyClosing()" style="margin-left:8px;">Print / Export PDF</button>
+              @if (prev.savedClosing?.snapshotHash) {
+                <small style="margin-left:12px;color:var(--muted);">Snapshot SHA-256: {{ prev.savedClosing.snapshotHash.slice(0, 12) }}…</small>
+              }
+            }
+          </div>
+        </div>
+
+        @if (prev.completenessIssues?.length) {
+          <div class="validation-list" style="margin-top:12px;">
+            <strong>Financial Transaction Completeness &amp; Approval Exceptions ({{ prev.completenessIssues.length }})</strong>
+            <div class="table-scroll" style="margin-top:6px;">
+              <table>
+                <thead><tr><th>Severity</th><th>Code</th><th>Source</th><th>Reference</th><th>Fund</th><th class="right">Amount</th><th>Details</th></tr></thead>
+                <tbody>
+                  @for (issue of prev.completenessIssues; track $index) {
+                    <tr>
+                      <td><span class="pill danger">{{ issue.severity }}</span></td>
+                      <td>{{ issue.code }}</td>
+                      <td>{{ issue.sourceType }}</td>
+                      <td>{{ issue.sourceReference || '—' }}</td>
+                      <td>{{ issue.fundType || '—' }}</td>
+                      <td class="right">{{ issue.amount !== null && issue.amount !== undefined ? money(issue.amount) : '—' }}</td>
+                      <td>{{ issue.message }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        @if (prev.paymentReconciliations?.length) {
+          <div style="margin-top:12px;">
+            <strong>Payment Method Summary (System-Reported)</strong>
+            <div class="table-scroll" style="margin-top:6px;">
+              <table>
+                <thead><tr><th>Method</th><th class="right">Sales Collected</th><th class="right">Refunds Paid</th><th class="right">Purchases &amp; Expenses</th><th class="right">Net System-Reported</th><th class="right">Pending Settlement</th><th>Status</th></tr></thead>
+                <tbody>
+                  @for (pm of prev.paymentReconciliations; track pm.paymentMethod) {
+                    <tr>
+                      <td class="strong">{{ pm.paymentMethod }}</td>
+                      <td class="right">{{ money(pm.salesCollected) }}</td>
+                      <td class="right">{{ money(pm.refundsPaid) }}</td>
+                      <td class="right">{{ money(pm.purchaseAndExpensePaid) }}</td>
+                      <td class="right strong">{{ money(pm.netSystemReported) }}</td>
+                      <td class="right">{{ money(pm.pendingSettlement) }}</td>
+                      <td><span class="pill" [class.warning]="pm.settlementStatus === 'PENDING_BANK_SETTLEMENT'">{{ pm.settlementStatus }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    @if (showDailyTransactions()) {
+      <section class="table-card" style="margin-bottom:12px;">
+        <div class="open-session-heading" style="padding:12px 16px;">
+          <strong>Reconciliation Transaction Details ({{ dailyForm.controls.businessDate.value | date:'dd MMM yyyy' }})</strong>
+          <button type="button" class="secondary" (click)="showDailyTransactions.set(false)">Hide details</button>
+        </div>
+        @if (dailyTransactionsLoading()) {
+          <p style="padding:12px 16px;">Loading transaction details…</p>
+        } @else {
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Date &amp; Time</th><th>Transaction #</th><th>Type</th><th>Reference</th><th>Method</th><th>Cash Account</th><th class="right">Amount (₹)</th><th>User</th><th>Status</th></tr></thead>
+              <tbody>
+                @for (tx of dailyTransactions(); track $index) {
+                  <tr>
+                    <td>{{ tx.timestamp | date:'dd MMM yyyy, h:mm a' }}</td>
+                    <td>{{ tx.transactionNumber }}</td>
+                    <td>{{ tx.transactionType }}</td>
+                    <td>{{ tx.referenceDocument || '—' }}</td>
+                    <td>{{ tx.paymentMethod }}</td>
+                    <td>{{ tx.cashAccount }}</td>
+                    <td class="right strong">{{ money(tx.amount) }}</td>
+                    <td>{{ tx.username }}</td>
+                    <td><span class="pill">{{ tx.status }}</span></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="9" class="empty">No transactions found for this business date.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    <div class="toolbar">
+      <input type="date" aria-label="Closing from date" [value]="closingFromDate()" (change)="closingFromDate.set($any($event.target).value); page.set(0); loadClosings()">
+      <input type="date" aria-label="Closing to date" [value]="closingToDate()" (change)="closingToDate.set($any($event.target).value); page.set(0); loadClosings()">
+      <button type="button" class="secondary" (click)="loadClosings()">Refresh</button>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Business date</th><th>Closed at</th><th>Sales</th><th>Purchases</th><th>Expenses</th><th>Cash difference</th><th>Actions</th></tr></thead>
+          <tbody>
+            @for (c of rows(); track c.uuid) {
+              <tr>
+                <td class="strong">{{ c.businessDate | date:'dd MMM yyyy' }}</td>
+                <td>{{ c.closedAt | date:'dd MMM yyyy, h:mm a' }}</td>
+                <td>{{ money(c.summary?.salesTotal) }}</td>
+                <td>{{ money(c.summary?.purchaseTotal) }}</td>
+                <td>{{ money(c.summary?.expenseTotal) }}</td>
+                <td [class.warning-text]="hasCashDifference(c.summary?.cashDifferenceTotal)">{{ money(c.summary?.cashDifferenceTotal) }}</td>
+                <td>
+                  <div class="erp-row-actions">
+                    <button class="erp-icon-btn" type="button" (click)="exportClosingExcel(c)"
+                      appTooltip="Export Excel" aria-label="Export Excel">
+                      <app-icon name="download" [size]="15" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="7" class="empty">No daily closing records found.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer"><span>Page {{ page() + 1 }} of {{ totalPages() || 1 }}</span><div><button class="secondary" [disabled]="page() === 0" (click)="changePage(-1)">Previous</button><button class="secondary" [disabled]="page() + 1 >= totalPages()" (click)="changePage(1)">Next</button></div></footer>
+    </div>
+  }
+</section>

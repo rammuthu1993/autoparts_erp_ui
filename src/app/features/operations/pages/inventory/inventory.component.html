@@ -1,0 +1,243 @@
+<section class="operations-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">OPERATIONS / ERP WORKSPACE</div>
+      <h1>Inventory</h1>
+      <p>Monitor stock levels, audit movements, and reconcile physical counts.</p>
+    </div>
+    @if (canAdjustStock && (inventoryTab() === 'stock' || inventoryTab() === 'movements')) {
+      <button class="primary" (click)="openNewStockAdjustment()">+ Add / adjust stock</button>
+    }
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Inventory sections">
+    <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'stock'" [class.active]="inventoryTab() === 'stock'" (click)="inventoryTab.set('stock'); loadStock()">Stock Overview</button>
+    <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'mrp-batches'" [class.active]="inventoryTab() === 'mrp-batches'" (click)="inventoryTab.set('mrp-batches')">MRP Batches</button>
+    <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'needed-products'" [class.active]="inventoryTab() === 'needed-products'" (click)="inventoryTab.set('needed-products')">Purchase Order</button>
+    <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'new-product-enquiries'" [class.active]="inventoryTab() === 'new-product-enquiries'" (click)="inventoryTab.set('new-product-enquiries')">New Product Enquiries</button>
+    <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'movements'" [class.active]="inventoryTab() === 'movements'" (click)="inventoryTab.set('movements'); loadMovements()">Stock Movements</button>
+    @if (canAdjustStock || canReconcileStock) {
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'adjustment'" [class.active]="inventoryTab() === 'adjustment'" (click)="inventoryTab.set('adjustment')">Stock Adjustment</button>
+    }
+    @if (canViewProducts) {
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'products'" [class.active]="inventoryTab() === 'products'" (click)="inventoryTab.set('products')">Products</button>
+    }
+    @if (canCreateProducts) {
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'add-product'" [class.active]="inventoryTab() === 'add-product'" (click)="inventoryTab.set('add-product')">Add Products</button>
+    }
+  </div>
+
+  @if (inventoryTab() === 'stock' || inventoryTab() === 'movements') {
+    <div class="toolbar">
+      <input aria-label="Search inventory" [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Search by code, name or notes">
+      @if (inventoryTab() === 'stock') {
+        <select aria-label="Stock status" [value]="stockStatusFilter()" (change)="stockStatusFilter.set($any($event.target).value); page.set(0); loadStock()">
+          <option value="ALL">All stock</option>
+          <option value="IN_STOCK">In stock</option>
+          <option value="LOW_STOCK">Low stock</option>
+          <option value="OUT_OF_STOCK">Out of stock</option>
+        </select>
+        <button type="button" class="secondary" (click)="selectLowStockVisible()" [disabled]="selectingLowStock() || loading()">
+          {{ selectingLowStock() ? 'Selecting…' : 'Select Low Stock' }}
+        </button>
+        @if (selectedStockCount() > 0) {
+          <button type="button" class="secondary" (click)="deselectAllStock()">Deselect All</button>
+          <button type="button" class="primary" (click)="addSelectedStockToNeededProducts()">Add to Purchase Order ({{ selectedStockCount() }})</button>
+        }
+        <button type="button" class="secondary" (click)="exportInventoryStockExcel()" [disabled]="exportingStock() || loading()">
+          {{ exportingStock() ? 'Exporting…' : 'Export Excel' }}
+        </button>
+      } @else {
+        <select aria-label="Movement type" [value]="movementTypeFilter()" (change)="movementTypeFilter.set($any($event.target).value); movementPage.set(0); loadMovements()">
+          <option value="">All movement types</option>
+          <option value="PURCHASE_RECEIPT">Purchase receipt</option>
+          <option value="SALE">Sale</option>
+          <option value="SALES_RETURN">Sales return</option>
+          <option value="SALES_CANCELLATION">Sales cancellation</option>
+          <option value="PURCHASE_RETURN">Purchase return</option>
+          <option value="ADJUSTMENT">Adjustment</option>
+          <option value="RECONCILIATION">Reconciliation</option>
+          <option value="OPENING_STOCK">Opening stock</option>
+        </select>
+        <input type="date" aria-label="From date" [value]="movementFromDate()" (change)="movementFromDate.set($any($event.target).value); movementPage.set(0); loadMovements()">
+        <input type="date" aria-label="To date" [value]="movementToDate()" (change)="movementToDate.set($any($event.target).value); movementPage.set(0); loadMovements()">
+      }
+    </div>
+  }
+
+  @if (loading() && !hasLoadedOnce() && (inventoryTab() === 'stock' || inventoryTab() === 'movements')) {
+    <app-skeleton variant="table" [rows]="6" [columns]="6" />
+  }
+
+  @if ((!loading() || hasLoadedOnce()) && inventoryTab() === 'stock') {
+    @if (inventorySummary(); as sum) {
+      <div class="stock-summary">
+        <div><span>Total active</span><strong>{{ sum.totalActiveProducts }}</strong></div>
+        <div><span>In stock</span><strong>{{ sum.inStockProducts }}</strong></div>
+        <div><span>Low stock</span><strong class="warning-text">{{ sum.lowStockProducts }}</strong></div>
+        <div><span>Out of stock</span><strong class="warning-text">{{ sum.outOfStockProducts }}</strong></div>
+        @if (showPurchaseValue()) {
+          <div>
+            <div class="summary-label-row">
+              <span>Total purchase value</span>
+              <button
+                type="button"
+                class="summary-eye-btn"
+                (click)="toggleRevealPurchaseValue()"
+                [attr.aria-label]="revealPurchaseValue() ? 'Hide total purchase value' : 'Show total purchase value'"
+                [appTooltip]="revealPurchaseValue() ? 'Hide value' : 'Show value'">
+                <app-icon [name]="revealPurchaseValue() ? 'eye-off' : 'eye'" [size]="15" />
+              </button>
+            </div>
+            <strong>{{ revealPurchaseValue() ? money(sum.totalPurchaseValue) : '₹ ••••••' }}</strong>
+          </div>
+        }
+        <label class="summary-toggle-check">
+          <input type="checkbox" [checked]="showPurchaseValue()" (change)="togglePurchaseValue()">
+          <span>Show Value</span>
+        </label>
+      </div>
+    }
+    <div class="table-card" [class.is-loading]="loading()">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px;"><input type="checkbox" (change)="toggleSelectAllVisibleStock($any($event.target).checked)" aria-label="Select all visible products"></th>
+              <th>SKU / Code</th>
+              <th>Part No.</th>
+              <th>Product Name</th>
+              <th>Brand / Category</th>
+              <th class="right">Active MRPs</th>
+              <th class="right">Available Qty</th>
+              <th class="right">Reorder Level</th>
+              <th>Stock Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of rows(); track s.productUuid) {
+              <tr>
+                <td><input type="checkbox" [checked]="!!selectedStockUuids()[s.productUuid]" (change)="toggleStockSelection(s)" [attr.aria-label]="'Select ' + s.productName"></td>
+                <td class="strong">{{ s.productCode }}</td>
+                <td>{{ s.partNo }}</td>
+                <td>{{ s.productName }}</td>
+                <td>{{ s.brandName || '—' }}@if (s.categoryName) { <small class="muted"> · {{ s.categoryName }}</small> }</td>
+                <td class="right"><span class="pill">{{ s.activeMrpBatchCount ?? 0 }}</span></td>
+                <td class="right strong">{{ s.quantity }} {{ s.unit }}</td>
+                <td class="right">{{ s.minimumStock }}</td>
+                <td><span class="pill" [class.danger]="s.quantity <= 0 || s.lowStock">{{ s.quantity <= 0 ? 'OUT OF STOCK' : (s.lowStock ? 'LOW STOCK' : 'IN STOCK') }}</span></td>
+                <td class="actions">
+                  <div class="erp-action-group">
+                    <button class="erp-icon-btn" type="button" appTooltip="View MRP batches" aria-label="View MRP batches" (click)="openProductMrpBatches(s.productCode)">
+                      <app-icon name="eye" [size]="15" />
+                    </button>
+                    @if (canAdjustStock) {
+                      <button class="erp-icon-btn" type="button" appTooltip="Adjust stock (MRP-wise)" aria-label="Adjust stock" (click)="openAdjustment(s)">
+                        <app-icon name="sliders" [size]="15" />
+                      </button>
+                    }
+                    @if (canReconcileStock) {
+                      <button class="erp-icon-btn" type="button" appTooltip="Reconcile stock (MRP-wise)" aria-label="Reconcile stock" (click)="openReconcile(s)">
+                        <app-icon name="check" [size]="15" />
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="10" class="empty">No inventory records found.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer">
+        <span>Page {{ page() + 1 }} of {{ totalPages() || 1 }}</span>
+        <div>
+          <button class="secondary" [disabled]="page() === 0" (click)="changePage(-1)">Previous</button>
+          <button class="secondary" [disabled]="page() + 1 >= totalPages()" (click)="changePage(1)">Next</button>
+        </div>
+      </footer>
+    </div>
+  }
+
+  @if (inventoryTab() === 'mrp-batches') {
+    <app-mrp-batches-tab
+      [canAdjustStock]="canAdjustStock"
+      [initialSearch]="mrpBatchInitialSearch()"
+      (stockChanged)="onMrpBatchStockChanged()"
+      (adjustBatchRequested)="openMrpBatchAdjustment($event, 'ADJUST')"
+      (reconcileBatchRequested)="openMrpBatchAdjustment($event, 'RECONCILE_BATCH')" />
+  }
+
+  @if (inventoryTab() === 'adjustment' && (canAdjustStock || canReconcileStock)) {
+    <app-stock-adjustment-tab
+      [canAdjustStock]="canAdjustStock"
+      [canReconcileStock]="canReconcileStock"
+      [initialContext]="stockAdjustmentContext()"
+      (stockChanged)="onMrpBatchStockChanged()"
+      (openMrpBatchesForProduct)="openProductMrpBatches($event)" />
+  }
+
+  @if (inventoryTab() === 'needed-products') {
+    <app-needed-products-tab
+      [preloadItems]="pendingNeededItems()"
+      (preloadConsumed)="pendingNeededItems.set([])" />
+  }
+
+  @if (inventoryTab() === 'new-product-enquiries') {
+    <app-new-product-enquiries-tab />
+  }
+
+  @if ((!loading() || hasLoadedOnce()) && inventoryTab() === 'movements') {
+    <div class="table-card" [class.is-loading]="loading()">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date / Time</th>
+              <th>Product (SKU)</th>
+              <th>Movement Type</th>
+              <th>Reference</th>
+              <th class="right">Opening Qty</th>
+              <th class="right">Qty Change</th>
+              <th class="right">Closing Qty</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of movements(); track m.uuid) {
+              <tr>
+                <td>{{ m.createdAt | date:'dd MMM yyyy, h:mm a' }}</td>
+                <td><strong>{{ m.productName }}</strong> ({{ m.productCode }})</td>
+                <td><span class="pill">{{ m.movementType }}</span></td>
+                <td>{{ m.referenceType }} #{{ m.referenceId }}</td>
+                <td class="right">{{ m.quantityBefore }}</td>
+                <td class="right strong">{{ m.quantityChange > 0 ? '+' + m.quantityChange : m.quantityChange }}</td>
+                <td class="right strong">{{ m.quantityAfter }}</td>
+                <td>{{ m.notes || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="empty">No inventory movements found.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer">
+        <span>Page {{ movementPage() + 1 }} of {{ movementTotalPages() || 1 }}</span>
+        <div>
+          <button class="secondary" [disabled]="movementPage() === 0" (click)="movementPage.set(movementPage() - 1); loadMovements()">Previous</button>
+          <button class="secondary" [disabled]="movementPage() + 1 >= movementTotalPages()" (click)="movementPage.set(movementPage() + 1); loadMovements()">Next</button>
+        </div>
+      </footer>
+    </div>
+  }
+
+  @if (inventoryTab() === 'products' && canViewProducts) {
+    <app-master-page [embedded]="true" embeddedMasterType="products" />
+  }
+
+  @if (inventoryTab() === 'add-product' && canCreateProducts) {
+    <app-product-create-page [embedded]="true" (completed)="onEmbeddedProductsSaved()" />
+  }
+</section>

@@ -58,6 +58,36 @@ export class RemoteSearchService {
     );
   }
 
+  searchSales<T extends { active?: boolean }>(query: string): Observable<T[]> {
+    return this.fetchAllMatchingPages<T>(
+      query,
+      (normalized, page) => this.http.get<PagedResult<T>>(`${this.base}/sales/paged`, {
+        params: new HttpParams()
+          .set('search', normalized)
+          .set('page', String(page))
+          .set('size', '100')
+          .set('sortBy', 'id')
+          .set('sortDir', 'desc'),
+      }),
+      true
+    );
+  }
+
+  searchPurchases<T extends { active?: boolean }>(query: string): Observable<T[]> {
+    return this.fetchAllMatchingPages<T>(
+      query,
+      (normalized, page) => this.http.get<PagedResult<T>>(`${this.base}/purchases/paged`, {
+        params: new HttpParams()
+          .set('search', normalized)
+          .set('page', String(page))
+          .set('size', '100')
+          .set('sortBy', 'id')
+          .set('sortDir', 'desc'),
+      }),
+      true
+    );
+  }
+
   private fetchAllMatchingPages<T extends { active?: boolean }>(
     query: string,
     loadPage: (normalized: string, page: number) => Observable<PagedResult<T>>,

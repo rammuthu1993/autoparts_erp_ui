@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, effect, HostListener, inject, input, OnInit, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { catchError, debounceTime, distinctUntilChanged, finalize, of, Subject, Subscription, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, map, Observable, of, Subject, Subscription, switchMap, tap } from 'rxjs';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { RemoteSearchService } from '../../../../core/services/remote-search.service';
@@ -373,18 +373,17 @@ export class NeededProductsTabComponent implements OnInit {
     };
   }
 
-  saveList(): void {
+  private persistCurrentList(): Observable<SavedRequirementList> | null {
     const payload = this.buildCurrentPayload();
-    if (!payload) return;
+    if (!payload) return null;
 
-    this.busy.set(true);
     const uuid = this.editingUuid();
     const req$ = uuid
       ? this.http.put<SavedRequirementList>(`${this.base}/${uuid}`, payload)
       : this.http.post<SavedRequirementList>(this.base, payload);
 
-    req$.pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: saved => {
+    return req$.pipe(
+      tap(saved => {
         this.editingUuid.set(saved.uuid);
         this.activeRefNumber.set(saved.referenceNumber);
         this.draftItems.set([
@@ -398,9 +397,18 @@ export class NeededProductsTabComponent implements OnInit {
           })),
           this.createBlankRow(),
         ]);
-        this.toast.success(`Saved purchase order ${saved.referenceNumber}.`);
         this.loadSavedLists();
-      },
+      })
+    );
+  }
+
+  saveList(): void {
+    const save$ = this.persistCurrentList();
+    if (!save$) return;
+
+    this.busy.set(true);
+    save$.pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: saved => this.toast.success(`Saved purchase order ${saved.referenceNumber}.`),
       error: e => this.toast.error(e?.error?.message || 'Could not save purchase order.'),
     });
   }
@@ -475,16 +483,21 @@ export class NeededProductsTabComponent implements OnInit {
   }
 
   viewPdfForCurrent(): void {
-    const payload = this.buildCurrentPayload();
-    if (!payload) return;
-    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'purchase-order.pdf';
+    const save$ = this.persistCurrentList();
+    if (!save$) return;
     this.busy.set(true);
-    this.http
-      .post(`${this.base}/preview-pdf?inline=true`, payload, { responseType: 'blob' })
-      .pipe(finalize(() => this.busy.set(false)))
+    save$
+      .pipe(
+        switchMap(saved =>
+          this.http
+            .get(`${this.base}/${saved.uuid}/pdf?inline=true`, { responseType: 'blob' })
+            .pipe(map(blob => ({ blob, saved })))
+        ),
+        finalize(() => this.busy.set(false))
+      )
       .subscribe({
-        next: blob => void this.openPdfPreview(blob, filename),
-        error: () => this.toast.error('Could not open PDF preview.'),
+        next: ({ blob, saved }) => void this.openPdfPreview(blob, `${saved.referenceNumber}.pdf`),
+        error: e => this.toast.error(e?.error?.message || 'Could not save or open PDF preview.'),
       });
   }
 
@@ -521,33 +534,45 @@ export class NeededProductsTabComponent implements OnInit {
   }
 
   generatePdfForCurrent(): void {
-    const payload = this.buildCurrentPayload();
-    if (!payload) return;
-    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'purchase-order.pdf';
+    const save$ = this.persistCurrentList();
+    if (!save$) return;
     this.busy.set(true);
-    this.http
-      .post(`${this.base}/preview-pdf?inline=false`, payload, { responseType: 'blob' })
-      .pipe(finalize(() => this.busy.set(false)))
+    save$
+      .pipe(
+        switchMap(saved =>
+          this.http
+            .get(`${this.base}/${saved.uuid}/pdf?inline=false`, { responseType: 'blob' })
+            .pipe(map(blob => ({ blob, saved })))
+        ),
+        finalize(() => this.busy.set(false))
+      )
       .subscribe({
-        next: blob => {
+        next: ({ blob, saved }) => {
+          const filename = `${saved.referenceNumber}.pdf`;
           this.triggerDownload(blob, filename);
-          this.toast.success(`Downloaded ${filename}`);
+          this.toast.success(`Saved & downloaded ${filename}`);
         },
-        error: () => this.toast.error('Could not generate PDF.'),
+        error: e => this.toast.error(e?.error?.message || 'Could not save or generate PDF.'),
       });
   }
 
   shareCurrent(): void {
-    const payload = this.buildCurrentPayload();
-    if (!payload) return;
-    const filename = this.activeRefNumber() ? `${this.activeRefNumber()}.pdf` : 'purchase-order.pdf';
+    const save$ = this.persistCurrentList();
+    if (!save$) return;
     this.busy.set(true);
-    this.http
-      .post(`${this.base}/preview-pdf?inline=false`, payload, { responseType: 'blob' })
-      .pipe(finalize(() => this.busy.set(false)))
+    save$
+      .pipe(
+        switchMap(saved =>
+          this.http
+            .get(`${this.base}/${saved.uuid}/pdf?inline=false`, { responseType: 'blob' })
+            .pipe(map(blob => ({ blob, saved })))
+        ),
+        finalize(() => this.busy.set(false))
+      )
       .subscribe({
-        next: blob => void this.shareOrDownloadPdf(blob, filename, payload.title || 'Product Purchase Order'),
-        error: () => this.toast.error('Could not prepare PDF for sharing.'),
+        next: ({ blob, saved }) =>
+          void this.shareOrDownloadPdf(blob, `${saved.referenceNumber}.pdf`, saved.title || 'Product Purchase Order'),
+        error: e => this.toast.error(e?.error?.message || 'Could not save or prepare PDF for sharing.'),
       });
   }
 

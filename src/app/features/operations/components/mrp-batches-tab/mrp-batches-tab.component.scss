@@ -17,7 +17,6 @@
 
 .mrp-summary > div {
   display: flex;
-  flex: 1 1 180px;
   min-width: 180px;
   flex-direction: column;
   gap: 4px;
@@ -39,6 +38,54 @@
   font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.summary-toggle-check {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  padding: 8px 12px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-md);
+  background: var(--erp-surface);
+  color: var(--erp-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.summary-toggle-check input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.summary-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.summary-eye-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--erp-text-secondary);
+  cursor: pointer;
+}
+
+.summary-eye-btn:hover {
+  color: var(--erp-text-primary);
+  background: var(--erp-surface-muted, rgba(0, 0, 0, 0.05));
 }
 
 .success-text {
