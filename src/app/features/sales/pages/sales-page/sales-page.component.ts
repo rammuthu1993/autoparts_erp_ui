@@ -139,7 +139,8 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     fundType: ['PETTY_CASH' as FundType, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     referenceNumber: [''],
-    notes: ['']
+    notes: [''],
+    settleBill: [false]
   });
 
   readonly cancelForm = this.fb.group({
@@ -2082,7 +2083,7 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
   openPayment(sale: SaleResponse): void {
     const payable = this.netPayableForSale(sale);
     if (!this.canPay() || !['DRAFT', 'COMPLETED'].includes(sale.status) || payable <= 0) return;
-    this.paymentForm.reset({ paymentMethod: 'CASH', fundType: 'PETTY_CASH', amount: payable, referenceNumber: '', notes: '' });
+    this.paymentForm.reset({ paymentMethod: 'CASH', fundType: 'PETTY_CASH', amount: payable, referenceNumber: '', notes: '', settleBill: false });
     this.showPayment.set(true);
   }
 
@@ -2107,7 +2108,8 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
       fundType: raw.fundType ?? (raw.paymentMethod === 'CASH' ? 'PETTY_CASH' : 'ACCOUNT'),
       amount,
       referenceNumber: raw.referenceNumber || undefined,
-      notes: raw.notes || undefined
+      notes: raw.notes || undefined,
+      settleBill: !!raw.settleBill && amount < payable ? true : undefined
     }).pipe(finalize(() => this.paymentSaving.set(false))).subscribe({
       next: updated => {
         this.selectedSale.set(updated);

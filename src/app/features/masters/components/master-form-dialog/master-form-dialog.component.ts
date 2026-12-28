@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import type { MasterPageComponent } from '../../pages/master-page/master-page.component';
 import { AppFormValidationDirective } from '../../../../shared/directives/app-form-validation.directive';
 
 /**
@@ -13,9 +12,9 @@ import { AppFormValidationDirective } from '../../../../shared/directives/app-fo
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, AppFormValidationDirective],
   templateUrl: './master-form-dialog.component.html',
-  styleUrl: '../../pages/master-page/master-page.component.scss',
+  styleUrl: '../../styles/masters-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MasterFormDialogComponent {
-  @Input({ required: true }) vm!: MasterPageComponent;
+  @Input({ required: true }) vm!: any;
 }

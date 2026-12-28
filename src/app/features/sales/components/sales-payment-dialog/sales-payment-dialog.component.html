@@ -25,6 +25,15 @@
         <label class="form-field full-width"><span>Notes</span><textarea rows="2"
             formControlName="notes"></textarea></label>
       </div>
+      @if (sale.status === 'COMPLETED' && (vm.paymentForm.controls.amount.value ?? 0) > 0 && (vm.paymentForm.controls.amount.value ?? 0) < vm.netPayableForSale(sale)) {
+        <label class="settle-bill-toggle">
+          <input type="checkbox" formControlName="settleBill">
+          <span>
+            <strong>Mark as Settled (No further payment required)</strong>
+            <small>Settle this invoice with ₹{{ (vm.paymentForm.controls.amount.value ?? 0) | number:'1.2-2' }} received (waiving ₹{{ (vm.netPayableForSale(sale) - (vm.paymentForm.controls.amount.value ?? 0)) | number:'1.2-2' }}) instead of keeping a remaining balance.</small>
+          </span>
+        </label>
+      }
       <footer class="modal-footer"><button class="secondary-button" type="button"
           (click)="vm.closePayment()">Cancel</button>
         <button class="primary-button" type="submit" [disabled]="vm.paymentSaving()">@if (vm.paymentSaving()) { <span class="btn-spinner" aria-hidden="true"></span> }{{ vm.paymentSaving() ? 'Saving...' :

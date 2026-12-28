@@ -28,6 +28,7 @@ export interface SalePaymentRequest {
   amount: number;
   referenceNumber?: string;
   notes?: string;
+  settleBill?: boolean;
 }
 export interface SaleCreateRequest {
   customerName?: string;
@@ -334,6 +335,7 @@ export interface SalesCancellationRefundConfirmRequest {
   status: CancellationRefundStatus;
   referenceNumber?: string;
   notes?: string;
+  settleBill?: boolean;
 }
 
 export interface SalesSummary {

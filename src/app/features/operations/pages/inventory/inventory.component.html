@@ -234,7 +234,7 @@
   }
 
   @if (inventoryTab() === 'products' && canViewProducts) {
-    <app-master-page [embedded]="true" embeddedMasterType="products" />
+    <app-products-page [embedded]="true" />
   }
 
   @if (inventoryTab() === 'add-product' && canCreateProducts) {

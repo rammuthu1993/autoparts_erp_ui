@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import type { MasterPageComponent } from '../../pages/master-page/master-page.component';
 
 /**
  * Modal view child for MasterPageComponent. The parent owns data loading, permissions, API calls,
@@ -12,10 +11,10 @@ import type { MasterPageComponent } from '../../pages/master-page/master-page.co
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './product-barcode-dialog.component.html',
-  styleUrl: '../../pages/master-page/master-page.component.scss',
+  styleUrl: '../../styles/masters-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductBarcodeDialogComponent {
-  @Input({ required: true }) vm!: MasterPageComponent;
+  @Input({ required: true }) vm!: any;
   @Input({ required: true }) barcode!: any;
 }

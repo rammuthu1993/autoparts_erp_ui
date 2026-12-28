@@ -1127,3 +1127,30 @@ tbody tr:hover {
 
 /* Make the invoice grand total clearly legible while billing. */
 .preview-grand-total { padding-top: 16px; margin-top: 16px; }
+
+.settle-bill-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius-sm);
+  background: var(--erp-surface-subtle);
+  cursor: pointer;
+}
+
+.settle-bill-toggle input[type='checkbox'] {
+  margin-top: 2px;
+}
+
+.settle-bill-toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.settle-bill-toggle small {
+  color: var(--erp-text-secondary);
+}

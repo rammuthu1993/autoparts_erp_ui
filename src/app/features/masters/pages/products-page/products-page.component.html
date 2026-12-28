@@ -1,0 +1,133 @@
+<section class="master-page">
+  @if (!embedded) {
+    <div class="page-heading">
+      <div>
+        <div class="eyebrow">MASTER DATA</div>
+        <h1>Products</h1>
+        <p>Manage your products and keep business records accurate.</p>
+      </div>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="toolbar-filters">
+      <div class="search-box">
+        <span>⌕</span>
+        <input #searchInput type="search" [value]="search()" placeholder="Search products..."
+          (input)="onSearch(searchInput.value)" />
+      </div>
+    </div>
+    <div class="record-count">
+      @if (loading()) { Loading… } @else { {{ totalElements() }} records }
+    </div>
+  </div>
+
+  @if (loadError(); as error) {
+    <div class="alert error">{{ error }}</div>
+  }
+
+  @if (loading() && rows().length === 0) {
+    <app-skeleton variant="table" [rows]="6" [columns]="config().columns.length + 2" />
+  } @else {
+  <div class="table-card">
+    <div class="table-scroll">
+      <table class="product-table">
+        <thead>
+          <tr>
+            @for (column of config().columns; track column.key) {
+              <th
+                [class.numeric-cell]="column.key === 'sellingPrice' || column.key === 'purchasePrice' || column.key === 'minimumStock'">
+                {{ column.label }}
+              </th>
+            }
+            <th class="numeric-cell">Available qty</th>
+            <th class="actions-heading">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track trackByUuid($index, row)) {
+            <tr>
+              @for (column of config().columns; track column.key) {
+                <td
+                  [class.numeric-cell]="column.key === 'sellingPrice' || column.key === 'purchasePrice' || column.key === 'minimumStock'"
+                  [class.code-cell]="column.key === 'productCode' || column.key === 'partNo'">
+                  @if (column.key === 'active') {
+                    <span class="status-pill" [class.inactive]="row.active !== true">{{ display(row, column.key) }}</span>
+                  } @else {
+                    <span [class.primary-cell]="column.key === 'name'">
+                      {{ display(row, column.key) }}
+                    </span>
+                  }
+                </td>
+              }
+              <td class="numeric-cell stock-cell"><strong>{{ availableStock(row) }}</strong></td>
+              <td class="row-actions">
+                @if (row.uuid) {
+                  <div class="erp-action-group">
+                    <button class="erp-icon-btn" type="button" appTooltip="View product details" aria-label="View product details" (click)="openProductView(row)">
+                      <app-icon name="eye" [size]="15" />
+                    </button>
+                    <button class="erp-icon-btn" type="button" appTooltip="View barcode" aria-label="View barcode" (click)="openBarcode(row)">
+                      <app-icon name="barcode" [size]="15" />
+                    </button>
+                    @if (canUpdate()) {
+                      <button class="erp-icon-btn" type="button" appTooltip="Edit product" aria-label="Edit" (click)="openEdit(row)">
+                        <app-icon name="edit" [size]="15" />
+                      </button>
+                    }
+                    @if (canDeactivate() && row.active !== false) {
+                      <button class="erp-icon-btn danger" type="button" appTooltip="Deactivate product" aria-label="Deactivate" (click)="deactivate(row)">
+                        <app-icon name="ban" [size]="15" />
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <span class="unavailable-action">Unavailable</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td class="empty-cell" [attr.colspan]="config().columns.length + 2">
+                <div class="empty-state">
+                  <span class="empty-icon">▤</span>
+                  <strong>{{ loading() ? 'Loading products…' : 'No products found' }}</strong>
+                  <span>{{ loading() ? 'Please wait while records load.' : 'Try another search or add your first product.' }}</span>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="table-footer">
+      <span>Showing {{ rows().length }} of {{ totalElements() }}</span>
+      <div class="pagination">
+        <button type="button" (click)="changePage(-1)" [disabled]="page() === 0">Previous</button>
+        <span>Page {{ totalPages() === 0 ? 0 : page() + 1 }} of {{ totalPages() }}</span>
+        <button type="button" (click)="changePage(1)" [disabled]="page() + 1 >= totalPages()">Next</button>
+      </div>
+    </div>
+  </div>
+  }
+</section>
+
+@if (showForm()) {
+  <app-master-form-dialog [vm]="this" />
+}
+
+@if (selectedProduct(); as product) {
+  <app-product-details-dialog [vm]="this" [product]="product" />
+}
+
+@if (confirmDialog()) {
+  <app-master-confirm-dialog [vm]="this" />
+}
+
+@if (barcodeLoading()) {
+  <div class="barcode-loading">Loading barcode…</div>
+}
+
+@if (selectedBarcode(); as barcode) {
+  <app-product-barcode-dialog [vm]="this" [barcode]="barcode" />
+}

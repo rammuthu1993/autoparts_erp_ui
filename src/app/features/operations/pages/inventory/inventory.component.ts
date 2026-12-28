@@ -15,7 +15,7 @@ import { NeededProductsTabComponent, RequirementItemDraft } from '../../componen
 import { MrpBatchesTabComponent, MrpBatchRow } from '../../components/mrp-batches-tab/mrp-batches-tab.component';
 import { StockAdjustmentContext, StockAdjustmentTabComponent } from '../../components/stock-adjustment-tab/stock-adjustment-tab.component';
 import { NewProductEnquiriesTabComponent } from '../../components/new-product-enquiries-tab/new-product-enquiries-tab.component';
-import { MasterPageComponent } from '../../../masters/pages/master-page/master-page.component';
+import { ProductsPageComponent } from '../../../masters/pages/products-page/products-page.component';
 import { ProductCreatePageComponent } from '../../../masters/pages/product-create-page/product-create-page.component';
 import { Page, Stock } from '../../models/operations.models';
 import { formatInrMoney } from '../../models/operations.utils';
@@ -33,7 +33,7 @@ import { formatInrMoney } from '../../models/operations.utils';
     SkeletonComponent,
     AppIconComponent,
     AppTooltipDirective,
-    MasterPageComponent,
+    ProductsPageComponent,
     ProductCreatePageComponent
   ],
   templateUrl: './inventory.component.html',
