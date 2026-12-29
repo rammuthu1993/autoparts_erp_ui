@@ -118,7 +118,8 @@ export class PurchaseDraftDialogComponent {
 
   readonly purchaseProductValue = (product: any) => product?.id ?? null;
   readonly purchaseProductDisplay = (product: any) => product?.name || '';
-  readonly purchaseProductDetail = (product: any) => [product?.productCode, product?.partNo].filter(Boolean).join(' · ');
+  readonly purchaseProductInlineDetail = (product: any) => product?.partNo || '';
+  readonly purchaseProductDetail = (product: any) => product?.productCode || '';
   readonly purchaseProductMeta = (product: any) =>
     `Stock ${product?.qty ?? 0} ${product?.unit || 'units'} · ₹${Number(product?.purchasePrice ?? 0).toLocaleString('en-IN')}`;
 }

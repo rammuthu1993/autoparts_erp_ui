@@ -6,7 +6,7 @@
         <h1>Add Products</h1>
         <p>Fill one product row at a time. A new row is added automatically when the current row is completed, or use Add Row.</p>
       </div>
-      <button type="button" class="secondary-button" (click)="goBack()" [disabled]="saving()">← Back to Products</button>
+      <button type="button" class="secondary-button" (click)="goBack()" [disabled]="saving()">{{ backButtonLabel }}</button>
     </header>
   }
 
@@ -186,11 +186,19 @@
       </table>
     </div>
     <footer class="table-footer">
-      <span>{{ rows().length }} {{ rows().length === 1 ? 'row' : 'rows' }} in table</span>
-      <div>
-        <button type="button" class="secondary-button" (click)="addRow()" [disabled]="saving()">+ Add Row</button>
-        <button type="button" class="secondary-button" (click)="goBack()" [disabled]="saving()">Cancel</button>
-        <button type="button" class="primary-button" (click)="saveAll()" [disabled]="saving()">{{ saving() ? 'Saving products…' : 'Save all products' }}</button>
+      @if (!embedded) {
+        <div class="billing-shortcuts-hint" aria-label="Product entry keyboard shortcuts">
+          <span><kbd>Esc</kbd> Close / Exit</span>
+          <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> Submit</span>
+        </div>
+      }
+      <div class="footer-bottom">
+        <span>{{ rows().length }} {{ rows().length === 1 ? 'row' : 'rows' }} in table</span>
+        <div class="footer-actions">
+          <button type="button" class="secondary-button" (click)="addRow()" [disabled]="saving()">+ Add Row</button>
+          <button type="button" class="secondary-button" (click)="goBack()" [disabled]="saving()">Cancel</button>
+          <button type="button" class="primary-button" (click)="saveAll()" [disabled]="saving()">{{ saving() ? 'Saving products…' : 'Save all products' }}</button>
+        </div>
       </div>
     </footer>
   </div>

@@ -50,6 +50,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
   @Input() emptyText = 'No matching records';
   @Input() valueFn: (option: any) => any = option => option?.uuid ?? option?.id ?? null;
   @Input() displayFn: (option: any) => string = option => String(option?.name ?? option?.displayName ?? '');
+  @Input() inlineDetailFn: (option: any) => string = () => '';
   @Input() detailFn: (option: any) => string = () => '';
   @Input() metaFn: (option: any) => string = () => '';
   @Input() searchFn: (option: any, query: string) => boolean = (option, query) => {
@@ -70,6 +71,7 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
   @Output() subOptionSelected = new EventEmitter<{ option: any; subOption: SearchableSubOption }>();
 
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('suggestionsList') suggestionsList?: ElementRef<HTMLDivElement>;
 
   searchText = '';
   open = false;
@@ -140,7 +142,12 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
         this.remoteSearchSubscription = timer(250).pipe(
           switchMap(() => this.remoteSearchFn!(query))
         ).subscribe({
-          next: options => { this.remoteOptions = options ?? []; this.remoteLoading = false; this.cdr.markForCheck(); },
+          next: options => {
+            this.remoteOptions = options ?? [];
+            this.remoteLoading = false;
+            this.cdr.markForCheck();
+            this.scheduleDropdownPositionSync();
+          },
           error: () => { this.remoteOptions = []; this.remoteLoading = false; this.cdr.markForCheck(); }
         });
       } else { this.remoteLoading = false; }
@@ -313,8 +320,13 @@ export class AppSearchableSelectComponent implements ControlValueAccessor, OnCha
     const openAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
     const maxHeight = Math.max(120, Math.min(260, openAbove ? spaceAbove : spaceBelow));
     const minWidth = Math.max(rect.width, 220);
-    const left = Math.min(rect.left, Math.max(8, window.innerWidth - minWidth - 8));
-    const maxWidth = Math.max(minWidth, Math.min(760, window.innerWidth - left - 12));
+    const maxViewportWidth = Math.max(minWidth, window.innerWidth - 16);
+    const measuredWidth = this.suggestionsList?.nativeElement
+      ? Math.ceil(this.suggestionsList.nativeElement.scrollWidth) + 2
+      : minWidth;
+    const targetWidth = Math.min(Math.max(minWidth, measuredWidth), maxViewportWidth);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - targetWidth - 8));
+    const maxWidth = Math.max(minWidth, window.innerWidth - left - 8);
 
     this.dropdownStyle = openAbove
       ? {

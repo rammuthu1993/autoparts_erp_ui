@@ -18,7 +18,7 @@
     <button class="clear-button" type="button" aria-label="Clear selection" (click)="clear($event)">×</button>
   }
   @if (open) {
-    <div class="suggestions" role="listbox" [ngStyle]="dropdownStyle">
+    <div #suggestionsList class="suggestions" role="listbox" [ngStyle]="dropdownStyle">
       @if (isLoading) {
         <div class="suggestion-state">Loading options…</div>
       } @else if (filteredOptions.length) {
@@ -33,8 +33,16 @@
                 [class.active]="activeIndex === i"
                 (mousedown)="selectOption(option)"
               >
-                <span class="suggestion-main">{{ displayFn(option) }}</span>
-                @if (detailFn(option)) { <span class="suggestion-detail">{{ detailFn(option) }}</span> }
+                <span class="suggestion-left">
+                  <span class="suggestion-main">
+                    <span class="suggestion-title">{{ displayFn(option) }}</span>
+                    @if (inlineDetailFn(option); as inlineDetail) {
+                      <span class="suggestion-inline-dot" aria-hidden="true">•</span>
+                      <span class="suggestion-inline-detail">{{ inlineDetail }}</span>
+                    }
+                  </span>
+                  @if (detailFn(option)) { <span class="suggestion-detail">{{ detailFn(option) }}</span> }
+                </span>
                 @if (metaFn(option)) { <span class="suggestion-meta">{{ metaFn(option) }}</span> }
               </button>
               @if (subOptionsEnabled) {

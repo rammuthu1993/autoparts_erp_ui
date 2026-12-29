@@ -100,11 +100,12 @@
 }
 
 .suggestions .suggestion-option-btn {
-  display: grid;
+  display: flex;
   flex: 1;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 9px 12px;
   border: 0;
   background: transparent;
@@ -200,25 +201,54 @@
   font-size: 11.5px;
 }
 
+.suggestion-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .suggestion-main {
-  grid-column: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
   color: var(--erp-text-primary);
   font-size: 13px;
   font-weight: 600;
+}
+
+.suggestion-title {
+  white-space: nowrap;
+}
+
+.suggestion-inline-dot {
+  flex-shrink: 0;
+  margin: 0 7px;
+  color: var(--erp-text-muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.suggestion-inline-detail {
+  flex-shrink: 0;
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .suggestion-detail {
-  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--erp-text-secondary);
   font-size: 11px;
   white-space: nowrap;
 }
 
 .suggestion-meta {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
+  flex: 0 0 auto;
   color: var(--erp-text-secondary);
   font-size: 11px;
   font-weight: 600;

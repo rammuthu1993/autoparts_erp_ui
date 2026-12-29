@@ -130,9 +130,10 @@ export class SalesCreateDialogComponent {
 
   readonly productValue = (product: any) => product?.uuid ?? null;
   readonly productDisplay = (product: any) => product?.name || '';
+  readonly productInlineDetail = (product: any) => product?.partNo || '';
   readonly productDetail = () => '';
   readonly productMeta = (product: any) =>
-    `Stock ${this.vm.availableQuantity(product?.uuid) ?? '—'} ${product?.unit || 'units'} · MRP ₹${Number(product?.sellingPrice ?? 0).toLocaleString('en-IN')} · Sales discount ${Number(product?.salesPercentage ?? 0).toFixed(2)}% · GST ${product?.gstRate ?? 'N/A'}%`;
+    `Stock ${this.vm.availableQuantity(product?.uuid) ?? '—'} ${product?.unit || 'units'} · MRP ₹${Number(product?.sellingPrice ?? 0).toLocaleString('en-IN')} · Sales discount ${Number(product?.salesPercentage ?? 0).toFixed(2)}%`;
   readonly productSubOptions = (product: any) => this.vm.getRecentMrpSubOptions(product);
   onProductSubOptionSelected(index: number, event: { option: any; subOption: SearchableSubOption }): void {
     this.vm.onProductSubOptionSelected(index, event.subOption.value);

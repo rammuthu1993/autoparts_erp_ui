@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, HostListener, Input, OnInit, Output, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BillingFocusDeactivatable } from '../../../../core/billing/billing-focus-leave.guard';
+import { BillingFocusService } from '../../../../core/billing/billing-focus.service';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { AppSearchableSelectComponent } from '../../../../shared/components/app-searchable-select/app-searchable-select.component';
@@ -21,16 +23,18 @@ interface SaveResult { ok: boolean; error?: string; }
   styleUrl: './product-create-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ProductCreatePageComponent implements OnInit {
+export class ProductCreatePageComponent implements OnInit, OnDestroy, BillingFocusDeactivatable {
   @Input() embedded = false;
   @Output() completed = new EventEmitter<void>();
 
   private readonly fb = inject(FormBuilder);
   private readonly http = inject(HttpClient);
   private readonly masters = inject(MastersService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly billingFocus = inject(BillingFocusService);
 
   readonly rows = signal<FormGroup[]>([]);
   readonly categories = signal<Option[]>([]);
@@ -48,6 +52,12 @@ export class ProductCreatePageComponent implements OnInit {
   private defaultTaxRateUuid: string | null = null;
 
   ngOnInit(): void {
+    if (!this.embedded) {
+      this.billingFocus.activate(false);
+      if (typeof window !== 'undefined') {
+        window.addEventListener('wheel', this.onWheel, { passive: false });
+      }
+    }
     this.addRow();
     this.masters.lookupActive<{ id: number; name: string }>('categories')
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -146,6 +156,7 @@ export class ProductCreatePageComponent implements OnInit {
       if (currentRows.length > 0 && currentRows[currentRows.length - 1] === row && row.valid) {
         this.addRow();
       }
+      this.syncDirtyState();
     });
     return row;
   }
@@ -206,18 +217,73 @@ export class ProductCreatePageComponent implements OnInit {
         return next;
       });
     }
+    this.syncDirtyState();
+  }
+
+  get backButtonLabel(): string {
+    return this.returnToInventory() ? '← Back to Inventory' : '← Back to Products';
+  }
+
+  private returnToInventory(): boolean {
+    return this.route.snapshot.queryParamMap.get('returnTo') === 'inventory';
   }
 
   goBack(): void {
     if (this.saving()) return;
-    if (this.hasUnsavedRows() && !confirm('You have unsaved product entries. Leave without saving?')) {
-      return;
-    }
     if (this.embedded) {
+      if (this.hasUnsavedRows() && !confirm('You have unsaved product entries. Leave without saving?')) {
+        return;
+      }
       this.completed.emit();
       return;
     }
-    this.router.navigate(['/masters/products']);
+    this.syncDirtyState();
+    this.router.navigate([this.returnToInventory() ? '/operations/inventory' : '/masters/products']);
+  }
+
+  ngOnDestroy(): void {
+    if (!this.embedded) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('wheel', this.onWheel);
+      }
+      this.billingFocus.deactivate();
+    }
+  }
+
+  private readonly onWheel = (event: WheelEvent): void => {
+    if (this.embedded || Math.abs(event.deltaX) <= Math.abs(event.deltaY) || event.deltaX === 0) {
+      return;
+    }
+    let node = event.target as HTMLElement | null;
+    while (node && node !== document.documentElement) {
+      const style = window.getComputedStyle(node);
+      const canScrollX = (style.overflowX === 'auto' || style.overflowX === 'scroll')
+        && node.scrollWidth > node.clientWidth + 1;
+      if (canScrollX) {
+        const atLeftEdge = event.deltaX < 0 && node.scrollLeft <= 0;
+        const atRightEdge = event.deltaX > 0 && node.scrollLeft + node.clientWidth >= node.scrollWidth - 1;
+        if (!atLeftEdge && !atRightEdge) {
+          return;
+        }
+        break;
+      }
+      node = node.parentElement;
+    }
+    event.preventDefault();
+  };
+
+  canDeactivateBilling(): boolean | Promise<boolean> {
+    if (this.embedded) {
+      return true;
+    }
+    this.syncDirtyState();
+    return this.billingFocus.requestLeave();
+  }
+
+  private syncDirtyState(): void {
+    if (!this.embedded) {
+      this.billingFocus.setDirty(this.hasUnsavedRows());
+    }
   }
 
   private hasUnsavedRows(): boolean {
@@ -228,6 +294,26 @@ export class ProductCreatePageComponent implements OnInit {
   onBeforeUnload(event: BeforeUnloadEvent): void {
     if (!this.saving() && this.hasUnsavedRows()) {
       event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  handleShortcut(event: KeyboardEvent): void {
+    if (this.embedded) return;
+
+    if (event.key === 'Escape') {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      this.goBack();
+      return;
+    }
+
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      if (this.saving()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.saveAll();
     }
   }
 
@@ -276,6 +362,9 @@ export class ProductCreatePageComponent implements OnInit {
     }
 
     this.saving.set(true);
+    if (!this.embedded) {
+      this.billingFocus.setSaving(true);
+    }
     from(enteredRows).pipe(
       concatMap(row => {
         const raw = row.getRawValue();
@@ -293,6 +382,9 @@ export class ProductCreatePageComponent implements OnInit {
     ).subscribe({
       next: results => {
         this.saving.set(false);
+        if (!this.embedded) {
+          this.billingFocus.setSaving(false);
+        }
         const succeeded = results.filter(x => x.ok).length;
         const failed = results.length - succeeded;
         if (failed === 0) {
@@ -304,7 +396,13 @@ export class ProductCreatePageComponent implements OnInit {
             this.addRow();
             this.completed.emit();
           } else {
-            this.router.navigate(['/masters/products']);
+            this.billingFocus.setDirty(false);
+            this.billingFocus.allowNextNavigation();
+            if (this.returnToInventory()) {
+              this.router.navigate(['/operations/inventory'], { queryParams: { tab: 'products' } });
+            } else {
+              this.router.navigate(['/masters/products']);
+            }
           }
         } else {
           const nextRowErrors = new Map<FormGroup, string>();
@@ -323,10 +421,14 @@ export class ProductCreatePageComponent implements OnInit {
           this.toast.error(message);
           // Successful rows are removed so a retry cannot accidentally create them again.
           this.rows.update(current => current.filter(row => !succeededRows.has(row)));
+          this.syncDirtyState();
         }
       },
       error: () => {
         this.saving.set(false);
+        if (!this.embedded) {
+          this.billingFocus.setSaving(false);
+        }
         const message = 'Product creation was interrupted. Please review the rows and retry.';
         this.submitError.set(message);
         this.toast.error(message);

@@ -23,7 +23,7 @@
       <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'products'" [class.active]="inventoryTab() === 'products'" (click)="inventoryTab.set('products')">Products</button>
     }
     @if (canCreateProducts) {
-      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'add-product'" [class.active]="inventoryTab() === 'add-product'" (click)="inventoryTab.set('add-product')">Add Products</button>
+      <button type="button" role="tab" [attr.aria-selected]="inventoryTab() === 'add-product'" [class.active]="inventoryTab() === 'add-product'" (click)="openAddProducts()">Add Products</button>
     }
   </div>
 
@@ -235,9 +235,5 @@
 
   @if (inventoryTab() === 'products' && canViewProducts) {
     <app-products-page [embedded]="true" />
-  }
-
-  @if (inventoryTab() === 'add-product' && canCreateProducts) {
-    <app-product-create-page [embedded]="true" (completed)="onEmbeddedProductsSaved()" />
   }
 </section>

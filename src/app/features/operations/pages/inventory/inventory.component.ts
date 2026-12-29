@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import * as XLSX from 'xlsx';
 import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, map, Observable, of, Subject, Subscription, switchMap } from 'rxjs';
@@ -16,7 +16,6 @@ import { MrpBatchesTabComponent, MrpBatchRow } from '../../components/mrp-batche
 import { StockAdjustmentContext, StockAdjustmentTabComponent } from '../../components/stock-adjustment-tab/stock-adjustment-tab.component';
 import { NewProductEnquiriesTabComponent } from '../../components/new-product-enquiries-tab/new-product-enquiries-tab.component';
 import { ProductsPageComponent } from '../../../masters/pages/products-page/products-page.component';
-import { ProductCreatePageComponent } from '../../../masters/pages/product-create-page/product-create-page.component';
 import { Page, Stock } from '../../models/operations.models';
 import { formatInrMoney } from '../../models/operations.utils';
 
@@ -33,8 +32,7 @@ import { formatInrMoney } from '../../models/operations.utils';
     SkeletonComponent,
     AppIconComponent,
     AppTooltipDirective,
-    ProductsPageComponent,
-    ProductCreatePageComponent
+    ProductsPageComponent
   ],
   templateUrl: './inventory.component.html',
   styleUrl: './inventory.component.scss',
@@ -43,6 +41,7 @@ import { formatInrMoney } from '../../models/operations.utils';
 export class InventoryComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly auth = inject(AuthStateService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -115,7 +114,8 @@ export class InventoryComponent implements OnInit {
     } else if (requestedTab === 'products' && this.canViewProducts) {
       this.inventoryTab.set('products');
     } else if (requestedTab === 'add-product' && this.canCreateProducts) {
-      this.inventoryTab.set('add-product');
+      this.openAddProducts();
+      return;
     }
 
     this.loadInventorySummary();
@@ -170,6 +170,11 @@ export class InventoryComponent implements OnInit {
     this.inventoryTab.set('adjustment');
   }
 
+  openAddProducts(): void {
+    if (!this.canCreateProducts) return;
+    this.router.navigate(['/masters/products/new'], { queryParams: { returnTo: 'inventory' } });
+  }
+
   onEmbeddedProductsSaved(): void {
     this.inventoryTab.set(this.canViewProducts ? 'products' : 'stock');
     this.loadInventorySummary();
@@ -203,16 +208,13 @@ export class InventoryComponent implements OnInit {
   exportInventoryStockExcel(): void {
     if (this.exportingStock()) return;
     this.exportingStock.set(true);
-    let params = new HttpParams().set('page', '0').set('size', '1000').set('sortBy', 'productName').set('sortDir', 'asc');
-    if (this.search().trim()) params = params.set('search', this.search().trim());
     const statusFilter = this.stockStatusFilter() || 'ALL';
-    if (statusFilter !== 'ALL') params = params.set('stockStatus', statusFilter);
 
-    this.http.get<Page<Stock>>(`${this.base}/inventory/stock/paged`, { params })
+    this.fetchAllStock(statusFilter !== 'ALL' ? statusFilter : undefined)
       .pipe(finalize(() => this.exportingStock.set(false)))
       .subscribe({
-        next: res => {
-          const rows = (res.content ?? []).map(s => ({
+        next: stockRows => {
+          const rows = stockRows.map(s => ({
             'SKU / Code': s.productCode ?? '',
             'Part No.': s.partNo ?? '',
             'Product Name': s.productName ?? '',
@@ -281,14 +283,14 @@ export class InventoryComponent implements OnInit {
     this.selectedStockItems.set(nextItems);
   }
 
-  private fetchAllStockByStatus(stockStatus: 'LOW_STOCK' | 'OUT_OF_STOCK'): Observable<Stock[]> {
+  private fetchAllStock(stockStatus?: string): Observable<Stock[]> {
     const loadPage = (page: number): Observable<Page<Stock>> => {
       let params = new HttpParams()
         .set('page', String(page))
         .set('size', '100')
         .set('sortBy', 'productName')
-        .set('sortDir', 'asc')
-        .set('stockStatus', stockStatus);
+        .set('sortDir', 'asc');
+      if (stockStatus) params = params.set('stockStatus', stockStatus);
       if (this.search().trim()) params = params.set('search', this.search().trim());
       return this.http.get<Page<Stock>>(`${this.base}/inventory/stock/paged`, { params });
     };
@@ -304,6 +306,10 @@ export class InventoryComponent implements OnInit {
           : of(first?.content ?? []);
       })
     );
+  }
+
+  private fetchAllStockByStatus(stockStatus: 'LOW_STOCK' | 'OUT_OF_STOCK'): Observable<Stock[]> {
+    return this.fetchAllStock(stockStatus);
   }
 
   selectLowStockVisible(): void {

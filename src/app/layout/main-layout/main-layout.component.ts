@@ -298,23 +298,43 @@ export class MainLayoutComponent {
 
   exitBillingFocus(): void {
     if (this.billingFocus.isSaving()) return;
+    if (this.isProductCreateFocus()) {
+      const returnToInventory = this.currentUrl().includes('returnTo=inventory');
+      this.router.navigate([returnToInventory ? '/operations/inventory' : '/masters/products']);
+      return;
+    }
     const isPurchase = this.currentUrl().startsWith('/operations/purchases');
     this.router.navigate([isPurchase ? '/operations/purchases' : '/operations/sales']);
   }
 
+  private isProductCreateFocus(): boolean {
+    return this.currentUrl().split('?')[0].startsWith('/masters/products/new');
+  }
+
   get focusExitLabel(): string {
+    if (this.isProductCreateFocus()) return 'Exit Add Products';
     return this.currentUrl().startsWith('/operations/purchases') ? 'Exit Purchase' : 'Exit Billing';
   }
 
   get focusLeaveTitle(): string {
+    if (this.isProductCreateFocus()) return 'Leave Add Products?';
     return this.currentUrl().startsWith('/operations/purchases') ? 'Leave Purchase Entry?' : 'Leave Sales Billing?';
   }
 
+  get focusLeaveDescription(): string {
+    if (this.isProductCreateFocus()) {
+      return 'You have unsaved product entries. If you leave now, your entered rows will be lost.';
+    }
+    return 'You have unsaved changes in the active session. If you leave now, unsaved changes will be lost. Save as a draft first if you want to resume later.';
+  }
+
   get focusLeaveStayLabel(): string {
+    if (this.isProductCreateFocus()) return 'Stay on Add Products';
     return this.currentUrl().startsWith('/operations/purchases') ? 'Stay on Purchase' : 'Stay on Billing';
   }
 
   get focusLeaveConfirmLabel(): string {
+    if (this.isProductCreateFocus()) return 'Leave Add Products';
     return this.currentUrl().startsWith('/operations/purchases') ? 'Leave Purchase' : 'Leave Billing';
   }
 
