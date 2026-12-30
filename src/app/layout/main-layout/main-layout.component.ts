@@ -105,7 +105,8 @@ export class MainLayoutComponent {
       label: 'FINANCE',
       items: [
         { label: 'Ledgers', icon: 'file-chart', route: '/finance/ledgers', implemented: true, permission: 'EXPENSES.LEDGER_VIEW' },
-        { label: 'Expenses', icon: 'wallet', route: '/finance/expenses', implemented: true, permission: 'EXPENSES.VIEW' }
+        { label: 'Expenses', icon: 'wallet', route: '/finance/expenses', implemented: true, permission: 'EXPENSES.VIEW' },
+        { label: 'Customer Collection', icon: 'wallet', route: '/finance/customer-collection', implemented: true, permission: 'CUSTOMER_COLLECTION.VIEW' }
       ]
     },
     {

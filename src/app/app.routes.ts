@@ -60,6 +60,8 @@ export const routes: Routes = [
         loadComponent: () => import('./features/finance/pages/finance-operations/finance-operations.component').then(m => m.FinanceOperationsComponent) },
       { path: 'finance/ledgers', canActivate: [permissionGuard], data: { permissions: ['EXPENSES.LEDGER_VIEW', 'PURCHASES.LEDGER_VIEW', 'CUSTOMERS.LEDGER_VIEW', 'SUPPLIERS.LEDGER_VIEW', 'SALES.LEDGER_VIEW'], financeSection: 'ledgers' },
         loadComponent: () => import('./features/finance/pages/finance-operations/finance-operations.component').then(m => m.FinanceOperationsComponent) },
+      { path: 'finance/customer-collection', canActivate: [permissionGuard], data: { permissions: ['CUSTOMER_COLLECTION.VIEW'] },
+        loadComponent: () => import('./features/customer-collection/pages/collection-dashboard/collection-dashboard.component').then(m => m.CollectionDashboardComponent) },
 
       { path: 'masters/tax-setup', canActivate: [permissionGuard], data: { permissions: ['TAX_RATES.VIEW'] },
         loadComponent: () => import('./features/tax/pages/tax-setup/tax-setup.component').then(m => m.TaxSetupComponent) },

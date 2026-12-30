@@ -1,0 +1,327 @@
+<div class="collection-page">
+  <header class="page-header">
+    <div>
+      <h1>Customer Collection</h1>
+      <p class="subtitle">Approval-based overdue payment reminders with ledger-verified balances</p>
+    </div>
+    <div class="header-actions">
+      @if (overview()?.dryRunEnabled) {
+        <span class="badge badge-warn">Dry-Run Mode</span>
+      }
+      @if (canAnalyze()) {
+        <button class="btn btn-primary" (click)="runAnalysis()" [disabled]="busyAction() === 'analyze-all'">
+          {{ busyAction() === 'analyze-all' ? 'Analyzing...' : 'Run Collection Analysis' }}
+        </button>
+      }
+      <button class="btn btn-secondary" (click)="refreshAll()" [disabled]="loading()">Refresh</button>
+    </div>
+  </header>
+
+  @if (statusMessage()) {
+    <div class="alert alert-success">{{ statusMessage() }}</div>
+  }
+  @if (errorMessage()) {
+    <div class="alert alert-error">{{ errorMessage() }}</div>
+  }
+
+  @if (overview(); as ov) {
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Overdue</span>
+        <strong class="kpi-value">{{ ov.totalOverdueAmount | currency:'INR':'symbol':'1.0-2' }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Overdue Customers</span>
+        <strong class="kpi-value">{{ ov.overdueCustomerCount }}</strong>
+        <span class="kpi-sub">{{ ov.overdueInvoiceCount }} eligible invoice(s)</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Pending Approvals</span>
+        <strong class="kpi-value">{{ ov.pendingApprovalCount }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Failed Deliveries</span>
+        <strong class="kpi-value">{{ ov.failedDeliveryCount }}</strong>
+      </div>
+    </section>
+  }
+
+  <nav class="tabs">
+    <button [class.active]="activeTab() === 'candidates'" (click)="setTab('candidates')">
+      Candidates ({{ candidates().length }})
+    </button>
+    <button [class.active]="activeTab() === 'approvals'" (click)="setTab('approvals')">
+      Approval Queue ({{ pendingApprovals().length }})
+    </button>
+    <button [class.active]="activeTab() === 'history'" (click)="setTab('history')">
+      Delivery History ({{ notifications().length }})
+    </button>
+    <button [class.active]="activeTab() === 'settings'" (click)="setTab('settings')">
+      Configuration
+    </button>
+  </nav>
+
+  @if (activeTab() === 'candidates') {
+    <section class="card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Outstanding</th>
+            <th>Overdue</th>
+            <th>Consent (SMS / WhatsApp)</th>
+            <th>Status / Holds</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of candidates(); track c.customerUuid) {
+            <tr>
+              <td>
+                <div class="fw-600">{{ c.customerName }}</div>
+                <div class="text-muted">{{ c.customerCode }} · {{ c.phone || c.alternatePhone || 'No phone' }}</div>
+              </td>
+              <td class="fw-600">{{ c.totalOutstanding | currency:'INR':'symbol':'1.0-2' }}</td>
+              <td>{{ c.overdueInvoiceCount }} inv · {{ c.maxOverdueDays }} days</td>
+              <td>
+                <button
+                  class="chip"
+                  [class.chip-ok]="c.smsConsentStatus === 'OPTED_IN'"
+                  [disabled]="!canConfigure()"
+                  (click)="toggleConsent(c.customerUuid, 'SMS', c.smsConsentStatus, c.preferredLanguage)">
+                  SMS: {{ c.smsConsentStatus }}
+                </button>
+                <button
+                  class="chip"
+                  [class.chip-ok]="c.whatsappConsentStatus === 'OPTED_IN'"
+                  [disabled]="!canConfigure()"
+                  (click)="toggleConsent(c.customerUuid, 'WHATSAPP', c.whatsappConsentStatus, c.preferredLanguage)">
+                  WA: {{ c.whatsappConsentStatus }}
+                </button>
+              </td>
+              <td>
+                @if (c.eligibleForAutoReminder) {
+                  <span class="badge badge-ok">Eligible</span>
+                } @else {
+                  @for (h of c.holdReasons; track h) {
+                    <span class="badge badge-warn">{{ h }}</span>
+                  }
+                }
+                @if (c.activeApprovalStatus) {
+                  <span class="badge badge-info">{{ c.activeApprovalStatus }}</span>
+                }
+              </td>
+              <td class="actions-cell">
+                <button class="btn btn-sm btn-secondary" (click)="toggleExpand(c.customerUuid)">
+                  {{ expandedCustomerUuid() === c.customerUuid ? 'Hide' : 'Invoices' }}
+                </button>
+                @if (c.eligibleForAutoReminder && !c.activeExecutionUuid && canAnalyze()) {
+                  <button class="btn btn-sm btn-primary" (click)="runAnalysis(c.customerUuid)">Analyze</button>
+                }
+                @if (c.activeExecutionUuid && !c.activeApprovalStatus && canDraft()) {
+                  <button class="btn btn-sm btn-primary" (click)="generateDraft(c.activeExecutionUuid, c.preferredLanguage)">
+                    AI Draft
+                  </button>
+                }
+              </td>
+            </tr>
+            @if (expandedCustomerUuid() === c.customerUuid) {
+              <tr class="detail-row">
+                <td colspan="6">
+                  <table class="inner-table">
+                    <thead>
+                      <tr>
+                        <th>Invoice</th>
+                        <th>Sale Date</th>
+                        <th>Due Date</th>
+                        <th>Overdue</th>
+                        <th>Grand Total</th>
+                        <th>Authoritative Balance</th>
+                        <th>Eligibility</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (inv of c.invoices; track inv.saleUuid) {
+                        <tr>
+                          <td>{{ inv.invoiceNumber }}</td>
+                          <td>{{ inv.saleDate }}</td>
+                          <td>{{ inv.dueDate || 'Not specified' }}</td>
+                          <td>{{ inv.overdueDays }} days</td>
+                          <td>{{ inv.grandTotal | currency:'INR':'symbol':'1.0-2' }}</td>
+                          <td class="fw-600">{{ inv.authoritativeOutstanding | currency:'INR':'symbol':'1.0-2' }}</td>
+                          <td>{{ inv.eligible ? 'ELIGIBLE' : inv.holdReason }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+            }
+          } @empty {
+            <tr><td colspan="6" class="empty">No overdue customer candidates found.</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (activeTab() === 'approvals') {
+    <section class="approval-list">
+      @for (draft of pendingApprovals(); track draft.approvalUuid) {
+        <div class="card approval-card">
+          <div class="approval-header">
+            <div>
+              <h3>{{ draft.customerName }} · v{{ draft.version }}</h3>
+              <p class="text-muted">
+                Outstanding snapshot: <strong>{{ draft.totalOutstandingSnapshot | currency:'INR':'symbol':'1.0-2' }}</strong>
+                · Channels: {{ draft.selectedChannels.join(', ') }}
+                · Expires: {{ draft.expiresAt | date:'short' }}
+              </p>
+            </div>
+            <div class="header-actions">
+              @if (canDraft() && editingApproval()?.approvalUuid !== draft.approvalUuid) {
+                <button class="btn btn-sm btn-secondary" (click)="startEdit(draft)">Edit</button>
+              }
+              @if (canReject()) {
+                <button class="btn btn-sm btn-danger" (click)="openReject(draft.approvalUuid)">Reject</button>
+              }
+              @if (canApprove()) {
+                <button
+                  class="btn btn-sm btn-primary"
+                  [disabled]="busyAction() === draft.approvalUuid"
+                  (click)="approveDraft(draft.approvalUuid)">
+                  Approve & Queue Dispatch
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (editingApproval()?.approvalUuid === draft.approvalUuid) {
+            <div class="edit-form">
+              <label>
+                SMS Content
+                <textarea rows="3" [ngModel]="editSms()" (ngModelChange)="editSms.set($event)"></textarea>
+              </label>
+              <label>
+                WhatsApp Content
+                <textarea rows="5" [ngModel]="editWhatsapp()" (ngModelChange)="editWhatsapp.set($event)"></textarea>
+              </label>
+              <div class="header-actions">
+                <button class="btn btn-sm btn-primary" (click)="saveEdit()">Save Revised Draft</button>
+                <button class="btn btn-sm btn-secondary" (click)="cancelEdit()">Cancel</button>
+              </div>
+            </div>
+          } @else {
+            <div class="preview-grid">
+              <div class="preview-box">
+                <h4>SMS Preview</h4>
+                <p>{{ draft.smsContent }}</p>
+              </div>
+              <div class="preview-box">
+                <h4>WhatsApp Preview</h4>
+                <pre>{{ draft.whatsappContent }}</pre>
+              </div>
+            </div>
+          }
+
+          @if (rejectingUuid() === draft.approvalUuid) {
+            <div class="reject-box">
+              <input
+                type="text"
+                placeholder="Reason for rejection"
+                [ngModel]="rejectReason()"
+                (ngModelChange)="rejectReason.set($event)" />
+              <button class="btn btn-sm btn-danger" (click)="confirmReject()">Confirm Reject</button>
+              <button class="btn btn-sm btn-secondary" (click)="rejectingUuid.set(null)">Cancel</button>
+            </div>
+          }
+        </div>
+      } @empty {
+        <div class="card empty">No pending approvals.</div>
+      }
+    </section>
+  }
+
+  @if (activeTab() === 'history') {
+    <section class="card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Channel</th>
+            <th>Recipient</th>
+            <th>Status</th>
+            <th>Attempts</th>
+            <th>Provider Ref / Error</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (n of notifications(); track n.uuid) {
+            <tr>
+              <td>{{ n.customerName }}</td>
+              <td><span class="badge badge-info">{{ n.channel }}</span></td>
+              <td>{{ n.recipient }}</td>
+              <td>
+                <span class="badge" [class.badge-ok]="n.status === 'DELIVERED' || n.status === 'ACCEPTED'"
+                  [class.badge-error]="n.status === 'FAILED_TRANSIENT' || n.status === 'FAILED_TERMINAL'">
+                  {{ n.status }}
+                </span>
+              </td>
+              <td>{{ n.attemptCount }} / {{ n.maxAttempts }}</td>
+              <td class="text-muted">{{ n.providerMessageId || n.failureReason || '-' }}</td>
+              <td>
+                @if ((n.status === 'FAILED_TRANSIENT' || n.status === 'FAILED_TERMINAL') && canRetry()) {
+                  <button class="btn btn-sm btn-primary" (click)="retryNotification(n.uuid)">Retry</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="empty">No notifications dispatched yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (activeTab() === 'settings' && settings(); as s) {
+    <section class="card settings-card">
+      <h3>Collection Policy & Provider Settings</h3>
+      <div class="settings-grid">
+        <label>
+          Cooldown Days
+          <input type="number" [(ngModel)]="s.cooldownDays" [disabled]="!canConfigure()" />
+        </label>
+        <label>
+          Approval Expiry (Hours)
+          <input type="number" [(ngModel)]="s.approvalExpiryHours" [disabled]="!canConfigure()" />
+        </label>
+        <label>
+          Min Overdue Days
+          <input type="number" [(ngModel)]="s.minOverdueDays" [disabled]="!canConfigure()" />
+        </label>
+        <label>
+          Max Retry Attempts
+          <input type="number" [(ngModel)]="s.maxRetryAttempts" [disabled]="!canConfigure()" />
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" [(ngModel)]="s.smsEnabled" [disabled]="!canConfigure()" />
+          SMS Enabled
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" [(ngModel)]="s.whatsappEnabled" [disabled]="!canConfigure()" />
+          WhatsApp Enabled
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" [(ngModel)]="s.dryRun" [disabled]="!canConfigure()" />
+          Dry-Run Mode (Simulate external providers)
+        </label>
+      </div>
+      @if (canConfigure()) {
+        <button class="btn btn-primary" (click)="saveSettings()" [disabled]="busyAction() === 'settings'">
+          Save Settings
+        </button>
+      }
+    </section>
+  }
+</div>
