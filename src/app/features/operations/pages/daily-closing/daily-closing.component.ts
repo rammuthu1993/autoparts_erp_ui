@@ -276,12 +276,10 @@ export class DailyClosingComponent implements OnInit {
     this.http.post<Closing>(`${this.base}/daily-closings`, null, { params }).pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: closing => {
-          this.toast.success('Daily closing completed.');
           this.selectedClosing.set(closing);
           this.loadClosings();
           this.previewDailyClosing();
-        },
-        error: e => this.toast.error(e?.error?.message || 'Daily closing failed.')
+        }
       });
   }
 

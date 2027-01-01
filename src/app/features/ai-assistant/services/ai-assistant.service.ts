@@ -3,9 +3,11 @@ import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/commo
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api/api-config';
 import { SKIP_GLOBAL_LOADING } from '../../../core/http/interceptors/loading.interceptor';
+import { SKIP_GLOBAL_ERROR_TOAST } from '../../../core/http/interceptors/error.interceptor';
+import { parseSseErrorEvent } from '../../../core/http/utils/api-error.util';
 import {
   AiChatRequest, AiChatResponse, AiConversation, AiConversationMessagesResponse,
-  AiPageResponse, KnowledgeDocument, KnowledgeUploadPayload, RagQueryResponse
+  AiPageResponse, KnowledgeDocument, KnowledgeUploadPayload, RagQueryResponse, SseErrorEvent
 } from '../models/ai-assistant.model';
 
 @Injectable({ providedIn: 'root' })
@@ -15,13 +17,23 @@ export class AiAssistantService {
   private readonly documentsUrl = `${API_BASE_URL}/api/v1/ai/documents`;
 
   chat(request: AiChatRequest): Observable<AiChatResponse> {
-    let headers = new HttpHeaders()
-    if (request.idempotencyKey) {headers = headers.set('Idempotency-Key',request.idempotencyKey)}
-    return this.http.post<AiChatResponse>(`${this.baseUrl}/chat`, {conversationId: request.conversationId,
-      message: request.message}, {
-       headers,
-      context: new HttpContext().set(SKIP_GLOBAL_LOADING, true)
+    let headers = new HttpHeaders();
+    if (request.idempotencyKey) {
+      headers = headers.set('Idempotency-Key', request.idempotencyKey);
+    }
+    return this.http.post<AiChatResponse>(`${this.baseUrl}/chat`, {
+      conversationId: request.conversationId,
+      message: request.message
+    }, {
+      headers,
+      context: new HttpContext()
+        .set(SKIP_GLOBAL_LOADING, true)
+        .set(SKIP_GLOBAL_ERROR_TOAST, true)
     });
+  }
+
+  parseSseError(rawData: unknown): SseErrorEvent {
+    return parseSseErrorEvent(rawData);
   }
 
   getConversations(page = 0, size = 20): Observable<AiPageResponse<AiConversation>> {
@@ -30,30 +42,42 @@ export class AiAssistantService {
       .set('size', size)
       .set('sortBy', 'updatedAt')
       .set('sortDir', 'desc');
-    return this.http.get<AiPageResponse<AiConversation>>(`${this.baseUrl}/conversations/paged`, { params });
+    return this.http.get<AiPageResponse<AiConversation>>(`${this.baseUrl}/conversations/paged`, {
+      params,
+      context: new HttpContext().set(SKIP_GLOBAL_ERROR_TOAST, true)
+    });
   }
 
   getMessages(conversationId: string): Observable<AiConversationMessagesResponse> {
     return this.http.get<AiConversationMessagesResponse>(
-      `${this.baseUrl}/conversations/${conversationId}/messages`
+      `${this.baseUrl}/conversations/${conversationId}/messages`,
+      { context: new HttpContext().set(SKIP_GLOBAL_ERROR_TOAST, true) }
     );
   }
 
   renameConversation(conversationId: string, title: string): Observable<AiConversation> {
     return this.http.patch<AiConversation>(
-      `${this.baseUrl}/conversations/${conversationId}/title`, { title }
+      `${this.baseUrl}/conversations/${conversationId}/title`,
+      { title },
+      { context: new HttpContext().set(SKIP_GLOBAL_ERROR_TOAST, true) }
     );
   }
 
   archiveConversation(conversationId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/conversations/${conversationId}`);
+    return this.http.delete<void>(`${this.baseUrl}/conversations/${conversationId}`, {
+      context: new HttpContext().set(SKIP_GLOBAL_ERROR_TOAST, true)
+    });
   }
 
   cancel(conversationId: string): Observable<void> {
     return this.http.post<void>(
       `${this.baseUrl}/conversations/${conversationId}/cancel`,
       {},
-      { context: new HttpContext().set(SKIP_GLOBAL_LOADING, true) }
+      {
+        context: new HttpContext()
+          .set(SKIP_GLOBAL_LOADING, true)
+          .set(SKIP_GLOBAL_ERROR_TOAST, true)
+      }
     );
   }
 
@@ -61,7 +85,11 @@ export class AiAssistantService {
     return this.http.post<void>(
       `${this.baseUrl}/conversations/${conversationId}/messages/${messageId}/feedback`,
       { feedback },
-      { context: new HttpContext().set(SKIP_GLOBAL_LOADING, true) }
+      {
+        context: new HttpContext()
+          .set(SKIP_GLOBAL_LOADING, true)
+          .set(SKIP_GLOBAL_ERROR_TOAST, true)
+      }
     );
   }
 

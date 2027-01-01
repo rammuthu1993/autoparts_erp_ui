@@ -24,6 +24,7 @@ import {
 import {
   errorInterceptor
 } from './core/http/interceptors/error.interceptor';
+import { successInterceptor } from './core/http/interceptors/success.interceptor';
 
 import { loadingInterceptor } from './core/http/interceptors/loading.interceptor';
 import { AuthService } from './core/auth/services/auth.service';
@@ -47,6 +48,7 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([
         authInterceptor,
         loadingInterceptor,
+        successInterceptor,
         errorInterceptor
       ])
     )

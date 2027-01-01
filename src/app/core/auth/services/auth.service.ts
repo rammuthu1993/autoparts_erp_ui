@@ -25,6 +25,7 @@ import { SessionExpiryService } from './session-expiry.service';
 import { AUTH_API } from '../../http/api/api-config';
 import { SKIP_GLOBAL_LOADING } from '../../http/interceptors/loading.interceptor';
 import { SKIP_AUTH_ERROR_HANDLING } from '../../http/interceptors/error.interceptor';
+import { resolveBackendErrorMessage } from '../../http/utils/api-error.util';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -193,7 +194,7 @@ export class AuthService {
           this.cancelProactiveRefresh();
           this.sessionExpiry.stopPolicy();
           this.authState.clearSession();
-          this.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
+          this.showSessionExpired(resolveBackendErrorMessage(error) ?? '');
           return EMPTY;
         }
 

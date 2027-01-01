@@ -3,9 +3,9 @@ import { HttpContext, HttpErrorResponse, HttpInterceptorFn } from '@angular/comm
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../../auth/services/auth.service';
 import { AuthStateService } from '../../auth/services/auth-state.service';
-import { ToastService } from '../../notifications/toast.service';
 import { AuthActivityService } from '../../auth/services/auth-activity.service';
 import { API_BASE_URL } from '../api/api-config';
+import { resolveBackendErrorMessage } from '../utils/api-error.util';
 import { RETRY_AFTER_REFRESH } from './error.interceptor';
 
 const PUBLIC_AUTH_PATHS = [
@@ -16,7 +16,6 @@ const PUBLIC_AUTH_PATHS = [
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const authState = inject(AuthStateService);
   const authService = inject(AuthService);
-  const toast = inject(ToastService);
   const authActivity = inject(AuthActivityService);
   const apiOrigin = new URL(API_BASE_URL).origin;
   const requestUrl = new URL(request.url, API_BASE_URL);
@@ -52,7 +51,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       catchError((refreshError: HttpErrorResponse) => {
         if (refreshError?.status === 401 || refreshError?.status === 403) {
           authService.clearLocalSession();
-          authService.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
+          authService.showSessionExpired(resolveBackendErrorMessage(refreshError) ?? '');
         } else {
           // Keep the existing access token and UI during network/5xx outages.
           return next(withBearer(token, true));

@@ -360,7 +360,6 @@ export class CategoriesPageComponent implements OnInit {
     request.pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: () => {
         this.showForm.set(false);
-        this.toast.success(`Category ${uuid ? 'updated' : 'created'} successfully.`, 'Category saved');
         this.load();
         this.loadCategoryParentLookup();
       }
@@ -450,10 +449,6 @@ export class CategoriesPageComponent implements OnInit {
     request.pipe(finalize(() => this.confirmSubmitting.set(false))).subscribe({
       next: () => {
         this.confirmDialog.set(null);
-        this.toast.success(
-          `Category ${dialog.action === 'deactivate' ? 'deactivated' : 'reactivated'} successfully.`,
-          'Category updated'
-        );
         this.load();
         this.loadCategoryParentLookup();
       }

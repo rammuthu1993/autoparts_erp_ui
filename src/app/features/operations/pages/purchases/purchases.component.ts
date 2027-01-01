@@ -147,10 +147,8 @@ export class PurchasesComponent implements OnInit {
       .subscribe({
         next: () => {
           this.selected.set(null);
-          this.toast.success(`Purchase ${p.purchaseNumber} cancelled.`);
           this.loadPurchases();
-        },
-        error: e => this.toast.error(e?.error?.message || 'Could not cancel purchase draft.')
+        }
       });
   }
 
@@ -163,10 +161,8 @@ export class PurchasesComponent implements OnInit {
         next: updated => {
           this.selected.set(updated);
           this.loadPurchasePaymentSummary(updated.uuid);
-          this.toast.success(`Purchase ${p.purchaseNumber} received and stock updated.`);
           this.loadPurchases();
-        },
-        error: e => this.toast.error(e?.error?.message || 'Purchase receiving failed.')
+        }
       });
   }
 
@@ -247,12 +243,10 @@ export class PurchasesComponent implements OnInit {
       .subscribe({
         next: () => {
           this.paymentForm.reset({ paymentMethod: 'CASH', fundType: 'PETTY_CASH', amount: null, referenceNumber: '', notes: '' });
-          this.toast.success('Supplier payment recorded.');
           this.loadPurchasePaymentSummary(p.uuid);
           this.loadPurchases();
           this.loadMyActiveCashSession();
-        },
-        error: e => this.toast.error(e?.error?.message || 'Supplier payment could not be recorded.')
+        }
       });
   }
 

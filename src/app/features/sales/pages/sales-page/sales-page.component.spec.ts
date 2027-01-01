@@ -108,6 +108,7 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     cancel: vi.fn().mockReturnValue(of({ ...issuedSale, status: 'CANCELLED', balanceAmount: 0, paymentStatus: null, cancellationReason: 'Wrong part' })),
     getCancellation: vi.fn().mockReturnValue(of(null)),
     cashRegisters: vi.fn().mockReturnValue(of([{ uuid: 'cr-1', registerCode: 'REG-1', name: 'Main Counter', active: true }])),
+    recentMrps: vi.fn().mockReturnValue(of([])),
     downloadInvoicePdf: vi.fn().mockReturnValue(of(new Blob(['%PDF-1.4'], { type: 'application/pdf' })))
   };
 
@@ -160,7 +161,6 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
       expect.objectContaining({ reason: 'Wrong part ordered', refundMethod: 'CASH' })
     );
     expect(component.showCancelDialog()).toBe(false);
-    expect(mockToast.success).toHaveBeenCalled();
   });
 
   it('computes product-wise taxable, GST and line total based on quantity and discount', () => {
@@ -224,7 +224,7 @@ describe('SalesPageComponent - Full Invoice Cancellation', () => {
     const headerText = Array.from(headers).map(header => header.textContent?.trim());
     expect(headerText).toEqual([
       '#', 'Product *', 'Part number', 'Qty *', 'MRP (₹) *',
-      'Disc (%/₹)', 'Total Disc (₹)', 'GST', 'Line total (₹)', 'Action'
+      'Disc (%/₹)', 'Rate (₹)', 'GST', 'Line total (₹)', 'Action'
     ]);
 
     const rows = fixture.nativeElement.querySelectorAll('.billing-items-table tbody tr');

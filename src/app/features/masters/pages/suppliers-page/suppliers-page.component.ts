@@ -504,7 +504,6 @@ export class SuppliersPageComponent implements OnInit {
     request.pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: () => {
         this.showForm.set(false);
-        this.toast.success(`Supplier ${uuid ? 'updated' : 'created'} successfully.`, 'Supplier saved');
         this.load();
       }
     });
@@ -567,10 +566,6 @@ export class SuppliersPageComponent implements OnInit {
     request.pipe(finalize(() => this.confirmSubmitting.set(false))).subscribe({
       next: () => {
         this.confirmDialog.set(null);
-        this.toast.success(
-          `Supplier ${dialog.action === 'deactivate' ? 'deactivated' : 'reactivated'} successfully.`,
-          'Supplier updated'
-        );
         this.load();
       }
     });

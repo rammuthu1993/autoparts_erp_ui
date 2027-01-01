@@ -3,8 +3,14 @@ import { HttpContext, HttpContextToken, HttpErrorResponse, HttpInterceptorFn } f
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../../auth/services/auth.service';
 import { ToastService } from '../../notifications/toast.service';
+import {
+  resolveBackendErrorMessage,
+  resolveBackendErrorTitle,
+  resolveUserErrorMessage
+} from '../utils/api-error.util';
 
 export const SKIP_AUTH_ERROR_HANDLING = new HttpContextToken<boolean>(() => false);
+export const SKIP_GLOBAL_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 export const RETRY_AFTER_REFRESH = new HttpContextToken<boolean>(() => false);
 
 const EXCLUDED_REFRESH_PATHS = [
@@ -15,44 +21,31 @@ const EXCLUDED_REFRESH_PATHS = [
   '/api/v1/auth/verify-email/confirm'
 ];
 
-function errorMessage(error: HttpErrorResponse): string {
-  if (error.status === 0) return 'Unable to reach the server. Check that the ERP backend is running.';
-  const body = error.error as { message?: unknown; detail?: unknown; title?: unknown } | string | null;
-  if (typeof body === 'string' && body.trim()) return body;
-  if (body && typeof body === 'object') {
-    if (typeof body.message === 'string' && body.message.trim()) return body.message;
-    if (typeof body.detail === 'string' && body.detail.trim()) return body.detail;
-    if (typeof body.title === 'string' && body.title.trim()) return body.title;
-  }
-  if (error.status === 400) return 'Please check the submitted information and try again.';
-  if (error.status === 403) return 'You do not have permission to perform this action.';
-  if (error.status === 404) return 'The requested record could not be found.';
-  if (error.status >= 500) return 'The server could not complete the request. Please try again.';
-  return error.message || 'The request could not be completed.';
-}
-
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {
   const authService = inject(AuthService);
   const toast = inject(ToastService);
 
   const isExcludedAuthRequest = EXCLUDED_REFRESH_PATHS.some(path => request.url.includes(path));
   const skipAuthHandling = request.context.get(SKIP_AUTH_ERROR_HANDLING);
+  const skipGlobalToast = request.context.get(SKIP_GLOBAL_ERROR_TOAST);
   const alreadyRetried = request.context.get(RETRY_AFTER_REFRESH);
 
   return next(request).pipe(
-    catchError((error: HttpErrorResponse) => {
+    catchError((error: unknown) => {
       if (skipAuthHandling) {
         return throwError(() => error);
       }
 
+      const status = error instanceof HttpErrorResponse ? error.status : -1;
+
       // A 403 is an expected authorization outcome for role-based UI. Never
       // turn it into a global toast; feature components decide whether to hide
       // the protected section. Backend authorization remains authoritative.
-      if (error.status === 403) {
+      if (status === 403) {
         return throwError(() => error);
       }
 
-      if (error.status === 401 && !isExcludedAuthRequest && !alreadyRetried) {
+      if (status === 401 && !isExcludedAuthRequest && !alreadyRetried) {
         return authService.refresh().pipe(
           switchMap(refreshed => {
             const retriedContext = new HttpContext();
@@ -68,23 +61,24 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
             });
             return next(retriedRequest);
           }),
-          catchError((refreshError: HttpErrorResponse) => {
-            if (refreshError?.status === 401 || refreshError?.status === 403) {
+          catchError((refreshError: unknown) => {
+            const refreshStatus = refreshError instanceof HttpErrorResponse ? refreshError.status : -1;
+            if (refreshStatus === 401 || refreshStatus === 403) {
               authService.clearLocalSession();
-              authService.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
-            } else {
-              toast.error(errorMessage(refreshError), 'Request failed');
+              authService.showSessionExpired(resolveBackendErrorMessage(refreshError) ?? '');
+            } else if (!skipGlobalToast) {
+              toast.error(resolveUserErrorMessage(refreshError), resolveBackendErrorTitle(refreshError));
             }
             return throwError(() => refreshError);
           })
         );
       }
 
-      if (error.status === 401 && !isExcludedAuthRequest) {
+      if (status === 401 && !isExcludedAuthRequest) {
         authService.clearLocalSession();
-        authService.showSessionExpired('Your sign-in session has expired. Please sign in again to continue.');
-      } else if (!isExcludedAuthRequest) {
-        toast.error(errorMessage(error), 'Request failed');
+        authService.showSessionExpired(resolveBackendErrorMessage(error) ?? '');
+      } else if (!isExcludedAuthRequest && !skipGlobalToast) {
+        toast.error(resolveUserErrorMessage(error), resolveBackendErrorTitle(error));
       }
       return throwError(() => error);
     })

@@ -15,19 +15,19 @@ export class ToastService {
   private sequence = 0;
   private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
 
-  success(message: string, title = 'Successfully completed'): void {
+  success(message: string, title = ''): void {
     this.show('success', title, message);
   }
 
-  error(message: string, title = 'Something went wrong'): void {
+  error(message: string, title = ''): void {
     this.show('error', title, message);
   }
 
-  info(message: string, title = 'Information'): void {
+  info(message: string, title = ''): void {
     this.show('info', title, message);
   }
 
-  warning(message: string, title = 'Attention required'): void {
+  warning(message: string, title = ''): void {
     this.show('warning', title, message);
   }
 
@@ -39,6 +39,9 @@ export class ToastService {
   }
 
   private show(type: ToastType, title: string, message: string): void {
+    if (!message || !message.trim()) {
+      return;
+    }
     const id = ++this.sequence;
     this.messages.update(items => [...items.slice(-3), { id, type, title, message }]);
     this.timers.set(id, setTimeout(() => this.dismiss(id), type === 'error' ? 6500 : 4200));

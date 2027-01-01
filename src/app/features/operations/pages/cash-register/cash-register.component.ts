@@ -184,10 +184,8 @@ export class CashRegisterComponent implements OnInit {
       .subscribe({
         next: () => {
           this.showRegisterForm.set(false);
-          this.toast.success('Cash register created.');
           this.loadRegisters();
-        },
-        error: () => this.toast.error('Cash register could not be created.')
+        }
       });
   }
 
@@ -412,12 +410,10 @@ export class CashRegisterComponent implements OnInit {
       .subscribe({
         next: () => {
           this.manualMovementForm.reset({ fundType, movementType: 'IN', categoryId: null, transactionDate: this.today, amount: null, referenceNumber: '', description: '' });
-          this.toast.success(`External ${v.movementType === 'IN' ? 'receipt' : 'withdrawal'} recorded in the active cash session.`);
           this.loadSessionMovements(sessionUuid);
           this.loadRegisters();
           this.loadMyActiveCashSession();
-        },
-        error: e => this.toast.error(e?.error?.message || 'Unable to record external cash movement.')
+        }
       });
   }
 
@@ -541,9 +537,7 @@ export class CashRegisterComponent implements OnInit {
           }
           this.loadMyActiveCashSession();
           this.loadSessionHistory();
-          this.toast.success(`${this.fundLabel(fundType)} session opened for ${r.name}.`);
-        },
-        error: e => this.toast.error(e?.error?.message || 'Could not open session.')
+        }
       });
   }
 
@@ -623,9 +617,7 @@ export class CashRegisterComponent implements OnInit {
           this.showCloseSession.set(false);
           this.loadMyActiveCashSession();
           this.loadSessionHistory();
-          this.toast.success(`${this.fundLabel(closedFund)} session closed for ${r.name}.`);
-        },
-        error: e => this.toast.error(e?.error?.message || 'Session could not be closed.')
+        }
       });
   }
 

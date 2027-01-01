@@ -1,15 +1,9 @@
+export type { ApiError, ApiFieldError, SseErrorEvent } from '../../../core/http/models/api-error.model';
+
 export interface AiChatRequest {
   conversationId: string | null;
   message: string;
   idempotencyKey?: string;
-}
-
-export interface ApiError {
-  timestamp?: string;
-  status?: number;
-  error?: string;
-  message?: string;
-  path?: string;
 }
 
 export interface FailedSubmission {

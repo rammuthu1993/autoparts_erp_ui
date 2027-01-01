@@ -543,7 +543,6 @@ export class CustomersPageComponent implements OnInit {
       next: () => {
         this.showForm.set(false);
         this.customerDuplicates.set([]);
-        this.toast.success(`Customer ${uuid ? 'updated' : 'created'} successfully.`, 'Customer saved');
         this.load();
       }
     });
@@ -603,10 +602,6 @@ export class CustomersPageComponent implements OnInit {
     request.pipe(finalize(() => this.confirmSubmitting.set(false))).subscribe({
       next: () => {
         this.confirmDialog.set(null);
-        this.toast.success(
-          `Customer ${dialog.action === 'deactivate' ? 'deactivated' : 'reactivated'} successfully.`,
-          'Customer updated'
-        );
         this.load();
       }
     });

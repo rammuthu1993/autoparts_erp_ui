@@ -77,7 +77,16 @@ describe('AiAssistantComponent', () => {
 
   it('handles HTTP 429 with Retry-After countdown and disables retry until elapsed', () => {
     const headers = new HttpHeaders({ 'Retry-After': '18' });
-    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 429, headers })));
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 429,
+      headers,
+      error: {
+        status: 429,
+        code: 'RATE_LIMIT_EXCEEDED',
+        error: 'Too Many Requests',
+        message: 'Too many AI requests. Please retry after 18 seconds.'
+      }
+    })));
 
     const fixture = TestBed.createComponent(AiAssistantComponent);
     fixture.detectChanges();
@@ -87,7 +96,7 @@ describe('AiAssistantComponent', () => {
     component.sendMessage();
     fixture.detectChanges();
 
-    expect(component.errorMessage()).toBe("You're sending messages too quickly. Try again in 18 seconds.");
+    expect(component.errorMessage()).toBe('Too many AI requests. Please retry after 18 seconds.');
     expect(component.retryAfterSeconds()).toBe(18);
     expect(component.canRetry()).toBe(false);
 
@@ -98,27 +107,43 @@ describe('AiAssistantComponent', () => {
     expect(component.canRetry()).toBe(true);
   });
 
-  it('shows meaningful errors for timeout (504), network failure (0), and does not retry 403', () => {
+  it('displays backend ApiError messages for timeout (504), network failure (0), and does not retry 403', () => {
     const fixture = TestBed.createComponent(AiAssistantComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;
 
-    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 504 })));
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 504,
+      error: {
+        status: 504,
+        code: 'AI_PROVIDER_TIMEOUT',
+        error: 'Gateway Timeout',
+        message: 'The AI provider did not respond within the allowed time.'
+      }
+    })));
     component.draft.set('Timeout test');
     component.sendMessage();
-    expect(component.errorMessage()).toContain('timed out');
+    expect(component.errorMessage()).toBe('The AI provider did not respond within the allowed time.');
     expect(component.failedSubmission()?.retryable).toBe(true);
 
     aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
     component.draft.set('Network test');
     component.sendMessage();
-    expect(component.errorMessage()).toContain('Network connection failed');
+    expect(component.errorMessage()).toContain('Network connection error');
     expect(component.failedSubmission()?.retryable).toBe(true);
 
-    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })));
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 403,
+      error: {
+        status: 403,
+        code: 'ACCESS_DENIED',
+        error: 'Forbidden',
+        message: 'You do not have permission to perform this action.'
+      }
+    })));
     component.draft.set('Forbidden test');
     component.sendMessage();
-    expect(component.errorMessage()).toContain('AI_ASSISTANT.USE');
+    expect(component.errorMessage()).toBe('You do not have permission to perform this action.');
     expect(component.failedSubmission()?.retryable).toBe(false);
     expect(component.canRetry()).toBe(false);
   });
@@ -226,10 +251,18 @@ describe('AiAssistantComponent', () => {
     expect(component.failedSubmission()?.retryable).toBe(false);
     expect(component.canRetry()).toBe(false);
 
-    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 401,
+      error: {
+        status: 401,
+        code: 'AUTHENTICATION_REQUIRED',
+        error: 'Unauthorized',
+        message: 'Authentication is required or the access token is invalid.'
+      }
+    })));
     component.draft.set('Unauthorized');
     component.sendMessage();
-    expect(component.errorMessage()).toContain('session has expired');
+    expect(component.errorMessage()).toBe('Authentication is required or the access token is invalid.');
     expect(component.failedSubmission()?.retryable).toBe(false);
 
     aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
@@ -301,6 +334,7 @@ describe('AiAssistantComponent', () => {
         status: 409,
         error: {
           status: 409,
+          code: 'AI_EXECUTION_CANCELLED',
           error: 'AI Execution Cancelled',
           message: 'The AI agent execution was cancelled.'
         }
@@ -329,17 +363,30 @@ describe('AiAssistantComponent', () => {
 
     aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
       status: 500,
-      error: { status: 500, error: 'Internal Server Error', message: 'The request could not be completed. Reference: abc-123' }
+      error: {
+        status: 500,
+        code: 'INTERNAL_SERVER_ERROR',
+        error: 'Internal Server Error',
+        message: 'The request could not be completed. Reference: abc-123'
+      }
     })));
     component.draft.set('Server error test');
     component.sendMessage();
-    expect(component.errorMessage()).toContain('internal server error');
+    expect(component.errorMessage()).toBe('The request could not be completed. Reference: abc-123');
     expect(component.failedSubmission()?.retryable).toBe(true);
 
-    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 502 })));
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 502,
+      error: {
+        status: 502,
+        code: 'AI_PROVIDER_ERROR',
+        error: 'AI Provider Error',
+        message: 'The AI provider could not complete the request.'
+      }
+    })));
     component.draft.set('Bad gateway test');
     component.sendMessage();
-    expect(component.errorMessage()).toContain('temporarily unavailable');
+    expect(component.errorMessage()).toBe('The AI provider could not complete the request.');
     expect(component.failedSubmission()?.retryable).toBe(true);
 
     const timeoutErr = Object.assign(new Error('Timeout has occurred'), { name: 'TimeoutError' });
@@ -361,19 +408,19 @@ describe('AiAssistantComponent', () => {
     expect(component.messages().at(-1)?.content).toBe('Recovered from timeout.');
   });
 
-  it('handles malformed, non-JSON, empty, and unsafe backend error responses safely', () => {
+  it('handles malformed, non-JSON, empty, and unsafe backend error responses without inventing business messages', () => {
     const fixture = TestBed.createComponent(AiAssistantComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;
 
-    // Empty object {} (no message)
+    // Empty object {} (no message) -> does not invent hardcoded business wording
     aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
       status: 400,
       error: {}
     })));
     component.draft.set('Empty error body');
     component.sendMessage();
-    expect(component.errorMessage()).toBe('Your request is invalid. Please check your message and try again.');
+    expect(component.errorMessage()).toBe('HTTP 400');
 
     // HTML error page string
     aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
@@ -382,19 +429,21 @@ describe('AiAssistantComponent', () => {
     })));
     component.draft.set('HTML error body');
     component.sendMessage();
-    expect(component.errorMessage()).toBe('The AI provider is temporarily unavailable. Please try again.');
+    expect(component.errorMessage()).toBe('HTTP 502');
 
     // SQL / stack trace leak must be sanitized out
     aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
       status: 400,
       error: {
         status: 400,
+        code: 'VALIDATION_FAILED',
+        correlationId: 'corr-sql-1',
         message: 'PSQLException: SELECT * FROM users WHERE id = 1; at com.autoparts.erp.Repo.find(Repo.java:42)'
       }
     })));
     component.draft.set('SQL leak test');
     component.sendMessage();
-    expect(component.errorMessage()).toBe('Your request is invalid. Please check your message and try again.');
+    expect(component.errorMessage()).toBe('HTTP 400 (corr-sql-1)');
     expect(component.errorMessage()).not.toContain('PSQLException');
     expect(component.errorMessage()).not.toContain('SELECT');
 
@@ -402,7 +451,67 @@ describe('AiAssistantComponent', () => {
     aiServiceMock.chat.mockReturnValueOnce(throwError(() => 'unexpected string failure'));
     component.draft.set('Unknown error');
     component.sendMessage();
-    expect(component.errorMessage()).toBe('The AI request could not be completed. You can retry your message.');
+    expect(component.errorMessage()).toBe('');
     expect(component.failedSubmission()?.retryable).toBe(true);
+  });
+
+  it('uses stable ApiError.code for 409 conflicts and marks 413/415 as non-retryable', () => {
+    const fixture = TestBed.createComponent(AiAssistantComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 409,
+      error: {
+        status: 409,
+        code: 'AI_EXECUTION_IN_PROGRESS',
+        error: 'AI Execution In Progress',
+        message: 'Busy.'
+      }
+    })));
+    component.draft.set('Code 409 in progress');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Busy.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 409,
+      error: {
+        status: 409,
+        code: 'AI_EXECUTION_CANCELLED',
+        error: 'AI Execution Cancelled',
+        message: 'Cancelled by user.'
+      }
+    })));
+    component.draft.set('Code 409 cancelled');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Cancelled by user.');
+    expect(component.failedSubmission()?.retryable).toBe(true);
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 413,
+      error: {
+        status: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'The uploaded file or request exceeds the maximum allowed size.'
+      }
+    })));
+    component.draft.set('Too large');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('The uploaded file or request exceeds the maximum allowed size.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 415,
+      error: {
+        status: 415,
+        code: 'UNSUPPORTED_MEDIA_TYPE',
+        message: 'The request content type is not supported.'
+      }
+    })));
+    component.draft.set('Unsupported media');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('The request content type is not supported.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
   });
 });

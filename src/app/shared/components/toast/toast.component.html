@@ -12,7 +12,9 @@
         }
       </span>
       <div class="toast-copy">
-        <strong>{{ item.title }}</strong>
+        @if (item.title) {
+          <strong>{{ item.title }}</strong>
+        }
         <p>{{ item.message }}</p>
       </div>
       <button type="button" class="toast-close" (click)="dismiss(item.id)" aria-label="Dismiss notification">×</button>

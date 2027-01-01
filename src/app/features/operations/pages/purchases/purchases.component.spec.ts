@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { vi } from 'vitest';
 import { PurchasesComponent } from './purchases.component';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { ToastService } from '../../../../core/notifications/toast.service';
 import { API_BASE_URL } from '../../../../core/http/api/api-config';
+import { successInterceptor } from '../../../../core/http/interceptors/success.interceptor';
 
 describe('PurchasesComponent', () => {
   let fixture: ComponentFixture<PurchasesComponent>;
@@ -26,7 +27,7 @@ describe('PurchasesComponent', () => {
     await TestBed.configureTestingModule({
       imports: [PurchasesComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([successInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthStateService, useValue: mockAuth },
         { provide: ToastService, useValue: mockToast }
@@ -60,9 +61,14 @@ describe('PurchasesComponent', () => {
 
     component.receivePurchase(draftPurchase);
     const receiveReq = httpMock.expectOne(r => r.url.endsWith('/api/v1/purchases/pur-1/receive') && r.method === 'POST');
-    receiveReq.flush({ ...draftPurchase, status: 'RECEIVED' });
+    receiveReq.flush({ ...draftPurchase, status: 'RECEIVED' }, {
+      headers: {
+        'X-Success-Code': 'PURCHASE_RECEIVED',
+        'X-Success-Message': 'Purchase received and stock updated.'
+      }
+    });
     httpMock.match(r => r.url.includes('/api/v1/purchases')).forEach(r => r.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
 
-    expect(mockToast.success).toHaveBeenCalled();
+    expect(mockToast.success).toHaveBeenCalledWith('Purchase received and stock updated.', '');
   });
 });

@@ -570,7 +570,6 @@ export class ProductsPageComponent implements OnInit {
     request.pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: () => {
         this.showForm.set(false);
-        this.toast.success(`Product ${uuid ? 'updated' : 'created'} successfully.`, 'Product saved');
         this.load();
       }
     });
@@ -613,7 +612,6 @@ export class ProductsPageComponent implements OnInit {
       .subscribe({
         next: () => {
           this.confirmDialog.set(null);
-          this.toast.success('Product deactivated successfully.', 'Product updated');
           this.load();
         }
       });

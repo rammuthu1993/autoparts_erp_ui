@@ -1263,8 +1263,8 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     this.saving.set(true);
     this.billingFocus.setSaving(true);
     const saveRequest = this.editingDraftUuid()
-      ? this.service.updateDraft(this.editingDraftUuid()!, request)
-      : this.service.create(request);
+      ? this.service.updateDraft(this.editingDraftUuid()!, request, completeAfterCreate)
+      : this.service.create(request, completeAfterCreate);
     saveRequest.subscribe({
       next: sale => {
         this.editingDraftUuid.set(null);
@@ -1285,7 +1285,6 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
               queryParams: { status: 'DRAFT', created: sale.uuid }
             });
           }
-          this.toast.success(`Draft ${sale.invoiceNumber} created.`, 'Sales draft created');
           this.load();
           this.openDetails(sale.uuid);
           return;
@@ -1306,14 +1305,12 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
                 queryParams: { status: 'COMPLETED', created: completed.uuid }
               });
             }
-            this.toast.success(`Invoice ${completed.invoiceNumber} completed and inventory updated.`, 'Invoice completed');
             this.load();
             this.openDetails(completed.uuid);
           },
-          error: error => {
+          error: () => {
             // Keep the user on the billing workflow's destination only after a
             // confirmed completion. The saved draft remains available to recover.
-            this.toast.error(error?.error?.message || 'The draft was saved, but invoice completion failed. The draft is still available in Sales Invoices; resolve the issue and complete it there.');
             this.load();
             if (this.isBillingPage()) {
               this.billingFocus.setDirty(false);
@@ -1476,7 +1473,6 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     this.service.complete(sale.uuid).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: updated => {
         this.selectedSale.set(updated);
-        this.toast.success(`Invoice ${updated.invoiceNumber} completed and inventory updated.`, 'Sale completed');
         this.load();
       }
     });
@@ -1497,7 +1493,6 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
     this.service.cancel(sale.uuid, reason.trim()).subscribe({
       next: updated => {
         this.selectedSale.set(updated);
-        this.toast.success(`Draft ${updated.invoiceNumber} cancelled.`, 'Draft cancelled');
         this.load();
       }
     });
@@ -1590,7 +1585,6 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
             this.selectedSale.set(updated);
             this.loadCancellationDetails(updated.uuid);
           }
-          this.toast.success(`Invoice ${updated.invoiceNumber} cancelled.`, 'Invoice cancelled');
           this.load();
         }
       });
@@ -1615,7 +1609,6 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
       .subscribe({
         next: updated => {
           this.cancellationDetails.set(updated);
-          this.toast.success('Refund confirmed.', 'Refund updated');
         }
       });
   }
@@ -2114,7 +2107,6 @@ export class SalesPageComponent implements OnInit, OnDestroy, BillingFocusDeacti
       next: updated => {
         this.selectedSale.set(updated);
         this.showPayment.set(false);
-        this.toast.success('Payment recorded successfully.', 'Payment received');
         this.load();
       }
     });

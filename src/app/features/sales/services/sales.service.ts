@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api/api-config';
+import { SKIP_GLOBAL_SUCCESS_TOAST } from '../../../core/http/interceptors/success.interceptor';
 import { RemoteSearchService } from '../../../core/services/remote-search.service';
 import {
   CustomerLookup, PageResponse, ProductLookup, ProductRecentMrp, SaleCreateRequest, SalePaymentRequest, SaleResponse,
@@ -69,12 +70,14 @@ export class SalesService {
     return this.http.get<any[]>(`${this.base}/sales/${uuid}/returns`);
   }
 
-  create(request: SaleCreateRequest): Observable<SaleResponse> {
-    return this.http.post<SaleResponse>(`${this.base}/sales`, request);
+  create(request: SaleCreateRequest, skipSuccessToast = false): Observable<SaleResponse> {
+    const context = skipSuccessToast ? new HttpContext().set(SKIP_GLOBAL_SUCCESS_TOAST, true) : undefined;
+    return this.http.post<SaleResponse>(`${this.base}/sales`, request, { context });
   }
 
-  updateDraft(uuid: string, request: SaleCreateRequest): Observable<SaleResponse> {
-    return this.http.put<SaleResponse>(`${this.base}/sales/${uuid}`, request);
+  updateDraft(uuid: string, request: SaleCreateRequest, skipSuccessToast = false): Observable<SaleResponse> {
+    const context = skipSuccessToast ? new HttpContext().set(SKIP_GLOBAL_SUCCESS_TOAST, true) : undefined;
+    return this.http.put<SaleResponse>(`${this.base}/sales/${uuid}`, request, { context });
   }
 
   complete(uuid: string): Observable<SaleResponse> {

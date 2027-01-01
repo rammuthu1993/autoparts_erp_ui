@@ -720,12 +720,10 @@ export class PurchaseEntryComponent implements OnInit, OnDestroy, BillingFocusDe
         next: () => {
           this.showForm.set(false);
           this.editingPurchaseUuid.set(null);
-          this.toast.success(editUuid ? 'Purchase draft updated.' : 'Purchase draft created. Receive it after checking the supplier invoice.');
           this.billingFocus.setDirty(false);
           this.billingFocus.allowNextNavigation();
           this.router.navigate(['/operations/purchases']);
-        },
-        error: e => this.toast.error(e?.error?.message || 'Purchase could not be saved.')
+        }
       });
   }
 
