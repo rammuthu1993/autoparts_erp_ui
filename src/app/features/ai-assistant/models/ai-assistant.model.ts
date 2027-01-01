@@ -4,6 +4,22 @@ export interface AiChatRequest {
   idempotencyKey?: string;
 }
 
+export interface ApiError {
+  timestamp?: string;
+  status?: number;
+  error?: string;
+  message?: string;
+  path?: string;
+}
+
+export interface FailedSubmission {
+  conversationId: string | null;
+  message: string;
+  idempotencyKey: string;
+  optimisticMessageId: number;
+  retryable: boolean;
+}
+
 export interface AiCitation {
   documentId: string;
   documentCode: string;

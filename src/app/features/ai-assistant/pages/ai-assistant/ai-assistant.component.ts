@@ -7,15 +7,7 @@ import { RouterLink } from '@angular/router';
 import { AppTooltipDirective } from '../../../../shared/directives/app-tooltip.directive';
 import { AuthStateService } from '../../../../core/auth/services/auth-state.service';
 import { AiAssistantService } from '../../services/ai-assistant.service';
-import { AiCitation, AiConversation, AiMessage } from '../../models/ai-assistant.model';
-
-interface FailedSubmission {
-  conversationId: string | null;
-  message: string;
-  idempotencyKey: string;
-  optimisticMessageId: number;
-  retryable: boolean;
-}
+import { AiCitation, AiConversation, AiMessage, ApiError, FailedSubmission } from '../../models/ai-assistant.model';
 
 @Component({
   selector: 'app-ai-assistant',
@@ -165,7 +157,7 @@ export class AiAssistantComponent implements OnInit {
 
   sendMessage(): void {
     const message = this.draft().trim();
-    if (!message || this.sending()) return;
+    if (!message || this.sending() || this.cancelling()) return;
     if (message.length > 8000) {
       this.errorMessage.set('Your message cannot exceed 8,000 characters.');
       return;
@@ -193,7 +185,7 @@ export class AiAssistantComponent implements OnInit {
 
   retryLastMessage(): void {
     const failed = this.failedSubmission();
-    if (!failed || !failed.retryable || this.sending() || this.retryAfterSeconds() > 0) {
+    if (!failed || !failed.retryable || this.sending() || this.cancelling() || this.retryAfterSeconds() > 0) {
       return;
     }
     this.errorMessage.set('');
@@ -352,76 +344,254 @@ export class AiAssistantComponent implements OnInit {
     error: unknown,
     submission: Omit<FailedSubmission, 'retryable'>
   ): void {
-    const httpError = error as HttpErrorResponse;
-    const status = httpError?.status;
-
-    if (status === 429) {
-      const waitSeconds = this.parseRetryAfterSeconds(httpError);
+    if (this.isTimeoutError(error)) {
       this.failedSubmission.set({ ...submission, retryable: true });
-      this.startCountdown(waitSeconds);
+      this.errorMessage.set(
+        'The AI assistant timed out waiting for a response. The request may still have completed on the server—you can safely retry your message.'
+      );
       return;
     }
 
-    if (status === 504 || (error as { name?: string })?.name === 'TimeoutError') {
+    if (!this.isHttpErrorResponse(error)) {
       this.failedSubmission.set({ ...submission, retryable: true });
-      this.errorMessage.set('The AI assistant timed out waiting for a response. You can retry your message.');
+      this.errorMessage.set('The AI request could not be completed. You can retry your message.');
       return;
     }
 
-    if (status === 502 || status === 503 || status === 500) {
+    const status = error.status;
+    const apiError = this.extractApiError(error.error);
+    const backendMessage = this.sanitizeBackendMessage(apiError?.message);
+
+    switch (status) {
+      case 429: {
+        const waitSeconds = this.parseRetryAfterSeconds(error);
+        this.failedSubmission.set({ ...submission, retryable: true });
+        this.startCountdown(waitSeconds);
+        return;
+      }
+
+      case 504:
+        this.failedSubmission.set({ ...submission, retryable: true });
+        this.errorMessage.set(
+          'The AI assistant timed out waiting for a response. The request may still have completed on the server—you can safely retry your message.'
+        );
+        return;
+
+      case 500:
+        this.failedSubmission.set({ ...submission, retryable: true });
+        this.errorMessage.set(
+          'The AI assistant encountered an internal server error. Please try again.'
+        );
+        return;
+
+      case 502:
+        this.failedSubmission.set({ ...submission, retryable: true });
+        this.errorMessage.set(
+          'The AI provider is temporarily unavailable. Please try again.'
+        );
+        return;
+
+      case 503:
+        this.failedSubmission.set({ ...submission, retryable: true });
+        this.errorMessage.set(
+          'The AI service is temporarily unavailable. Please try again.'
+        );
+        return;
+
+      case 0:
+        this.failedSubmission.set({ ...submission, retryable: true });
+        this.errorMessage.set(
+          'Network connection failed. Check your connection and retry.'
+        );
+        return;
+
+      case 400:
+        this.failedSubmission.set({ ...submission, retryable: false });
+        this.errorMessage.set(
+          backendMessage ?? 'Your request is invalid. Please check your message and try again.'
+        );
+        return;
+
+      case 401:
+        this.failedSubmission.set({ ...submission, retryable: false });
+        this.errorMessage.set('Your session has expired. Please sign in again.');
+        return;
+
+      case 403:
+        this.failedSubmission.set({ ...submission, retryable: false });
+        this.errorMessage.set(
+          'Your account does not have permission to use the AI Assistant (AI_ASSISTANT.USE).'
+        );
+        return;
+
+      case 404:
+        this.failedSubmission.set({ ...submission, retryable: false });
+        this.errorMessage.set(
+          backendMessage ?? 'The requested conversation or resource could not be found.'
+        );
+        return;
+
+      case 409:
+        this.handleConflictError(apiError, backendMessage, submission);
+        return;
+
+      case 422:
+        this.failedSubmission.set({ ...submission, retryable: false });
+        this.errorMessage.set(
+          backendMessage ?? 'Your request could not be validated. Please check your message and try again.'
+        );
+        return;
+
+      default: {
+        const retryable = status >= 500;
+        this.failedSubmission.set({ ...submission, retryable });
+        this.errorMessage.set(
+          backendMessage ??
+            (retryable
+              ? 'The AI request could not be completed. You can retry your message.'
+              : 'The AI request could not be completed.')
+        );
+      }
+    }
+  }
+
+  private handleConflictError(
+    apiError: ApiError | null,
+    backendMessage: string | null,
+    submission: Omit<FailedSubmission, 'retryable'>
+  ): void {
+    const errorCode = (apiError?.error ?? '').toLowerCase();
+    const rawMsg = (apiError?.message ?? '').toLowerCase();
+    const combined = `${errorCode} ${rawMsg}`;
+
+    if (
+      combined.includes('in progress') ||
+      combined.includes('already running') ||
+      combined.includes('processing')
+    ) {
+      this.failedSubmission.set({ ...submission, retryable: false });
+      this.errorMessage.set(
+        backendMessage ?? 'An AI request is already running for this conversation.'
+      );
+      return;
+    }
+
+    if (combined.includes('cancelled') || combined.includes('canceled')) {
       this.failedSubmission.set({ ...submission, retryable: true });
-      this.errorMessage.set('The AI provider is temporarily unavailable. Please try again.');
+      this.errorMessage.set(
+        backendMessage ?? 'The previous AI request was cancelled. You can retry your message.'
+      );
       return;
     }
 
-    if (status === 0) {
-      this.failedSubmission.set({ ...submission, retryable: true });
-      this.errorMessage.set('Network connection failed. Check your connection and retry.');
-      return;
-    }
-
-    if (status === 401) {
+    if (combined.includes('idempotency') || combined.includes('duplicate')) {
       this.failedSubmission.set({ ...submission, retryable: false });
-      this.errorMessage.set('Your session has expired. Please sign in again.');
+      this.errorMessage.set(
+        backendMessage ?? 'This message conflicts with a previous request. Please send a new message.'
+      );
       return;
     }
 
-    if (status === 403) {
-      this.failedSubmission.set({ ...submission, retryable: false });
-      this.errorMessage.set('Your account does not have permission to use the AI Assistant (AI_ASSISTANT.USE).');
-      return;
-    }
-
-    if (status === 400 || status === 422) {
-      this.failedSubmission.set({ ...submission, retryable: false });
-      this.errorMessage.set('Your request could not be validated. Please check your message and try again.');
-      return;
-    }
-
-    if (status === 409) {
-      this.failedSubmission.set({ ...submission, retryable: false });
-      this.errorMessage.set('Another AI request is already running for this conversation.');
-      return;
-    }
-
-    this.failedSubmission.set({ ...submission, retryable: true });
-    this.errorMessage.set('The AI request could not be completed. You can retry your message.');
+    this.failedSubmission.set({ ...submission, retryable: false });
+    this.errorMessage.set(
+      backendMessage ?? 'The request could not be completed due to a conversation conflict.'
+    );
   }
 
   private showNonChatError(error: unknown, fallback: string): void {
-    const httpError = error as HttpErrorResponse;
-    if (httpError?.status === 401) {
-      this.errorMessage.set('Your session has expired. Please sign in again.');
-    } else if (httpError?.status === 403) {
-      this.errorMessage.set('Your account does not have permission to use the AI Assistant (AI_ASSISTANT.USE).');
-    } else if (httpError?.status === 429) {
-      const waitSeconds = this.parseRetryAfterSeconds(httpError);
-      this.errorMessage.set(`You're sending messages too quickly. Try again in ${waitSeconds} seconds.`);
-    } else if (httpError?.status === 409) {
-      this.errorMessage.set('Another AI request is already running for this conversation.');
-    } else {
+    if (!this.isHttpErrorResponse(error)) {
       this.errorMessage.set(fallback);
+      return;
     }
+    const apiError = this.extractApiError(error.error);
+    const backendMessage = this.sanitizeBackendMessage(apiError?.message);
+
+    if (error.status === 401) {
+      this.errorMessage.set('Your session has expired. Please sign in again.');
+    } else if (error.status === 403) {
+      this.errorMessage.set('Your account does not have permission to use the AI Assistant (AI_ASSISTANT.USE).');
+    } else if (error.status === 429) {
+      const waitSeconds = this.parseRetryAfterSeconds(error);
+      this.errorMessage.set(`You're sending messages too quickly. Try again in ${waitSeconds} seconds.`);
+    } else if (error.status === 409) {
+      this.errorMessage.set(backendMessage ?? 'Another AI request is already running for this conversation.');
+    } else {
+      this.errorMessage.set(backendMessage ?? fallback);
+    }
+  }
+
+  private isHttpErrorResponse(error: unknown): error is HttpErrorResponse {
+    return error instanceof HttpErrorResponse;
+  }
+
+  private isTimeoutError(error: unknown): boolean {
+    if (error instanceof HttpErrorResponse) {
+      return false;
+    }
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'name' in error &&
+      (error as { name: unknown }).name === 'TimeoutError'
+    );
+  }
+
+  private extractApiError(body: unknown): ApiError | null {
+    if (typeof body === 'string') {
+      const trimmed = body.trim();
+      if (!trimmed.startsWith('{')) {
+        return null;
+      }
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        return this.asApiError(parsed);
+      } catch {
+        return null;
+      }
+    }
+    return this.asApiError(body);
+  }
+
+  private asApiError(value: unknown): ApiError | null {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return null;
+    }
+    const record = value as Record<string, unknown>;
+    const hasKnownField =
+      typeof record['message'] === 'string' ||
+      typeof record['error'] === 'string' ||
+      typeof record['status'] === 'number';
+    if (!hasKnownField) {
+      return null;
+    }
+    return {
+      timestamp: typeof record['timestamp'] === 'string' ? record['timestamp'] : undefined,
+      status: typeof record['status'] === 'number' ? record['status'] : undefined,
+      error: typeof record['error'] === 'string' ? record['error'] : undefined,
+      message: typeof record['message'] === 'string' ? record['message'] : undefined,
+      path: typeof record['path'] === 'string' ? record['path'] : undefined
+    };
+  }
+
+  private sanitizeBackendMessage(raw: unknown): string | null {
+    if (typeof raw !== 'string') {
+      return null;
+    }
+    const normalized = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    if (!normalized || normalized.length > 300) {
+      return null;
+    }
+    const unsafePatterns = [
+      /\b(select|insert|update|delete|drop|alter|create)\s+.+\bfrom\b/i,
+      /\b(sql|sqlexception|jdbc|hibernate|psqlexception|ora-\d+|constraintviolation)\b/i,
+      /\b(exception|stacktrace|caused by:|nullpointerexception|illegalargumentexception|dataaccessexception)\b/i,
+      /\b(com\.autoparts\.|org\.springframework\.|java\.lang\.|at\s+[a-z0-9_.]+\()/i,
+      /<(!doctype|html|body|script)\b/i
+    ];
+    if (unsafePatterns.some(pattern => pattern.test(normalized))) {
+      return null;
+    }
+    return normalized;
   }
 
   private parseRetryAfterSeconds(httpError: HttpErrorResponse): number {

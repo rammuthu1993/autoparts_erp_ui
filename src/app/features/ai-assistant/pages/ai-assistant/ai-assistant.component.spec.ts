@@ -210,4 +210,199 @@ describe('AiAssistantComponent', () => {
     const excerpt = fixture.nativeElement.querySelector('.citation-excerpt');
     expect(excerpt?.textContent).toContain('Returns require original invoice within 7 days.');
   });
+
+  it('marks 400, 401, 403, 404, and 422 as non-retryable and extracts safe ApiError messages', () => {
+    const fixture = TestBed.createComponent(AiAssistantComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: { status: 400, error: 'Bad Request', message: 'Message must not exceed 8000 characters.' }
+    })));
+    component.draft.set('Bad request');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Message must not exceed 8000 characters.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+    expect(component.canRetry()).toBe(false);
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
+    component.draft.set('Unauthorized');
+    component.sendMessage();
+    expect(component.errorMessage()).toContain('session has expired');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 404,
+      error: { status: 404, error: 'Not Found', message: 'Conversation not found.' }
+    })));
+    component.draft.set('Missing conversation');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Conversation not found.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 422,
+      error: { status: 422, error: 'Unprocessable Entity', message: 'Unsupported query parameters.' }
+    })));
+    component.draft.set('Validation error');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Unsupported query parameters.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+  });
+
+  it('handles HTTP 409 conflicts according to backend conflict reason', () => {
+    const fixture = TestBed.createComponent(AiAssistantComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Active execution in progress -> non-retryable
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 409,
+      error: {
+        status: 409,
+        error: 'AI Execution In Progress',
+        message: 'An AI request is already running for this conversation.'
+      }
+    })));
+    component.draft.set('In progress test');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('An AI request is already running for this conversation.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+    expect(component.canRetry()).toBe(false);
+
+    // Idempotency / duplicate conflict -> non-retryable
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 409,
+      error: {
+        status: 409,
+        error: 'Idempotency Conflict',
+        message: 'Duplicate idempotency key with different payload.'
+      }
+    })));
+    component.draft.set('Idempotency conflict test');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Duplicate idempotency key with different payload.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+
+    // Generic conversation state conflict -> non-retryable
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 409,
+      error: { status: 409, error: 'Conflict', message: 'Conversation is archived.' }
+    })));
+    component.draft.set('Archived test');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Conversation is archived.');
+    expect(component.failedSubmission()?.retryable).toBe(false);
+
+    // Cancelled execution -> retryable and preserves idempotencyKey
+    aiServiceMock.chat
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+        status: 409,
+        error: {
+          status: 409,
+          error: 'AI Execution Cancelled',
+          message: 'The AI agent execution was cancelled.'
+        }
+      })))
+      .mockReturnValueOnce(of({
+        conversationId: 'conv-1',
+        response: 'Completed after cancel retry.',
+        timestamp: '2026-12-01T10:00:00Z'
+      } satisfies AiChatResponse));
+    component.draft.set('Cancelled retry test');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('The AI agent execution was cancelled.');
+    expect(component.failedSubmission()?.retryable).toBe(true);
+    expect(component.canRetry()).toBe(true);
+
+    const firstKey = aiServiceMock.chat.mock.calls[3][0].idempotencyKey;
+    component.retryLastMessage();
+    expect(aiServiceMock.chat.mock.calls[4][0].idempotencyKey).toBe(firstKey);
+    expect(component.messages().at(-1)?.content).toBe('Completed after cancel retry.');
+  });
+
+  it('allows retry and preserves idempotencyKey on 500, 502, and RxJS TimeoutError', () => {
+    const fixture = TestBed.createComponent(AiAssistantComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 500,
+      error: { status: 500, error: 'Internal Server Error', message: 'The request could not be completed. Reference: abc-123' }
+    })));
+    component.draft.set('Server error test');
+    component.sendMessage();
+    expect(component.errorMessage()).toContain('internal server error');
+    expect(component.failedSubmission()?.retryable).toBe(true);
+
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 502 })));
+    component.draft.set('Bad gateway test');
+    component.sendMessage();
+    expect(component.errorMessage()).toContain('temporarily unavailable');
+    expect(component.failedSubmission()?.retryable).toBe(true);
+
+    const timeoutErr = Object.assign(new Error('Timeout has occurred'), { name: 'TimeoutError' });
+    aiServiceMock.chat
+      .mockReturnValueOnce(throwError(() => timeoutErr))
+      .mockReturnValueOnce(of({
+        conversationId: 'conv-1',
+        response: 'Recovered from timeout.',
+        timestamp: '2026-12-01T10:00:00Z'
+      } satisfies AiChatResponse));
+    component.draft.set('RxJS timeout test');
+    component.sendMessage();
+    expect(component.errorMessage()).toContain('timed out');
+    expect(component.failedSubmission()?.retryable).toBe(true);
+
+    const keyBeforeRetry = aiServiceMock.chat.mock.calls[2][0].idempotencyKey;
+    component.retryLastMessage();
+    expect(aiServiceMock.chat.mock.calls[3][0].idempotencyKey).toBe(keyBeforeRetry);
+    expect(component.messages().at(-1)?.content).toBe('Recovered from timeout.');
+  });
+
+  it('handles malformed, non-JSON, empty, and unsafe backend error responses safely', () => {
+    const fixture = TestBed.createComponent(AiAssistantComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Empty object {} (no message)
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: {}
+    })));
+    component.draft.set('Empty error body');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Your request is invalid. Please check your message and try again.');
+
+    // HTML error page string
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 502,
+      error: '<html><body>502 Bad Gateway</body></html>'
+    })));
+    component.draft.set('HTML error body');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('The AI provider is temporarily unavailable. Please try again.');
+
+    // SQL / stack trace leak must be sanitized out
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: {
+        status: 400,
+        message: 'PSQLException: SELECT * FROM users WHERE id = 1; at com.autoparts.erp.Repo.find(Repo.java:42)'
+      }
+    })));
+    component.draft.set('SQL leak test');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('Your request is invalid. Please check your message and try again.');
+    expect(component.errorMessage()).not.toContain('PSQLException');
+    expect(component.errorMessage()).not.toContain('SELECT');
+
+    // Non-HttpErrorResponse unknown error
+    aiServiceMock.chat.mockReturnValueOnce(throwError(() => 'unexpected string failure'));
+    component.draft.set('Unknown error');
+    component.sendMessage();
+    expect(component.errorMessage()).toBe('The AI request could not be completed. You can retry your message.');
+    expect(component.failedSubmission()?.retryable).toBe(true);
+  });
 });

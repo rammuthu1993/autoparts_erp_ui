@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api/api-config';
 import { SKIP_GLOBAL_LOADING } from '../../../core/http/interceptors/loading.interceptor';
@@ -15,7 +15,11 @@ export class AiAssistantService {
   private readonly documentsUrl = `${API_BASE_URL}/api/v1/ai/documents`;
 
   chat(request: AiChatRequest): Observable<AiChatResponse> {
-    return this.http.post<AiChatResponse>(`${this.baseUrl}/chat`, request, {
+    let headers = new HttpHeaders()
+    if (request.idempotencyKey) {headers = headers.set('Idempotency-Key',request.idempotencyKey)}
+    return this.http.post<AiChatResponse>(`${this.baseUrl}/chat`, {conversationId: request.conversationId,
+      message: request.message}, {
+       headers,
       context: new HttpContext().set(SKIP_GLOBAL_LOADING, true)
     });
   }
