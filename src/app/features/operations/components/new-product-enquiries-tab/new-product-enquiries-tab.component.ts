@@ -333,8 +333,7 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
     if (!save$) return;
     this.busy.set(true);
     save$.pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: saved => this.toast.success(`Saved enquiry ${saved.referenceNumber}.`),
-      error: e => this.toast.error(e?.error?.message || 'Could not save new product enquiry.'),
+      next: () => {},
     });
   }
 
@@ -406,10 +405,8 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
         next: () => {
           if (this.editingUuid() === target.uuid) this.newEnquiry();
           this.deleteConfirm.set(null);
-          this.toast.success(`Deleted ${target.referenceNumber}.`);
           this.loadEnquiries();
         },
-        error: () => this.toast.error('Could not delete enquiry.'),
       });
   }
 
@@ -543,9 +540,7 @@ export class NewProductEnquiriesTabComponent implements OnInit, OnDestroy {
     this.http.patch<NewProductEnquiry>(`${this.base}/${item.uuid}/status`, { status }).subscribe({
       next: updated => {
         this.enquiries.set(this.enquiries().map(e => (e.uuid === item.uuid ? updated : e)));
-        this.toast.success(`Updated ${item.referenceNumber} status to ${updated.status}.`);
       },
-      error: () => this.toast.error('Could not update enquiry status.'),
     });
   }
 

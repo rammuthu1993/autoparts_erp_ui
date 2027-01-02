@@ -197,9 +197,8 @@ export class PeopleDebtTabComponent implements OnInit {
         fundType: this.fundType(),
       })
       .subscribe({
-        next: created => {
+        next: () => {
           this.saving.set(false);
-          this.toast.success(`Recorded ${created.referenceNumber} for ${created.personName}.`);
           this.personName.set('');
           this.phone.set('');
           this.amount.set(100);
@@ -208,9 +207,8 @@ export class PeopleDebtTabComponent implements OnInit {
           this.fundType.set('NONE');
           this.refreshAll();
         },
-        error: err => {
+        error: () => {
           this.saving.set(false);
-          this.toast.error(err?.error?.message || 'Could not record debt.');
         },
       });
   }
@@ -225,18 +223,12 @@ export class PeopleDebtTabComponent implements OnInit {
         receivedAt: nextStatus === 'RECEIVED' ? new Date().toISOString() : null,
       })
       .subscribe({
-        next: updated => {
+        next: () => {
           this.updatingUuid.set(null);
-          this.toast.success(
-            updated.status === 'RECEIVED'
-              ? `Marked ${updated.referenceNumber} (${updated.personName}) as Received.`
-              : `Marked ${updated.referenceNumber} (${updated.personName}) as Not Received.`
-          );
           this.refreshAll();
         },
-        error: err => {
+        error: () => {
           this.updatingUuid.set(null);
-          this.toast.error(err?.error?.message || 'Could not update status.');
         },
       });
   }
@@ -249,12 +241,10 @@ export class PeopleDebtTabComponent implements OnInit {
       next: () => {
         this.updatingUuid.set(null);
         this.deleteConfirm.set(null);
-        this.toast.success(`Deleted ${target.referenceNumber}.`);
         this.refreshAll();
       },
       error: () => {
         this.updatingUuid.set(null);
-        this.toast.error('Could not delete record.');
       },
     });
   }
@@ -304,15 +294,13 @@ export class PeopleDebtTabComponent implements OnInit {
         fundType: this.editFundType(),
       })
       .subscribe({
-        next: updated => {
+        next: () => {
           this.editSaving.set(false);
           this.editTarget.set(null);
-          this.toast.success(`Updated ${updated.referenceNumber} (${updated.personName}).`);
           this.refreshAll();
         },
-        error: err => {
+        error: () => {
           this.editSaving.set(false);
-          this.toast.error(err?.error?.message || 'Could not update debt record.');
         },
       });
   }

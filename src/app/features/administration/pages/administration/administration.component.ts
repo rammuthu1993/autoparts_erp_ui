@@ -667,12 +667,10 @@ export class AdministrationComponent {
       roleNames: f.roleNames
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
-        this.toast.success('User created.');
         this.showUserForm.set(false);
         this.loadUsers();
         this.loadRoles(false);
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to create user.')
+      }
     });
   }
 
@@ -703,12 +701,10 @@ export class AdministrationComponent {
       finalize(() => this.saving.set(false))
     ).subscribe({
       next: () => {
-        this.toast.success('User details updated.');
         this.showUserForm.set(false);
         this.selectedUser.set(null);
         this.loadUsers();
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to update user.')
+      }
     });
   }
 
@@ -734,10 +730,8 @@ export class AdministrationComponent {
       finalize(() => this.saving.set(false))
     ).subscribe({
       next: () => {
-        this.toast.success(`Account "${u.username}" unlocked.`);
         this.loadUsers();
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to unlock account.')
+      }
     });
   }
 
@@ -762,12 +756,10 @@ export class AdministrationComponent {
       finalize(() => this.saving.set(false))
     ).subscribe({
       next: () => {
-        this.toast.success('User roles updated.');
         this.showRolesModal.set(false);
         this.loadUsers();
         this.loadRoles(false);
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to update roles.')
+      }
     });
   }
 
@@ -789,10 +781,8 @@ export class AdministrationComponent {
       finalize(() => this.saving.set(false))
     ).subscribe({
       next: () => {
-        this.toast.success('Password reset completed. All active refresh tokens were revoked.');
         this.showPasswordForm.set(false);
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to reset password.')
+      }
     });
   }
 
@@ -914,10 +904,8 @@ export class AdministrationComponent {
       ).subscribe({
         next: () => {
           this.confirmModal.set(null);
-          this.toast.success(`User "${user.username}" ${enabled ? 'enabled' : 'disabled'}.`);
           this.loadUsers();
-        },
-        error: e => this.toast.error(e?.error?.message || 'Unable to update user status.')
+        }
       });
     } else if (modal.kind === 'save-role-permissions') {
       const { role, permissionCodes } = modal.payload as { role: RoleSummary; permissionCodes: string[] };
@@ -932,10 +920,8 @@ export class AdministrationComponent {
           const perms = r.permissions ?? [];
           this.rolePermissions.set(perms);
           this.savedRolePermissionCodes.set(perms.map(p => p.code));
-          this.toast.success(`Permissions updated for ${role.name}.`);
           this.loadRoles(false);
-        },
-        error: e => this.toast.error(e?.error?.message || 'Unable to save role permissions.')
+        }
       });
     } else if (modal.kind === 'discard-settings') {
       const payload = modal.payload as { nextTab?: AdminTab; nextSection?: SettingsSection };
@@ -1324,7 +1310,6 @@ export class AdministrationComponent {
     ).subscribe({
       next: res => {
         this.settingsEditMode.set(false);
-        this.toast.success('Settings saved.');
         if (section === 'business-profile') {
           this.savedBusinessProfile.set({ ...this.businessProfileForm(), ...res });
           this.businessProfileForm.set({ ...this.businessProfileForm(), ...res });
@@ -1345,8 +1330,7 @@ export class AdministrationComponent {
           this.savedAuditRetention.set({ ...this.auditRetentionForm(), ...res });
           this.auditRetentionForm.set({ ...this.auditRetentionForm(), ...res });
         }
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to save settings.')
+      }
     });
   }
 

@@ -408,8 +408,7 @@ export class NeededProductsTabComponent implements OnInit {
 
     this.busy.set(true);
     save$.pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: saved => this.toast.success(`Saved purchase order ${saved.referenceNumber}.`),
-      error: e => this.toast.error(e?.error?.message || 'Could not save purchase order.'),
+      next: () => {},
     });
   }
 
@@ -458,9 +457,7 @@ export class NeededProductsTabComponent implements OnInit {
       next: updated => {
         this.savedLists.set(this.savedLists().map(l => (l.uuid === list.uuid ? updated : l)));
         if (this.editingUuid() === list.uuid) this.listStatus.set(updated.status);
-        this.toast.success(`Updated ${list.referenceNumber} status to ${status}.`);
       },
-      error: () => this.toast.error('Could not update status.'),
     });
   }
 
@@ -475,10 +472,8 @@ export class NeededProductsTabComponent implements OnInit {
         next: () => {
           if (this.editingUuid() === target.uuid) this.newRequirementList();
           this.deleteConfirmList.set(null);
-          this.toast.success(`Deleted ${target.referenceNumber}.`);
           this.loadSavedLists();
         },
-        error: () => this.toast.error('Could not delete purchase order.'),
       });
   }
 

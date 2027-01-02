@@ -711,10 +711,9 @@ export class StockVelocityComponent implements OnInit {
       .subscribe({ next: saved => {
         this.thresholdForm.set({ ...saved });
         this.thresholdModalOpen.set(false);
-        this.toast.success('Movement thresholds saved successfully.');
         this.page.set(0);
         this.loadVelocity();
-      }, error: err => this.thresholdError.set(err?.error?.message || 'Unable to save movement thresholds.') });
+      }, error: err => this.thresholdError.set(err?.error?.message || '') });
   }
 
   closeThresholdModal(): void {

@@ -366,10 +366,8 @@ export class StockAdjustmentTabComponent {
         .pipe(finalize(() => this.saving.set(false)))
         .subscribe({
           next: () => {
-            this.toast.success(`Adjusted MRP ₹${batch.mrp.toFixed(2)} stock successfully.`);
             this.resetAfterSubmit(batch.uuid);
           },
-          error: err => this.toast.error(err?.error?.message || 'MRP stock adjustment failed.'),
         });
       return;
     }
@@ -386,10 +384,8 @@ export class StockAdjustmentTabComponent {
         .pipe(finalize(() => this.saving.set(false)))
         .subscribe({
           next: () => {
-            this.toast.success(`Reconciled MRP ₹${batch.mrp.toFixed(2)} stock successfully.`);
             this.resetAfterSubmit(batch.uuid);
           },
-          error: err => this.toast.error(err?.error?.message || 'MRP batch reconciliation failed.'),
         });
       return;
     }
@@ -407,10 +403,8 @@ export class StockAdjustmentTabComponent {
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => {
-          this.toast.success('Product-wide MRP reconciliation saved successfully.');
           this.resetAfterSubmit(this.selectedBatchUuid());
         },
-        error: err => this.toast.error(err?.error?.message || 'Product-wide reconciliation failed.'),
       });
   }
 

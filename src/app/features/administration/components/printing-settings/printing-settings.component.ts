@@ -318,12 +318,10 @@ export class PrintingSettingsComponent implements OnInit {
       next: () => {
         this.saving.set(false);
         this.showPrinterModal.set(false);
-        this.toast.success(id ? 'Printer updated.' : 'Printer registered.');
         this.loadAll();
       },
-      error: (err) => {
+      error: () => {
         this.saving.set(false);
-        this.toast.error(err?.error?.message || 'Failed to save printer configuration.');
       }
     });
   }
@@ -331,20 +329,16 @@ export class PrintingSettingsComponent implements OnInit {
   setDefaultPrinter(printer: PrinterDevice): void {
     this.configService.setDefaultPrinter(printer.id).subscribe({
       next: () => {
-        this.toast.success(`'${printer.printerName}' set as default printer.`);
         this.loadAll();
-      },
-      error: (err) => this.toast.error(err?.error?.message || 'Failed to set default printer.')
+      }
     });
   }
 
   togglePrinterEnabled(printer: PrinterDevice): void {
     this.configService.updatePrinterStatus(printer.id, !printer.isEnabled).subscribe({
       next: () => {
-        this.toast.success(`Printer '${printer.printerName}' ${printer.isEnabled ? 'disabled' : 'enabled'}.`);
         this.loadAll();
-      },
-      error: (err) => this.toast.error(err?.error?.message || 'Failed to update printer status.')
+      }
     });
   }
 
@@ -444,12 +438,10 @@ export class PrintingSettingsComponent implements OnInit {
       next: () => {
         this.saving.set(false);
         this.showProfileModal.set(false);
-        this.toast.success(id ? 'Print profile updated.' : 'Print profile created.');
         this.loadAll();
       },
-      error: (err) => {
+      error: () => {
         this.saving.set(false);
-        this.toast.error(err?.error?.message || 'Failed to save print profile.');
       }
     });
   }
@@ -468,10 +460,8 @@ export class PrintingSettingsComponent implements OnInit {
       isEnabled: mapping.isEnabled
     }).subscribe({
       next: () => {
-        this.toast.success(`Mapping saved for ${this.docLabel(mapping.documentType)}.`);
         this.loadAll();
-      },
-      error: (err) => this.toast.error(err?.error?.message || 'Failed to save document mapping.')
+      }
     });
   }
 
@@ -542,12 +532,10 @@ export class PrintingSettingsComponent implements OnInit {
       next: () => {
         this.saving.set(false);
         this.showTemplateModal.set(false);
-        this.toast.success(id ? 'Template updated.' : 'Template created.');
         this.loadAll();
       },
-      error: (err) => {
+      error: () => {
         this.saving.set(false);
-        this.toast.error(err?.error?.message || 'Failed to save print template.');
       }
     });
   }
@@ -555,10 +543,8 @@ export class PrintingSettingsComponent implements OnInit {
   setDefaultTemplate(tpl: PrintTemplate): void {
     this.configService.setDefaultTemplate(tpl.id).subscribe({
       next: () => {
-        this.toast.success(`'${tpl.templateName}' set as default template.`);
         this.loadAll();
-      },
-      error: (err) => this.toast.error(err?.error?.message || 'Failed to set default template.')
+      }
     });
   }
 
@@ -602,12 +588,10 @@ export class PrintingSettingsComponent implements OnInit {
     req$.subscribe({
       next: () => {
         this.deleteConfirm.set(null);
-        this.toast.success(`${target.kind === 'printer' ? 'Printer' : 'Profile'} '${target.name}' removed.`);
         this.loadAll();
       },
-      error: (err) => {
+      error: () => {
         this.deleteConfirm.set(null);
-        this.toast.error(err?.error?.message || 'Delete failed.');
       }
     });
   }

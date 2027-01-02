@@ -312,11 +312,9 @@ export class TaxSetupComponent {
         next: rate => {
           this.defaultProductGstUuid.set(rate.uuid);
           this.defaultProductGstError.set('');
-          this.toast.success(`Default GST rate for new products set to ${rate.taxName} (${rate.gstRate}%).`);
         },
         error: err => {
-          this.defaultProductGstError.set(err?.error?.message || 'Unable to update the default GST configuration.');
-          this.toast.error(err?.error?.message || 'Unable to update default GST rate.');
+          this.defaultProductGstError.set(err?.error?.message || '');
         }
       });
   }
@@ -701,12 +699,10 @@ export class TaxSetupComponent {
     req$.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.closeRateForm();
-        this.toast.success(sup ? 'Tax rate superseded atomically.' : 'GST rate created.');
         this.loadRates();
         this.loadCurrentRates();
         this.loadSummary();
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to save GST rate.')
+      }
     });
   }
 
@@ -722,12 +718,10 @@ export class TaxSetupComponent {
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.closeRateForm();
-        this.toast.success('GST rate updated.');
         this.loadRates();
         this.loadCurrentRates();
         this.loadSummary();
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to update GST rate.')
+      }
     });
   }
 
@@ -745,12 +739,10 @@ export class TaxSetupComponent {
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.closingRate.set(null);
-        this.toast.success('Tax rate effective period closed.');
         this.loadRates();
         this.loadCurrentRates();
         this.loadSummary();
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to close tax rate period.')
+      }
     });
   }
 
@@ -842,12 +834,10 @@ export class TaxSetupComponent {
       next: () => {
         this.showMappingForm.set(false);
         this.supersedingMapping.set(null);
-        this.toast.success(sup ? 'Product tax mapping superseded.' : 'Product tax mapping saved.');
         this.loadMappings();
         this.loadCurrentProductMapping(prod.uuid);
         this.loadSummary();
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to save product tax mapping.')
+      }
     });
   }
 
@@ -866,12 +856,10 @@ export class TaxSetupComponent {
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.closingMapping.set(null);
-        this.toast.success('Mapping effective period closed.');
         this.loadMappings();
         this.loadCurrentProductMapping(prod.uuid);
         this.loadSummary();
-      },
-      error: e => this.toast.error(e?.error?.message || 'Unable to close mapping period.')
+      }
     });
   }
 
@@ -942,11 +930,9 @@ export class TaxSetupComponent {
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: res => {
         this.bulkResult.set(res);
-        this.toast.success(`Bulk assignment complete: ${res.succeeded} succeeded, ${res.failed} failed.`);
         this.loadSummary();
         this.loadProducts();
-      },
-      error: e => this.toast.error(e?.error?.message || 'Bulk assignment failed.')
+      }
     });
   }
 

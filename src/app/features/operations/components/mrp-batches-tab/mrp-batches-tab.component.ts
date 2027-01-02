@@ -370,9 +370,8 @@ export class MrpBatchesTabComponent implements OnInit {
       supplierName: this.addSupplierName().trim() || 'Manual Entry',
       purchaseDate: this.addPurchaseDate() || null,
     }).subscribe({
-      next: created => {
+      next: () => {
         this.savingAdd.set(false);
-        this.toast.success(`MRP ₹${Number(created.mrp).toFixed(2)} batch saved for ${created.productName}.`);
         this.refreshAll();
         this.stockChanged.emit();
         if (addAnother) {
@@ -381,9 +380,8 @@ export class MrpBatchesTabComponent implements OnInit {
           this.showAddModal.set(false);
         }
       },
-      error: err => {
+      error: () => {
         this.savingAdd.set(false);
-        this.toast.error(err?.error?.message || 'Could not add MRP batch.');
       }
     });
   }
@@ -432,13 +430,11 @@ export class MrpBatchesTabComponent implements OnInit {
       next: () => {
         this.savingEdit.set(false);
         this.editingBatch.set(null);
-        this.toast.success('MRP batch details updated successfully.');
         this.refreshAll();
         this.stockChanged.emit();
       },
-      error: err => {
+      error: () => {
         this.savingEdit.set(false);
-        this.toast.error(err?.error?.message || 'Could not update MRP batch details.');
       },
     });
   }
@@ -450,14 +446,12 @@ export class MrpBatchesTabComponent implements OnInit {
     this.http
       .patch<MrpBatchRow>(`${this.base}/${row.uuid}/status`, { status: nextStatus })
       .subscribe({
-        next: updated => {
+        next: () => {
           this.updatingUuid.set(null);
-          this.toast.success(`MRP ₹${updated.mrp.toFixed(2)} for ${updated.productName} marked ${updated.status}.`);
           this.refreshAll();
         },
-        error: err => {
+        error: () => {
           this.updatingUuid.set(null);
-          this.toast.error(err?.error?.message || 'Could not update MRP batch status.');
         },
       });
   }
